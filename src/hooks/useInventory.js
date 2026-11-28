@@ -24,6 +24,7 @@ import {
   batchSummary,
   fitBatchesTo,
   itemBatches,
+  redateBatches,
   shiftBatchesTo,
 } from '../utils/stockBatches';
 
@@ -178,21 +179,17 @@ export const isStaple = (item) => item?.alwaysHave === true;
  * before `name`. Renaming "Whole milk" to "Milk" used to keep the old key, so
  * the shopping list went on matching the old name.
  *
- * A HelloFresh put-away stores a tidier key than the name ("garlic" for
- * "Garlic (2 cloves)"), so a key that already fits the name either way stays.
+ * Only a rename rewrites it. The edit form sends the name on every save, and
+ * an item's key can be deliberately shorter than its name ("chicken breast"
+ * for "Boneless Skinless Chicken Breasts"), so a save that keeps the name
+ * keeps the key.
  */
 export const normalizedKeyFor = (existing, updates = {}) => {
   const name = String(updates.name ?? '').trim();
-  if (!name || 'normalized' in updates) return null;
+  if (!existing || !name || 'normalized' in updates) return null;
+  if (name === String(existing.name ?? '').trim()) return null;
   const plain = name.toLowerCase();
-  const tidy = plain
-    .replace(/\([^)]*\)/g, ' ')
-    .replace(/[^a-z0-9\s-]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-  const current = String(existing?.normalized ?? '');
-  if (current === plain || (current && current === tidy)) return null;
-  return plain;
+  return plain === existing.normalized ? null : plain;
 };
 
 /**
@@ -540,6 +537,7 @@ const useInventory = () => {
         const renamed =
           Boolean(existing) && Boolean(updates.name) && updates.name !== existing.name;
 
+        let redatedDays = null;
         if (staple) {
           // Staples carry no expiry date; see addItem.
           patch.expiresAt = null;
@@ -566,6 +564,9 @@ const useInventory = () => {
           }
 
           patch.expiresAt = calcExpiresAt(nextLocationType, days);
+          // A move starts the clock again for everything in it; a typo fix or
+          // a new shelf life does not, so each purchase keeps its own start.
+          if (!movedLocation && !stoppedBeingStaple) redatedDays = days;
         }
 
         // An item bought more than once keeps its purchases apart
@@ -574,7 +575,10 @@ const useInventory = () => {
         if (existing && Array.isArray(existing.batches)) {
           let batches = itemBatches(existing);
           if ('quantity' in updates) batches = fitBatchesTo(batches, Number(updates.quantity));
-          if ('expiresAt' in patch) {
+          if (redatedDays !== null) {
+            batches = redateBatches(batches, redatedDays);
+            patch.expiresAt = batchSummary(batches).expiresAt ?? patch.expiresAt;
+          } else if ('expiresAt' in patch) {
             batches = shiftBatchesTo(batches, patch.expiresAt);
           } else if (!staple) {
             const soonest = batchSummary(batches).expiresAt;
@@ -612,7 +616,7 @@ const useInventory = () => {
    * @param {{ quantity: number, shelfLifeDays?: number, price?: number, store?: string, unit?: string }} purchase
    */
   const restockItem = useCallback(
-    async (itemId, { quantity, shelfLifeDays, price, store, unit } = {}) => {
+    async (itemId, { quantity, shelfLifeDays, price, store, unit, notes } = {}) => {
       if (!user?.uid) return { success: false, error: 'Not authenticated' };
       const amount = Number(quantity);
       if (!(amount > 0)) return { success: false, error: 'Quantity must be greater than 0.' };
@@ -658,6 +662,10 @@ const useInventory = () => {
           totalTimesPurchased: (Number(existing.totalTimesPurchased) || 1) + 1,
           updatedAt: serverTimestamp(),
         };
+        // A note typed for this purchase joins the item's, rather than vanishing.
+        const note = String(notes ?? '').trim();
+        const kept = String(existing.notes ?? '').trim();
+        if (note && !kept.includes(note)) patch.notes = kept ? `${kept}\n${note}` : note;
 
         await updateDoc(itemRef, patch);
         return { success: true, restocked: true, item: existing };
