@@ -87,7 +87,7 @@ describe('readOptions', () => {
     expect(options.restrictions).toEqual(['no-pork']);
     expect(options.avoid).toEqual(['olives', 'mushrooms']);
     expect(options.days[DAYS[0]].servings).toBe(20);
-    expect(options.days[DAYS[1]]).toEqual({ servings: 3, skip: true });
+    expect(options.days[DAYS[1]]).toEqual({ servings: 3, skip: true, restrictions: [] });
     expect(options.days.bad).toBeUndefined();
   });
 });
@@ -321,5 +321,89 @@ describe('new recipes from the AI', () => {
       { openDays: [DAYS[0]], recipes: [], inventory: [], preferences: { defaultServings: 2 } }
     );
     expect(parsed.entries[0].newRecipe).toBeUndefined();
+  });
+});
+
+describe('restrictions for one day', () => {
+  const tuesday = DAYS[1];
+  const fake = (payload) => {
+    const stream = jest.fn(() => ({
+      finalMessage: async () => ({
+        model: 'claude-opus-5-5',
+        stop_reason: 'end_turn',
+        content: [{ type: 'text', text: JSON.stringify(payload) }],
+      }),
+    }));
+    return { beta: { messages: { stream } } };
+  };
+
+  it('reads a day’s own restrictions, dropping unknown ids', () => {
+    const options = readOptions({ days: { [tuesday]: { restrictions: ['no-beef', 'nope'] } } });
+    expect(options.days[tuesday].restrictions).toEqual(['no-beef']);
+  });
+
+  it('keeps that day’s dinner within them and leaves the other days alone', async () => {
+    // Only beef tacos match Mexican, so every other day may still have them.
+    const result = await plan({
+      kinds: ['mexican', 'american'],
+      days: { [tuesday]: { restrictions: ['no-beef'] } },
+    });
+    const byDay = Object.fromEntries(result.plan.entries.map((e) => [e.date, e.recipeId]));
+    expect(byDay[tuesday]).not.toBe('beef-tacos');
+    expect(Object.values(byDay)).toContain('beef-tacos');
+  });
+
+  it('says so when nothing in the library fits that day', async () => {
+    const result = await plan({
+      kinds: ['mexican'],
+      days: { [tuesday]: { restrictions: ['no-beef'] } },
+    });
+    const day = result.plan.entries.find((e) => e.date === tuesday);
+    expect(day.recipeId).toBeNull();
+    expect(day.notes).toMatch(/No beef/);
+  });
+
+  it('tells the AI about the day and refuses a library pick that breaks it', async () => {
+    const client = fake({
+      entries: [
+        {
+          date: tuesday,
+          mealType: 'dinner',
+          recipeId: 'beef-tacos',
+          recipeName: 'Beef Tacos',
+          servings: 2,
+          usesIngredients: [],
+          batchGroup: '',
+          notes: '',
+          isNewRecipe: false,
+          newRecipe: { description: '', ingredients: [], instructions: [], prepTime: 0, cookTime: 0, tags: [] },
+        },
+        {
+          date: DAYS[0],
+          mealType: 'dinner',
+          recipeId: 'veg-curry',
+          recipeName: 'Chickpea Curry',
+          servings: 2,
+          usesIngredients: [],
+          batchGroup: '',
+          notes: '',
+          isNewRecipe: false,
+          newRecipe: { description: '', ingredients: [], instructions: [], prepTime: 0, cookTime: 0, tags: [] },
+        },
+      ],
+      batchCooking: [],
+      notes: '',
+    });
+    const result = await plan(
+      { days: { [tuesday]: { restrictions: ['gluten-free'] } } },
+      { client, useAI: true }
+    );
+    const prompt = client.beta.messages.stream.mock.calls[0][0].messages[0].content;
+    expect(prompt).toContain(`${tuesday} (2 servings; this day also: Gluten-free)`);
+    // The tag the day relies on is shown on the shortlist.
+    expect(prompt).toMatch(/pork-chops \| Pork Chops .*gluten-free/);
+    expect(result.warning).toBeNull();
+    const day = result.plan.entries.find((e) => e.date === tuesday);
+    expect(['pork-chops', 'veg-curry']).toContain(day.recipeId);
   });
 });

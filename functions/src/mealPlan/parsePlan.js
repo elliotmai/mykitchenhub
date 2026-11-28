@@ -200,7 +200,10 @@ function parsePlan(raw, context) {
       if (recipeId) {
         const known = knownRecipes.get(recipeId);
         if (
-          !meetsRestrictions(known, options.restrictions) ||
+          !meetsRestrictions(known, [
+            ...(options.restrictions || []),
+            ...(context.restrictionsByDay?.[date] || []),
+          ]) ||
           !avoidsIngredients(known, options.avoid)
         ) {
           return null;

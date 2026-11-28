@@ -19,6 +19,7 @@ const {
   avoidsIngredients,
   matchesKinds,
   kindLabels,
+  restrictionLabels,
 } = require('./options');
 
 /** Ingredients nobody keeps on an inventory list. */
@@ -252,8 +253,13 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
   let previousProtein = null;
   const entries = openDays.map((date, index) => {
     const servings = servingsFor(date);
+    // A day can add its own restrictions (a guest who does not eat beef).
+    const dayRules = context.restrictionsByDay?.[date] || [];
+    const pool = dayRules.length
+      ? ranked.filter(({ recipe }) => meetsRestrictions(recipe, dayRules))
+      : ranked;
 
-    if (!ranked.length) {
+    if (!pool.length) {
       // No usable recipes at all — still give the cook a nudge toward the
       // ingredient that is about to be thrown away.
       const urgent = expiring[index % Math.max(expiring.length, 1)];
@@ -274,14 +280,17 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
             ]
           : [],
         batchGroup: null,
-        notes: 'No recipe in your library fits these choices.',
+        notes: ranked.length
+          ? `None of your recipes also fits this day's restrictions (${restrictionLabels(dayRules).join(', ')}).`
+          : 'No recipe in your library fits these choices.',
       };
     }
 
     // Best recipe not used yet this week, nudged away from serving the same
     // protein two nights running. Once the library runs out, repeats are fine.
     if (used.size >= ranked.length) used.clear();
-    const fresh = ranked.filter(({ recipe }) => !used.has(recipe.id));
+    let fresh = pool.filter(({ recipe }) => !used.has(recipe.id));
+    if (!fresh.length) fresh = pool;
     const pick =
       fresh
         .map((c) => ({

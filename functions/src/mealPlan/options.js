@@ -106,7 +106,8 @@ const clampServings = (value, fallback = DEFAULT_SERVINGS) => {
  * an older screen talking to a newer function still plans a week.
  *
  * @param {object} raw
- * @param {object} [raw.days]          - { 'YYYY-MM-DD': { servings, skip } }
+ * @param {object} [raw.days]          - { 'YYYY-MM-DD': { servings, skip, restrictions } };
+ *   a day's restrictions apply on top of the week's, to that dinner only
  * @param {string[]} [raw.kinds]
  * @param {string[]} [raw.restrictions]
  * @param {string[]|string} [raw.avoid] - ingredients to leave out
@@ -123,6 +124,7 @@ function readOptions(raw = {}) {
       days[date] = {
         servings: clampServings(value?.servings, defaultServings),
         skip: Boolean(value?.skip),
+        restrictions: knownIds(value?.restrictions, RESTRICTIONS),
       };
     });
   }

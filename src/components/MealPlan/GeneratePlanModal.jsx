@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Form, Modal, Spinner } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { Settings as SettingsIcon, Sparkles } from 'lucide-react';
+import { Plus, Settings as SettingsIcon, Sparkles } from 'lucide-react';
 
 import {
   FOOD_KIND_OPTIONS,
@@ -44,16 +44,72 @@ const seedDays = (weekDays, entriesByDay, prefs) =>
         day.key,
         {
           servings: prefs.defaultServings,
+          restrictions: [],
           cook: !kept && !day.isPast && !prefs.skipWeekdays.includes(weekday),
         },
       ];
     })
   );
 
+/**
+ * A day's own restrictions, on top of the week's: "+ Restriction" until one is
+ * picked, then what was picked. Opens a row of chips under the day.
+ */
+const DayRestrictions = ({
+  day,
+  selected,
+  weekRestrictions,
+  open,
+  onToggle,
+  onChange,
+  disabled,
+}) => {
+  const options = RESTRICTION_OPTIONS.filter((o) => !weekRestrictions.includes(o.id));
+  if (!options.length) return null;
+  const labels = RESTRICTION_OPTIONS.filter((o) => selected.includes(o.id)).map((o) => o.label);
+  const panelId = `plan-day-${day.key}-restrictions`;
+  return (
+    <div className="plan-day__more">
+      <button
+        type="button"
+        className={`plan-day__more-btn${labels.length ? ' plan-day__more-btn--set' : ''}`}
+        aria-expanded={open}
+        aria-controls={panelId}
+        aria-label={`Restrictions for ${day.label}${labels.length ? `: ${labels.join(', ')}` : ''}`}
+        onClick={onToggle}
+        disabled={disabled}
+      >
+        {labels.length ? (
+          labels.join(', ')
+        ) : (
+          <>
+            <Plus size={14} aria-hidden="true" /> Restriction
+          </>
+        )}
+      </button>
+      {open && (
+        <div id={panelId} className="plan-day__more-panel">
+          <p className="plan-section__hint mb-2">Just for {day.label}, on top of the week’s.</p>
+          <ChoiceChips
+            options={options}
+            selected={selected}
+            onChange={onChange}
+            label={`Restrictions on ${day.label}`}
+            idPrefix={`plan-day-${day.key}-restriction`}
+          />
+        </div>
+      )}
+    </div>
+  );
+};
+
 const GeneratePlanModal = ({ show, onHide, onGenerate, weekDays, entriesByDay, prefs }) => {
   const [days, setDays] = useState({});
   const [kinds, setKinds] = useState([]);
   const [restrictions, setRestrictions] = useState([]);
+  // The day whose own restrictions are showing, if any. One at a time keeps
+  // the list short on a phone.
+  const [openDay, setOpenDay] = useState(null);
   const [avoid, setAvoid] = useState('');
   const [useAI, setUseAI] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -69,6 +125,7 @@ const GeneratePlanModal = ({ show, onHide, onGenerate, weekDays, entriesByDay, p
     setRestrictions(prefs.restrictions);
     setAvoid(prefs.avoid.join(', '));
     setUseAI(prefs.useAI);
+    setOpenDay(null);
     setProgress('');
     setError('');
     // entriesByDay changes as meals land; reseeding mid-edit would undo the
@@ -108,6 +165,10 @@ const GeneratePlanModal = ({ show, onHide, onGenerate, weekDays, entriesByDay, p
           {
             servings: clampServings(days[day.key]?.servings, prefs.defaultServings),
             skip: !days[day.key]?.cook,
+            // Only what the day adds; the week's restrictions apply anyway.
+            restrictions: (days[day.key]?.restrictions || []).filter(
+              (id) => !restrictions.includes(id)
+            ),
           },
         ])
       ),
@@ -205,6 +266,19 @@ const GeneratePlanModal = ({ show, onHide, onGenerate, weekDays, entriesByDay, p
                         label={`Servings on ${day.label}`}
                       />
                     )}
+                    {state.cook && !kept && (
+                      <DayRestrictions
+                        day={day}
+                        selected={(state.restrictions || []).filter(
+                          (r) => !restrictions.includes(r)
+                        )}
+                        weekRestrictions={restrictions}
+                        open={openDay === day.key}
+                        onToggle={() => setOpenDay(openDay === day.key ? null : day.key)}
+                        onChange={(list) => setDay(day.key, { restrictions: list })}
+                        disabled={busy}
+                      />
+                    )}
                   </li>
                 );
               })}
@@ -231,6 +305,7 @@ const GeneratePlanModal = ({ show, onHide, onGenerate, weekDays, entriesByDay, p
             </h3>
             <p className="plan-section__hint">
               Uses the meat and allergen labels on your recipes. Every meal will follow all of them.
+              For a guest on one night, use “Restriction” on that day instead.
             </p>
             <ChoiceChips
               options={RESTRICTION_OPTIONS}

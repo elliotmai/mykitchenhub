@@ -255,6 +255,14 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
     dayKeys.map((key) => [key, dayOptions[key]?.servings || fallbackServings])
   );
 
+  // Extra restrictions for one day (a guest who does not eat beef), on top of
+  // the week's. Only days that have some are listed.
+  const restrictionsByDay = Object.fromEntries(
+    dayKeys
+      .map((key) => [key, dayOptions[key]?.restrictions || []])
+      .filter(([, list]) => list.length)
+  );
+
   return {
     weekStart,
     dayKeys,
@@ -262,6 +270,7 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
     takenDays,
     skippedDays,
     servingsByDay,
+    restrictionsByDay,
     options: {
       kinds: options.kinds || [],
       restrictions: options.restrictions || [],
