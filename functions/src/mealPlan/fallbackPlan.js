@@ -11,6 +11,8 @@
 
 const { normalize, namesMatch } = require('./planContext');
 const { deriveShoppingList } = require('./parsePlan');
+const { makeFrom, stockKeys } = require('../board/homemade');
+const { ingredientKey } = require('../board/ingredientMeasure');
 const {
   isDinner,
   meetsRestrictions,
@@ -20,7 +22,14 @@ const {
 } = require('./options');
 
 /** Ingredients nobody keeps on an inventory list. */
-const ALWAYS_AVAILABLE = new Set(['water', 'ice', 'ice cubes', 'boiling water', 'warm water', 'cold water']);
+const ALWAYS_AVAILABLE = new Set([
+  'water',
+  'ice',
+  'ice cubes',
+  'boiling water',
+  'warm water',
+  'cold water',
+]);
 
 /**
  * Index the kitchen once so each recipe can ask "do we have this, and is it
@@ -31,11 +40,26 @@ function makeStockLookup(inventory = []) {
   const items = inventory.map((item) => ({
     names: [item.normalized || normalize(item.name), ...(item.alsoCovers || [])].filter(Boolean),
     inStock: item.alwaysHave === true || (Number(item.quantity) || 0) > 0,
-    daysUntilExpiry: item.alwaysHave === true ? null : item.daysUntilExpiry ?? null,
+    daysUntilExpiry: item.alwaysHave === true ? null : (item.daysUntilExpiry ?? null),
   }));
+  // What can be made from the kitchen (buttermilk from milk and a lemon)
+  // counts as on hand too — functions/src/board/homemade.js.
+  const keys = stockKeys(
+    inventory.filter((item) => item.alwaysHave === true || (Number(item.quantity) || 0) > 0)
+  );
+  const inStock = (key) => keys.has(key);
   return (ingredient) => {
     const name = ingredient.normalized || normalize(ingredient.name);
     if (ALWAYS_AVAILABLE.has(name)) return { have: true, daysUntilExpiry: null };
+    const found = findItem(name);
+    if (found) return found;
+    const key = ingredientKey(name);
+    if (key && (keys.has(key) || makeFrom(key, inStock)))
+      return { have: true, daysUntilExpiry: null };
+    return { have: false };
+  };
+
+  function findItem(name) {
     let best = null;
     items.forEach((item) => {
       if (!item.inStock || !item.names.some((n) => namesMatch(name, n))) return;
@@ -47,8 +71,8 @@ function makeStockLookup(inventory = []) {
         best = item;
       }
     });
-    return best ? { have: true, daysUntilExpiry: best.daysUntilExpiry } : { have: false };
-  };
+    return best ? { have: true, daysUntilExpiry: best.daysUntilExpiry } : null;
+  }
 }
 
 /** How much of this recipe the kitchen already holds, 0 to 1. */
@@ -69,12 +93,23 @@ function scoreRecipe(recipe, expiring, inventory) {
   const urgency = new Map(
     expiring.map((item) => [item.normalized, Math.max(1, 8 - (item.daysUntilExpiry ?? 7))])
   );
+  const urgencyByKey = new Map();
+  urgency.forEach((value, name) => {
+    const key = ingredientKey(name);
+    if (key) urgencyByKey.set(key, Math.max(value, urgencyByKey.get(key) ?? 0));
+  });
   const stocked = new Set(inventory.map((item) => item.normalized));
+  const stock = stockKeys(inventory);
+  const inStock = (key) => stock.has(key);
 
   return recipe.ingredients.reduce((score, ingredient) => {
     if (urgency.has(ingredient.normalized)) return score + urgency.get(ingredient.normalized);
     if (stocked.has(ingredient.normalized)) return score + 0.5;
-    return score;
+    if (stock.has(ingredientKey(ingredient.normalized))) return score + 0.5;
+    const made = makeFrom(ingredient.normalized, inStock, (key) => urgencyByKey.has(key));
+    if (!made) return score;
+    const rescue = Math.max(0, ...made.uses.map((key) => urgencyByKey.get(key) ?? 0));
+    return score + (rescue || 0.5);
   }, 0);
 }
 
@@ -141,7 +176,9 @@ function deriveBatchCooking(entries) {
       title: `Prep ${name} once`,
       detail: `${name} is used in ${members
         .map((m) => m.recipeName)
-        .join(' and ')}. Do all the chopping on ${dates[0]} and the later meal comes together fast.`,
+        .join(
+          ' and '
+        )}. Do all the chopping on ${dates[0]} and the later meal comes together fast.`,
       entryDates: dates,
     });
   });
@@ -227,7 +264,14 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
         recipeName: urgent ? `Use up the ${urgent.name}` : 'Cook something simple',
         servings,
         usesIngredients: urgent
-          ? [{ name: urgent.name, normalized: urgent.normalized, quantity: 1, unit: urgent.unit || '' }]
+          ? [
+              {
+                name: urgent.name,
+                normalized: urgent.normalized,
+                quantity: 1,
+                unit: urgent.unit || '',
+              },
+            ]
           : [],
         batchGroup: null,
         notes: 'No recipe in your library fits these choices.',
@@ -240,7 +284,10 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
     const fresh = ranked.filter(({ recipe }) => !used.has(recipe.id));
     const pick =
       fresh
-        .map((c) => ({ c, s: c.score - (previousProtein && proteinOf(c.recipe) === previousProtein ? 2 : 0) }))
+        .map((c) => ({
+          c,
+          s: c.score - (previousProtein && proteinOf(c.recipe) === previousProtein ? 2 : 0),
+        }))
         .sort((a, b) => b.s - a.s)[0]?.c || fresh[0];
     used.add(pick.recipe.id);
     previousProtein = proteinOf(pick.recipe);

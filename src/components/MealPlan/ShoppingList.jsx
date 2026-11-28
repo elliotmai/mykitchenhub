@@ -591,6 +591,9 @@ const ShoppingList = ({
                     >
                       <Check size={13} />
                       <span className="text-capitalize">{item.name}</span>
+                      {item.makeFrom?.length > 0 && (
+                        <span data-testid="make-from">· make from {item.makeFrom.join(' + ')}</span>
+                      )}
                     </li>
                   ))}
                 </ul>

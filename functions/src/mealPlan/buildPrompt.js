@@ -8,6 +8,8 @@
 
 const { EXPIRING_WITHIN_DAYS } = require('./planContext');
 const { restrictionLabels, kindLabels, RESTRICTIONS } = require('./options');
+const { makeFrom, stockKeys } = require('../board/homemade');
+const { ingredientKey } = require('../board/ingredientMeasure');
 
 /** How many library recipes the model is shown, best first. */
 const CANDIDATE_LIMIT = 80;
@@ -31,7 +33,8 @@ Rules:
 - usesIngredients lists what the meal uses, scaled to the day's servings, so the kitchen's inventory can be updated when it is cooked.
 - batchGroup is a short lowercase slug shared by meals on different days that can be prepped in one session, or "".
 - Every batchCooking entry says, in one sentence a cook can act on, what to do once instead of twice.
-- notes on an entry is at most one short sentence on why it was picked (for example what it uses up).`;
+- notes on an entry is at most one short sentence on why it was picked (for example what it uses up).
+- An ingredient listed under CAN BE MADE FROM THE KITCHEN counts as on hand: a recipe that needs it is as cookable as one whose ingredients are all in stock.`;
 
 const listOrNone = (values, none = 'none') => (values && values.length ? values.join(', ') : none);
 
@@ -57,12 +60,21 @@ const formatInventory = (inventory) => {
 };
 
 const formatStaples = (inventory) => {
-  const staples = inventory.filter((item) => item.alwaysHave).map((item) => item.name);
-  return staples.length ? staples.join(', ') : 'none listed';
+  const staples = inventory.filter((item) => item.alwaysHave);
+  if (!staples.length) return 'None listed.';
+  return staples
+    .map((item) => {
+      const covers = item.alsoCovers && item.alsoCovers.length;
+      return `- ${item.name}: always stocked${
+        covers ? ` (also counts as ${item.alsoCovers.join(', ')})` : ''
+      }`;
+    })
+    .join('\n');
 };
 
 const formatCandidates = (ranked) => {
-  if (!ranked.length) return 'No saved recipe fits these choices, so every dinner must be a new recipe.';
+  if (!ranked.length)
+    return 'No saved recipe fits these choices, so every dinner must be a new recipe.';
   return ranked
     .slice(0, CANDIDATE_LIMIT)
     .map(({ recipe, coverage }) => {
@@ -73,6 +85,27 @@ const formatCandidates = (ranked) => {
       )}% | ${tags || 'untagged'} | ${ingredients || 'no ingredients listed'}`;
     })
     .join('\n');
+};
+
+/**
+ * Shortlisted ingredients the kitchen lacks but can make from what it has, one
+ * line each: "- buttermilk: whole milk + lemon (Stir 1 tbsp…)".
+ */
+const formatMakeable = (recipes, inventory) => {
+  const stock = stockKeys(inventory);
+  const inStock = (key) => stock.has(key);
+  const lines = new Map();
+  recipes.forEach((recipe) => {
+    (recipe.ingredients || []).forEach((ingredient) => {
+      const key = ingredientKey(ingredient.normalized || ingredient.name);
+      if (!key || stock.has(key)) return;
+      const made = makeFrom(key, inStock);
+      if (made && !lines.has(made.makes)) {
+        lines.set(made.makes, `- ${made.makes}: ${made.uses.join(' + ')} (${made.how})`);
+      }
+    });
+  });
+  return lines.size ? [...lines.values()].join('\n') : 'Nothing extra.';
 };
 
 /** How many of the week's dinners should be new recipes. */
@@ -91,12 +124,16 @@ const newRecipeCount = (openDays, candidates) => {
 function buildPrompt(context, ranked) {
   const { preferences } = context;
   const options = context.options || {};
-  const candidates =
-    ranked || (context.recipes || []).map((recipe) => ({ recipe, coverage: 0 }));
-  const newCount = newRecipeCount(context.openDays.length, Math.min(candidates.length, CANDIDATE_LIMIT));
+  const candidates = ranked || (context.recipes || []).map((recipe) => ({ recipe, coverage: 0 }));
+  const newCount = newRecipeCount(
+    context.openDays.length,
+    Math.min(candidates.length, CANDIDATE_LIMIT)
+  );
 
   const days = context.openDays
-    .map((date) => `${date} (${context.servingsByDay?.[date] || preferences.defaultServings} servings)`)
+    .map(
+      (date) => `${date} (${context.servingsByDay?.[date] || preferences.defaultServings} servings)`
+    )
     .join(', ');
 
   const restrictions = [
@@ -130,6 +167,12 @@ ${formatStaples(context.inventory)}
 
 EVERYTHING ELSE IN THE KITCHEN
 ${formatInventory(context.inventory)}
+
+CAN BE MADE FROM THE KITCHEN (ingredient: made from)
+${formatMakeable(
+  candidates.slice(0, CANDIDATE_LIMIT).map((c) => c.recipe),
+  context.inventory
+)}
 
 SHORTLIST OF THE HOUSEHOLD'S RECIPES (id | name | servings | share of ingredients on hand | tags | ingredients)
 ${formatCandidates(candidates)}

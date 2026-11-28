@@ -40,7 +40,7 @@ const WasteAlerts = () => {
     loading: recipesLoading,
     error: recipesError,
     addToMealPlan,
-  } = useRecipeSuggestions(expiringItems);
+  } = useRecipeSuggestions(expiringItems, items);
 
   const {
     notifications,

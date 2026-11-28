@@ -328,7 +328,7 @@ describe('buildPrompt', () => {
       ...context,
       inventory: [...context.inventory, { name: 'Olive oil', quantity: 1, unit: '', alwaysHave: true }],
     });
-    expect(user).toMatch(/ALWAYS HAVE[^\n]*\nOlive oil/);
+    expect(user).toMatch(/ALWAYS HAVE[^\n]*\n- Olive oil: always stocked/);
   });
 
   it('lists the recipe library with ids the model can copy back', () => {

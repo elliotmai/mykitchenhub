@@ -14,6 +14,16 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.28.2',
+    date: 'November 2026',
+    items: [
+      '\u{2728} Planning your week works again, and asks what you want first. Tap Plan my week to pick the kinds of food, any restrictions like no pork or gluten-free, how many people eat each day, and which days to skip. It picks from your own recipes, favouring what you can already make with your food and staples. Tick Find new recipes with AI to mix in a few new dinners, which are saved to your recipes.',
+      '\u{2699}\uFE0F Settings is easier to find your way around, on phones too, and has a new Meal planning section for your usual servings (2 to start), restrictions, favourite kinds of food and days you skip.',
+      '\u{1F50D} Adding a meal to the plan is much faster. One box searches all your recipes as you type, by name, ingredient or tag, and finds them even with a typo. Tap Beef, Poultry, Dairy-free and the other chips to narrow the list. Your favourites and recently planned meals are at the top, star any recipe to make it a favourite, and the bottom of the screen always shows what you are adding. Type anything that is not a recipe, like Takeout, and add it as it is.',
+      '\u{1F95B} Out of buttermilk but have milk and a lemon? KitchenHub now knows you can make it. Recipes, meal plan ideas and the Waste Alerts suggestions count ingredients you can make from what you have, like buttermilk, brown sugar, self-rising flour and powdered sugar, and the recipe page tells you how. They stay off your shopping list too.',
+    ],
+  },
+  {
     version: '2026.11.28.1',
     date: 'November 2026',
     items: [

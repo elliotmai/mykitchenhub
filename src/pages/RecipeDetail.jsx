@@ -7,7 +7,9 @@
 //
 // The ingredient list marks what is already in the kitchen. Matching is on the
 // normalized name, the same field the inventory writes, so "Chicken Breast" in
-// the fridge lights up "chicken breast" in a recipe.
+// the fridge lights up "chicken breast" in a recipe. An ingredient the kitchen
+// does not have but can make — buttermilk, with milk and a lemon in — says what
+// it is made from instead (src/utils/homemade.js).
 
 import { tagLabel } from '../utils/tags';
 import React, { useState } from 'react';
@@ -28,6 +30,8 @@ import { totalTime, instructionSteps, normalizeName, SOURCE_LABELS } from '../ho
 import StepTimer from '../timers/StepTimer';
 import { MoveToDish } from '../dishes/DishView';
 import CookMode from '../components/Recipes/CookMode';
+import { describeMakeFrom, makeFrom, stockKeys } from '../utils/homemade';
+import { ingredientKey } from '../utils/ingredientMeasure';
 
 /** "https://www.example.com/x" → "example.com", or null for anything that isn't an http(s) URL. */
 const hostOf = (url) => {
@@ -45,6 +49,8 @@ const hostOf = (url) => {
  * @param {object}   recipe          - recipes/{id} document, or null when missing
  * @param {boolean}  loading
  * @param {array}    inventoryNames  - normalized names currently in the kitchen
+ * @param {array}    inventoryItems  - the inventory documents, for staples and
+ *                                     for what can be made from them
  * @param {function} onBack          - () => void
  * @param {function} onCook          - (recipe) => void — logs a cook ("I cooked this")
  * @param {function} onEdit          - (recipe) => void
@@ -54,6 +60,7 @@ const RecipeDetail = ({
   recipe,
   loading = false,
   inventoryNames = [],
+  inventoryItems = [],
   onBack,
   onCook,
   onEdit,
@@ -94,6 +101,8 @@ const RecipeDetail = ({
   const ingredients = Array.isArray(recipe.ingredients) ? recipe.ingredients : [];
   const tags = Array.isArray(recipe.tags) ? recipe.tags : [];
   const have = new Set(inventoryNames.map(normalizeName));
+  const stock = stockKeys(inventoryItems);
+  const inStock = (key) => stock.has(key);
   const isMine = recipe.source === 'user-created';
   const sourceHost = hostOf(recipe.sourceUrl);
   const scans = (Array.isArray(recipe.scans) ? recipe.scans : [])
@@ -252,19 +261,26 @@ const RecipeDetail = ({
                 <ListGroup variant="flush">
                   {ingredients.map((ingredient, index) => {
                     const key = normalizeName(ingredient.normalized ?? ingredient.name);
-                    const inKitchen = have.has(key);
+                    const name = ingredient.normalized || ingredient.name;
+                    const inKitchen = have.has(key) || stock.has(ingredientKey(name));
+                    const made = inKitchen ? null : makeFrom(name, inStock);
                     return (
                       <ListGroup.Item
                         key={`${key}-${index}`}
-                        className="d-flex justify-content-between align-items-center px-0"
+                        className="d-flex justify-content-between align-items-center gap-2 px-0"
                       >
-                        <span>
+                        <span className="min-w-0">
                           {/* Imports keep the line as written ("½ tsp salt"),
                               which reads better than the parsed 0.5. */}
                           {ingredient.text ||
                             [ingredient.quantity, ingredient.unit, ingredient.name]
                               .filter(Boolean)
                               .join(' ')}
+                          {made && (
+                            <small className="d-block text-muted" data-testid="make-from-how">
+                              {made.how}
+                            </small>
+                          )}
                         </span>
                         {inKitchen && (
                           <Badge
@@ -274,6 +290,17 @@ const RecipeDetail = ({
                             style={{ border: '1px solid var(--mkh-border)' }}
                           >
                             <Check size={12} /> In your kitchen
+                          </Badge>
+                        )}
+                        {made && (
+                          <Badge
+                            bg="light"
+                            text="dark"
+                            className="d-flex align-items-center gap-1 flex-shrink-0 text-wrap text-end"
+                            style={{ border: '1px solid var(--mkh-border)' }}
+                            data-testid="make-from"
+                          >
+                            <Check size={12} /> Make it: {describeMakeFrom(made)}
                           </Badge>
                         )}
                       </ListGroup.Item>

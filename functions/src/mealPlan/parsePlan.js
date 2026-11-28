@@ -217,7 +217,10 @@ function parsePlan(raw, context) {
       const chosen = context.servingsByDay?.[date];
       const servings = chosen
         ? clampServings(chosen)
-        : Math.max(1, Math.round(Number(entry?.servings) || context.preferences.defaultServings || 2));
+        : Math.max(
+            1,
+            Math.round(Number(entry?.servings) || context.preferences.defaultServings || 2)
+          );
 
       const batchGroup = String(entry?.batchGroup ?? '').trim();
 

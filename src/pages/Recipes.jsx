@@ -179,6 +179,7 @@ const Recipes = () => {
           recipe={selectedRecipe}
           loading={loading}
           inventoryNames={inventoryNames}
+          inventoryItems={items}
           onBack={closeRecipe}
           onCook={handleCook}
           onEdit={openEdit}
