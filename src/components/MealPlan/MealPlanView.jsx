@@ -10,6 +10,7 @@ import useMealPlan, { fromDayKey, startOfWeek, toDayKey } from '../../hooks/useM
 import useShoppingList, { findDuplicateNames } from '../../hooks/useShoppingList';
 import { useShoppingListActions } from './useShoppingListActions';
 import { useToast } from '../Common';
+import { useAuth } from '../../hooks/useAuth';
 import { PageLoader } from '../Common/LoadingSpinner';
 import DayCard from './DayCard';
 import ScheduleMealModal from './ScheduleMealModal';
@@ -71,6 +72,7 @@ const MealPlanView = () => {
     goToDate,
   } = useMealPlan();
 
+  const { user } = useAuth();
   const isThisWeek = weekStart === toDayKey(startOfWeek());
 
   // A meal added for a day in another week would vanish from the board, which
@@ -341,7 +343,7 @@ const MealPlanView = () => {
         onHide={() => setAddDay(null)}
         onSave={handleScheduleMeal}
         date={addDay}
-        days={weekDays}
+        uid={user?.uid}
       />
     </div>
   );

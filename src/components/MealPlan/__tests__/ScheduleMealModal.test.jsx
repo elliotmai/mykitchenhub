@@ -2,15 +2,17 @@
 // the meal plan a schema-valid entry, ingredients included.
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import ScheduleMealModal, { recipeLabel, recipeIngredients } from '../ScheduleMealModal';
-import { buildWeekDays } from '../../../hooks/useMealPlan';
+import ScheduleMealModal, {
+  PAGE_SIZE,
+  recipeLabel,
+  recipeIngredients,
+  resetRecipePickerCache,
+} from '../ScheduleMealModal';
 import * as fs from '../../../test-utils/mocks/firestore';
 import { asDocs, makeRecipe } from '../../../test-utils/factories';
-
-const days = buildWeekDays('2026-08-10', '2026-08-12');
 
 const renderModal = (props = {}) =>
   render(
@@ -19,7 +21,6 @@ const renderModal = (props = {}) =>
       onHide={jest.fn()}
       onSave={jest.fn(async () => ({ success: true }))}
       date="2026-08-12"
-      days={days}
       {...props}
     />
   );
@@ -58,16 +59,31 @@ describe('recipeIngredients', () => {
   });
 });
 
+beforeEach(() => resetRecipePickerCache());
+
+/** The row button for a recipe or dish, by its name. */
+const row = (name) => screen.findByRole('button', { name: new RegExp(`^${name}`) });
+const searchBox = () => screen.getByLabelText('What are you cooking?');
+
 describe('ScheduleMealModal', () => {
-  it('offers the recipes from the shared library', async () => {
-    withRecipes([makeRecipe({ id: 'r1', name: 'Sheet Pan Salmon' })]);
+  it('lists the whole shared library, not just the first page', async () => {
+    withRecipes(
+      Array.from({ length: 150 }, (_, i) =>
+        makeRecipe({ id: `r${i}`, name: `Recipe ${String(i).padStart(3, '0')}` })
+      )
+    );
     renderModal();
 
-    expect(await screen.findByRole('option', { name: 'Sheet Pan Salmon' })).toBeInTheDocument();
+    expect(await screen.findByText('All recipes (150)')).toBeInTheDocument();
     expect(fs.pathOf(fs.getDocs.mock.calls[0][0])).toBe('recipes');
+    // Drawn a page at a time, but the rest are one tap away and searchable.
+    expect(screen.getByRole('button', { name: /Show more/ })).toBeInTheDocument();
+    await userEvent.type(searchBox(), 'recipe 149');
+    expect(await row('Recipe 149')).toBeInTheDocument();
+    expect(PAGE_SIZE).toBeLessThan(150);
   });
 
-  it('schedules a library recipe with its ingredients attached', async () => {
+  it('schedules a library recipe with its ingredients attached in two taps', async () => {
     withRecipes([
       makeRecipe({
         id: 'r1',
@@ -78,8 +94,7 @@ describe('ScheduleMealModal', () => {
     const onSave = jest.fn(async () => ({ success: true }));
     renderModal({ onSave });
 
-    await screen.findByRole('option', { name: 'Sheet Pan Salmon' });
-    await userEvent.selectOptions(screen.getByLabelText('Recipe'), 'r1');
+    await userEvent.click(await row('Sheet Pan Salmon'));
     await userEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
@@ -95,12 +110,124 @@ describe('ScheduleMealModal', () => {
     );
   });
 
+  it('finds recipes by ingredient and forgives a typo', async () => {
+    withRecipes([
+      makeRecipe({ id: 'r1', name: 'Weeknight Lasagna', ingredients: [{ name: 'ricotta' }] }),
+      makeRecipe({ id: 'r2', name: 'Chicken Curry', ingredients: [{ name: 'chicken thighs' }] }),
+    ]);
+    renderModal();
+    await row('Chicken Curry');
+
+    await userEvent.type(searchBox(), 'ricota');
+    expect(await row('Weeknight Lasagna')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Chicken Curry/ })).not.toBeInTheDocument();
+
+    await userEvent.clear(searchBox());
+    await userEvent.type(searchBox(), 'chiken');
+    expect(await row('Chicken Curry')).toBeInTheDocument();
+  });
+
+  it('filters by meat (any of) and allergens (all of)', async () => {
+    withRecipes([
+      makeRecipe({ id: 'b', name: 'Beef Stew', tags: ['beef', 'gluten-free', 'dairy-free'] }),
+      makeRecipe({ id: 'p', name: 'Roast Chicken', tags: ['poultry', 'gluten-free'] }),
+      makeRecipe({ id: 'f', name: 'Fish Tacos', tags: ['fish', 'dairy-free'] }),
+    ]);
+    renderModal();
+    await row('Beef Stew');
+
+    const meats = screen.getByRole('group', { name: 'Filter recipes' });
+    await userEvent.click(within(meats).getByRole('button', { name: 'Beef' }));
+    await userEvent.click(within(meats).getByRole('button', { name: 'Poultry' }));
+    expect(screen.getByText('2 matches')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Fish Tacos/ })).not.toBeInTheDocument();
+
+    const allergens = screen.getByRole('group', { name: 'Allergens' });
+    await userEvent.click(within(allergens).getByRole('button', { name: 'Dairy-free' }));
+    expect(screen.getByText('1 match')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Beef Stew/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('All recipes (3)')).toBeInTheDocument();
+  });
+
+  it('keeps favourites at the top and saves a new one on the recipe', async () => {
+    withRecipes([
+      makeRecipe({ id: 'a', name: 'Apple Pie' }),
+      makeRecipe({ id: 'z', name: 'Zucchini Bake', favorite: true }),
+    ]);
+    renderModal();
+
+    const favourites = (await screen.findByText('Favourites', { selector: 'h3' })).parentElement;
+    expect(within(favourites).getByRole('button', { name: /^Zucchini Bake/ })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Favourite Apple Pie' }));
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    expect(fs.pathOf(fs.updateDoc.mock.calls[0][0])).toBe('recipes/a');
+    expect(fs.updateDoc.mock.calls[0][1]).toEqual({ favorite: true });
+    expect(within(favourites).getByRole('button', { name: /^Apple Pie/ })).toBeInTheDocument();
+  });
+
+  it('shows what was planned recently', async () => {
+    withRecipes([
+      makeRecipe({ id: 'r1', name: 'Taco Night' }),
+      makeRecipe({ id: 'r2', name: 'Pancakes' }),
+    ]);
+    fs.getDocs.mockImplementation(async (target) =>
+      String(fs.pathOf(target?.col ?? target)).includes('mealPlanEntries')
+        ? fs.__querySnapshot([fs.__doc('e1', { date: '2026-08-01', recipeId: 'r1' })])
+        : fs.__querySnapshot(
+            asDocs([
+              makeRecipe({ id: 'r1', name: 'Taco Night' }),
+              makeRecipe({ id: 'r2', name: 'Pancakes' }),
+            ])
+          )
+    );
+    renderModal({ uid: 'test-uid' });
+
+    const recent = (await screen.findByText('Recently planned')).parentElement;
+    expect(within(recent).getByRole('button', { name: /^Taco Night/ })).toBeInTheDocument();
+    expect(within(recent).queryByRole('button', { name: /^Pancakes/ })).not.toBeInTheDocument();
+  });
+
+  it('uses the recipe when the typed name is exactly one', async () => {
+    withRecipes([makeRecipe({ id: 'r1', name: 'Miso Soup' })]);
+    const onSave = jest.fn(async () => ({ success: true }));
+    renderModal({ onSave });
+    await row('Miso Soup');
+
+    await userEvent.type(searchBox(), 'miso soup');
+    await userEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ recipeId: 'r1', recipeName: 'Miso Soup' })
+      )
+    );
+  });
+
+  it('picks the best match on Enter', async () => {
+    withRecipes([
+      makeRecipe({ id: 'r1', name: 'Banana Bread' }),
+      makeRecipe({ id: 'r2', name: 'Bread Pudding' }),
+    ]);
+    renderModal();
+    await row('Banana Bread');
+
+    await userEvent.type(searchBox(), 'banana{Enter}');
+    expect(screen.getByRole('button', { name: /^Banana Bread/ })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+  });
+
   it('accepts a meal that is not in the library at all', async () => {
     withRecipes([]);
     const onSave = jest.fn(async () => ({ success: true }));
     renderModal({ onSave });
 
     await userEvent.type(await screen.findByLabelText('What are you cooking?'), 'Takeout');
+    expect(screen.getByText(/saves “Takeout” as its own meal/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
 
     await waitFor(() =>
@@ -121,19 +248,20 @@ describe('ScheduleMealModal', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 
-  it('lets the cook change the day and the meal', async () => {
+  it('lets the cook change the day, the meal and the servings', async () => {
     withRecipes([]);
     const onSave = jest.fn(async () => ({ success: true }));
     renderModal({ onSave });
 
     await userEvent.type(await screen.findByLabelText('What are you cooking?'), 'Porridge');
     fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-08-14' } });
-    await userEvent.selectOptions(screen.getByLabelText('Meal'), 'breakfast');
+    await userEvent.click(screen.getByRole('radio', { name: 'Breakfast' }));
+    await userEvent.click(screen.getByRole('button', { name: 'More servings' }));
     await userEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
 
     await waitFor(() =>
       expect(onSave).toHaveBeenCalledWith(
-        expect.objectContaining({ date: '2026-08-14', mealType: 'breakfast' })
+        expect.objectContaining({ date: '2026-08-14', mealType: 'breakfast', servings: 3 })
       )
     );
   });
@@ -183,8 +311,8 @@ describe('the recipe library the picker can actually see', () => {
     ]);
     renderModal();
 
-    expect(await screen.findByRole('option', { name: 'Grandma’s Stew' })).toBeInTheDocument();
-    expect(screen.getByRole('option', { name: 'Sheet Pan Salmon' })).toBeInTheDocument();
+    expect(await row('Grandma’s Stew')).toBeInTheDocument();
+    expect(await row('Sheet Pan Salmon')).toBeInTheDocument();
   });
 
   it('sorts what it found by the name the cook reads', async () => {
@@ -195,59 +323,53 @@ describe('the recipe library the picker can actually see', () => {
     ]);
     renderModal();
 
-    await screen.findByRole('option', { name: 'Apple Crumble' });
-    const labels = [...screen.getByLabelText('Recipe').options]
-      .map((option) => option.textContent)
-      .filter((label) => label !== 'Something else…');
-
+    await row('Apple Crumble');
+    const labels = [...document.querySelectorAll('.meal-pick__name')].map((n) => n.textContent);
     expect(labels).toEqual(['Apple Crumble', 'Miso Soup', 'Zucchini Bake']);
   });
 
-  it('still lets a cook name a meal when the library is empty', async () => {
-    withRecipes([]);
-    const onSave = jest.fn(async () => ({ success: true }));
-    renderModal({ onSave });
+  it('opens instantly the second time, from the library it already read', async () => {
+    withRecipes([makeRecipe({ id: 'r1', name: 'Sheet Pan Salmon' })]);
+    const { unmount } = renderModal();
+    await row('Sheet Pan Salmon');
+    unmount();
 
-    await screen.findByRole('option', { name: 'Something else…' });
-    await userEvent.type(screen.getByLabelText('What are you cooking?'), 'Leftovers');
-    await userEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
-
-    await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0]).toMatchObject({ recipeName: 'Leftovers', usesIngredients: [] });
+    fs.getDocs.mockImplementation(() => new Promise(() => {}));
+    renderModal();
+    expect(screen.getByRole('button', { name: /^Sheet Pan Salmon/ })).toBeInTheDocument();
+    expect(screen.queryByText('Loading your recipes…')).not.toBeInTheDocument();
   });
 });
 
 describe('planning a dish', () => {
-  it('offers a dish with several recipes, decided when cooking, using its favourite for shopping', async () => {
-    const lasagnas = [
-      makeRecipe({
-        id: 'l1',
-        name: 'Lasagna',
-        ingredients: [{ name: 'pasta', quantity: 1, unit: 'box' }],
-      }),
-      makeRecipe({
-        id: 'l2',
-        name: "Grandma's Lasagna",
-        timesCooked: 9,
-        ingredients: [{ name: 'ricotta', quantity: 1, unit: 'tub' }],
-      }),
-    ];
+  const lasagnas = [
+    makeRecipe({
+      id: 'l1',
+      name: 'Lasagna',
+      ingredients: [{ name: 'pasta', quantity: 1, unit: 'box' }],
+    }),
+    makeRecipe({
+      id: 'l2',
+      name: "Grandma's Lasagna",
+      timesCooked: 9,
+      ingredients: [{ name: 'ricotta', quantity: 1, unit: 'tub' }],
+    }),
+  ];
+
+  beforeEach(() => {
     fs.getDocs.mockImplementation(async (target) =>
-      fs.pathOf(target?.col ?? target) === 'dishes' ||
-      String(fs.pathOf(target)).startsWith('dishes')
+      String(fs.pathOf(target?.col ?? target)).startsWith('dishes')
         ? fs.__querySnapshot([])
         : fs.__querySnapshot(asDocs(lasagnas))
     );
+  });
+
+  it('offers a dish with several recipes, decided when cooking, using its favourite for shopping', async () => {
     const onSave = jest.fn(async () => ({ success: true }));
     renderModal({ onSave });
     const user = userEvent.setup();
-    const select = await screen.findByLabelText('Recipe');
-    await waitFor(() =>
-      expect(
-        screen.getByRole('option', { name: /choose the recipe when cooking/ })
-      ).toBeInTheDocument()
-    );
-    await user.selectOptions(select, 'dish:lasagna');
+
+    await user.click(await screen.findByRole('button', { name: /choose which when cooking/ }));
     await user.click(screen.getByRole('button', { name: 'Add to plan' }));
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -256,6 +378,20 @@ describe('planning a dish', () => {
         recipeName: 'Lasagna',
         usesIngredients: [expect.objectContaining({ name: 'ricotta' })],
       })
+    );
+  });
+
+  it('opens the dish to the version that was searched for', async () => {
+    const onSave = jest.fn(async () => ({ success: true }));
+    renderModal({ onSave });
+    const user = userEvent.setup();
+    await screen.findByRole('button', { name: /choose which when cooking/ });
+
+    await user.type(searchBox(), 'grandma');
+    await user.click(await row("Grandma's Lasagna"));
+    await user.click(screen.getByRole('button', { name: 'Add to plan' }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({ recipeId: 'l2', recipeName: "Grandma's Lasagna" })
     );
   });
 });
