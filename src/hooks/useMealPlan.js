@@ -41,6 +41,7 @@ import {
   cleanIngredientName,
   convertQuantity,
   ingredientAlternatives,
+  ingredientCore,
   ingredientKey,
   largerUnit,
   measureKey,
@@ -137,9 +138,43 @@ const normalize = (value) =>
  */
 const capitalizeFirst = (text) => (text ? text[0].toUpperCase() + text.slice(1) : text);
 
+/**
+ * Units a kitchen counts produce and packets in. A bunch of parsley or a bag
+ * of spinach covers the spoonful a recipe asks for, though neither converts to
+ * cups.
+ */
+const PACKAGE_UNITS = new Set([
+  'bunch',
+  'bunches',
+  'bushel',
+  'bushels',
+  'bag',
+  'bags',
+  'box',
+  'boxes',
+  'package',
+  'packages',
+  'pkg',
+  'head',
+  'heads',
+  'jar',
+  'jars',
+  'bottle',
+  'bottles',
+  'can',
+  'cans',
+  'container',
+  'containers',
+]);
+
 const indexStock = (inventoryItems) => {
   const byName = new Map();
   const staples = new Set();
+  // The same, by core name, for a recipe that names a different kind of the
+  // thing: "milk" when the fridge has whole milk, "sharp cheddar cheese" when
+  // it has shredded cheddar (ingredientCore).
+  const byCore = new Map();
+  const stapleCores = new Set();
 
   inventoryItems.forEach((item) => {
     const name = ingredientKey(item.normalized || item.name);
@@ -152,9 +187,14 @@ const indexStock = (inventoryItems) => {
         if (key) staples.add(key);
       });
     }
+    const held = { quantity: Number(item.quantity || 0), unit: item.unit || '' };
     if (!byName.has(name)) byName.set(name, []);
-    byName.get(name).push({ quantity: Number(item.quantity || 0), unit: item.unit || '' });
+    byName.get(name).push(held);
+    const core = ingredientCore(name);
+    if (!byCore.has(core)) byCore.set(core, []);
+    byCore.get(core).push(held);
   });
+  staples.forEach((key) => stapleCores.add(ingredientCore(key)));
 
   /**
    * What the kitchen has of this ingredient, split by whether it can be counted
@@ -172,7 +212,12 @@ const indexStock = (inventoryItems) => {
    */
   return (name, unit) => {
     if (staples.has(name)) return { onHand: 0, otherUnits: [], alwaysHave: true };
-    const held = byName.get(name) || [];
+    const core = ingredientCore(name);
+    const exact = byName.get(name) || [];
+    if (!exact.length && stapleCores.has(core)) {
+      return { onHand: 0, otherUnits: [], alwaysHave: true };
+    }
+    const held = exact.length ? exact : byCore.get(core) || [];
     const wanted = canonicalUnit(unit);
 
     if (!wanted) {
@@ -191,7 +236,17 @@ const indexStock = (inventoryItems) => {
       else onHand += converted;
     });
 
-    return { onHand: Math.round(onHand * 100) / 100, otherUnits };
+    // Some of it, counted in bunches or bags: enough for a recipe's spoonful.
+    const packaged =
+      onHand === 0 &&
+      otherUnits.some(
+        (entry) => entry.quantity > 0 && PACKAGE_UNITS.has(String(entry.unit).toLowerCase())
+      );
+    return {
+      onHand: Math.round(onHand * 100) / 100,
+      otherUnits,
+      ...(packaged ? { packaged } : {}),
+    };
   };
 };
 
@@ -285,13 +340,17 @@ export const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys 
       const quantity = Math.round(item.quantity * 100) / 100;
       const held = onHandFor(item.normalized, item.unit);
       const { onHand, otherUnits } = held;
-      // "Canola or vegetable oil" is covered when either is a staple.
+      // "Canola or vegetable oil" is covered when either is a staple, and
+      // "sour cream or greek yogurt" when either is in the fridge at all.
+      const alternatives = ingredientAlternatives(item.normalized);
       const alwaysHave =
         held.alwaysHave === true ||
-        ingredientAlternatives(item.normalized).some(
-          (alternative) => onHandFor(alternative, '').alwaysHave === true
-        );
-      const covered = alwaysHave || (onHand >= quantity && quantity > 0);
+        alternatives.some((alternative) => onHandFor(alternative, '').alwaysHave === true);
+      const covered =
+        alwaysHave ||
+        held.packaged === true ||
+        (onHand >= quantity && quantity > 0) ||
+        alternatives.some(inStock);
       // Not in the kitchen, but makeable from what is: buttermilk from milk
       // and a lemon needs nothing bought (src/utils/homemade.js).
       const made = covered || onHand > 0 ? null : makeFrom(item.normalized, inStock);

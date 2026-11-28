@@ -159,3 +159,62 @@ describe('useNotifications.dismiss', () => {
     expectHumanError(response.error, /dismiss that alert/i);
   });
 });
+
+describe('useNotifications one-week lifespan', () => {
+  const daysAgo = (n) => new Date(Date.now() - n * 24 * 60 * 60 * 1000).toISOString();
+
+  it('hides alerts more than a week old, even before the daily run deletes them', async () => {
+    const { result } = await renderNotifications([
+      makeNotification({ id: 'today', createdAt: daysAgo(0) }),
+      makeNotification({ id: 'six-days', createdAt: daysAgo(6) }),
+      makeNotification({ id: 'eight-days', createdAt: daysAgo(8), read: false }),
+    ]);
+
+    expect(result.current.notifications.map((n) => n.id)).toEqual(['today', 'six-days']);
+    // An expired alert does not keep the "New" count up either.
+    expect(result.current.unreadCount).toBe(2);
+  });
+});
+
+describe('useNotifications.clearAll', () => {
+  it('deletes every alert on screen in one batch', async () => {
+    const { result } = await renderNotifications(
+      [
+        makeNotification({ id: 'n-1' }),
+        makeNotification({ id: 'n-2' }),
+        makeNotification({ id: 'other', type: 'system' }),
+      ],
+      { type: 'waste-alert' }
+    );
+
+    let response;
+    await act(async () => {
+      response = await result.current.clearAll();
+    });
+
+    expect(response.success).toBe(true);
+    const batch = fs.writeBatch.mock.results[0].value;
+    expect(batch.delete.mock.calls.map(([ref]) => fs.pathOf(ref))).toEqual([
+      `${NOTIFICATIONS_PATH}/n-1`,
+      `${NOTIFICATIONS_PATH}/n-2`,
+    ]);
+    expect(batch.commit).toHaveBeenCalled();
+  });
+
+  it('reports the failure rather than throwing', async () => {
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const { result } = await renderNotifications([makeNotification({ id: 'n-1' })]);
+    fs.writeBatch.mockReturnValueOnce({
+      delete: jest.fn(),
+      commit: jest.fn().mockRejectedValue(new Error('offline')),
+    });
+
+    let response;
+    await act(async () => {
+      response = await result.current.clearAll();
+    });
+
+    expect(response.success).toBe(false);
+    expectHumanError(response.error, /clear your alerts/i);
+  });
+});

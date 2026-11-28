@@ -240,6 +240,41 @@ const CASES = [
     inventory: [{ ...stock('Vegetable Oil', 1), alwaysHave: true }],
     manualItems: [],
   },
+  {
+    name: 'a kind of the thing, a run of prep words, an "or" in stock',
+    entries: [
+      meal('2026-11-28', 'dinner', [
+        uses('peeled and chopped russet potatoes', 1.5, 'cups'),
+        uses('milk, at 80°F to 90°F', 1, 'cup'),
+        uses('(3 ounces) shredded sharp Cheddar cheese', 0.75, 'cup'),
+        uses('white bread flour', 3, 'cup'),
+        uses('half & half', 1, 'cup'),
+        uses('dried parsley', 2, 'tsp'),
+        uses('sour cream or Greek yogurt', 0.1, 'cup'),
+        uses('bread machine or active dry yeast', 1.5, 'tsp'),
+        uses('Chicken Cutlets', 10, 'oz'),
+        uses('vegetables—diced carrots, corn, peas', 1.5, 'cup'),
+        uses('yellow mustard', 1, 'tbsp'),
+        uses('sweet potatoes', 1, 'lb'),
+        uses('red bell pepper, chopped', 1),
+      ]),
+    ],
+    inventory: [
+      { ...stock('Russet Potatoes', 1), alwaysHave: true },
+      { ...stock('Whole Milk', 1), alwaysHave: true },
+      { ...stock('Shredded Cheddar', 1), alwaysHave: true },
+      { ...stock('Bread Flour', 1), alwaysHave: true },
+      { ...stock('Half and Half', 1), alwaysHave: true },
+      { ...stock('Instant Yeast', 1), alwaysHave: true, alsoCovers: ['bread machine yeast'] },
+      { ...stock('Frozen Mixed Vegetables', 1), alwaysHave: true },
+      { ...stock('Ground Mustard', 1), alwaysHave: true, alsoCovers: ['dry mustard'] },
+      { ...stock('Black Peppercorns', 1), alwaysHave: true, alsoCovers: ['pepper'] },
+      stock('Parsley', 1, 'bushels'),
+      stock('Greek Yogurt', 1, 'cup'),
+      stock('Chicken Breast', 5, 'lbs'),
+    ],
+    manualItems: [],
+  },
 ];
 
 /** Meals for the prep-ahead tips, which both copies must agree on. */

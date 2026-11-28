@@ -14,6 +14,20 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.28.5',
+    date: 'November 2026',
+    items: [
+      '\u{1F6D2} The shopping list knows what you have much better. Russet potatoes cover \u201cpeeled and chopped russet potatoes\u201d, whole milk covers milk, shredded cheddar covers sharp cheddar cheese, and a bunch of parsley covers a spoonful of it. A line like \u201csour cream or Greek yogurt\u201d is crossed off when you have either one. Things that only share a word, like sweet potatoes and potatoes, still count as different.',
+    ],
+  },
+  {
+    version: '2026.11.28.4',
+    date: 'November 2026',
+    items: [
+      '\u{1F514} Your daily alerts on the Waste Alerts page now clear themselves after a week, so old ones stop piling up. Tap Clear all to empty the list any time.',
+    ],
+  },
+  {
     version: '2026.11.28.3',
     date: 'November 2026',
     items: [
