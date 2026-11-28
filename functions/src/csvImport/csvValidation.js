@@ -74,6 +74,14 @@ const HEADER_ALIASES = {
   shop: 'store',
   vendor: 'store',
   retailer: 'store',
+
+  alwayshave: 'alwaysHave',
+  staple: 'alwaysHave',
+  isstaple: 'alwaysHave',
+
+  alsocovers: 'alsoCovers',
+  covers: 'alsoCovers',
+  aliases: 'alsoCovers',
 };
 
 const TYPE_KEYWORDS = {
@@ -177,6 +185,31 @@ const cell = (row, key) => squash(row ? row[key] : undefined);
 
 const toNumber = (raw) => Number(String(raw).replace(/[$,\s]/g, ''));
 
+const YES = new Set(['yes', 'y', 'true', '1', 'x', 'staple', 'always']);
+const NO = new Set(['', 'no', 'n', 'false', '0']);
+
+/** "Yes", "y", "TRUE", "x" → true; blank, "no", "0" → false; anything else → null. */
+const parseYesNo = (raw) => {
+  const value = squash(raw).toLowerCase();
+  if (YES.has(value)) return true;
+  if (NO.has(value)) return false;
+  return null;
+};
+
+/**
+ * "Chicken broth, Chicken stock ," → ["chicken broth", "chicken stock"].
+ * Same rules as cleanAlsoCovers in src/hooks/useInventory.js: lowercase,
+ * no blanks or repeats, at most 20.
+ */
+const splitAlsoCovers = (raw) => {
+  const seen = new Set();
+  return String(raw ?? '')
+    .split(',')
+    .map((name) => squash(name).toLowerCase())
+    .filter((name) => name && !seen.has(name) && seen.add(name))
+    .slice(0, 20);
+};
+
 /** `2027-01-15` and nothing else — a calendar day rather than an instant. */
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -256,8 +289,12 @@ const validateRow = (row, rowNumber, locations) => {
   }
 
   const rawQuantity = cell(row, 'quantity');
-  const quantity = toNumber(rawQuantity);
-  if (!rawQuantity) {
+  // A staple's amount is not tracked, so it may leave quantity blank.
+  const stapleRow = parseYesNo(cell(row, 'alwaysHave')) === true;
+  const quantity = !rawQuantity && stapleRow ? 1 : toNumber(rawQuantity);
+  if (!rawQuantity && stapleRow) {
+    // Counted as 1 below, the same as the add-item form.
+  } else if (!rawQuantity) {
     errors.push('Missing quantity.');
   } else if (!Number.isFinite(quantity)) {
     errors.push(`Quantity "${rawQuantity}" is not a number.`);
@@ -317,6 +354,16 @@ const validateRow = (row, rowNumber, locations) => {
     }
   }
 
+  // Always have (optional) — a staple. Blank means no.
+  const rawAlwaysHave = cell(row, 'alwaysHave');
+  const alwaysHave = parseYesNo(rawAlwaysHave);
+  if (alwaysHave === null) {
+    errors.push(`Always have "${rawAlwaysHave}" should be yes or no.`);
+  }
+
+  // Also covers (optional) — other names a staple stands in for.
+  const alsoCovers = alwaysHave ? splitAlsoCovers(cell(row, 'alsoCovers')) : [];
+
   if (errors.length > 0) {
     return { row: rowNumber, valid: false, errors, data: null, raw: row };
   }
@@ -339,6 +386,8 @@ const validateRow = (row, rowNumber, locations) => {
       expiresAt,
       price,
       store: cell(row, 'store'),
+      alwaysHave: alwaysHave === true,
+      alsoCovers,
     },
   };
 };

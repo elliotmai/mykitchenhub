@@ -236,6 +236,25 @@ describe('buildInventoryDoc', () => {
     store: '',
   };
 
+  it('imports an always-have row as a staple with no expiry date', () => {
+    const doc = buildInventoryDoc(
+      Object.assign({}, data, { alwaysHave: true, alsoCovers: ['milk'] }),
+      'server-timestamp'
+    );
+
+    expect(doc.alwaysHave).toBe(true);
+    expect(doc.alsoCovers).toEqual(['milk']);
+    expect(doc.expiresAt).toBeNull();
+  });
+
+  it('imports an ordinary row as not a staple', () => {
+    const doc = buildInventoryDoc(data, 'server-timestamp');
+
+    expect(doc.alwaysHave).toBe(false);
+    expect(doc.alsoCovers).toEqual([]);
+    expect(doc.expiresAt).toBeInstanceOf(Date);
+  });
+
   it('tags the item csv-import, the source the security rules accept', () => {
     const doc = buildInventoryDoc(data, 'server-timestamp');
 

@@ -177,6 +177,18 @@ const CASES = [
   { name: '5000 rows — the limit', text: repeat(5000, 'Item {i},1,ea,Pantry') },
   { name: '5001 rows — over the limit', text: repeat(5001, 'Item {i},1,ea,Pantry') },
   {
+    name: 'always have columns',
+    text: csv(
+      'name,quantity,location,Always Have,also covers',
+      'Kosher Salt,1,Pantry,yes,"Salt, table salt , SALT"',
+      'Bay Leaves,,Pantry,Y,bay leaf',
+      'Milk,2,Main Fridge,no,dairy',
+      'Butter,1,Main Fridge,,',
+      'Yeast,,Pantry,no,',
+      'Flour,1,Pantry,sometimes,'
+    ),
+  },
+  {
     name: 'mixed good and bad rows',
     text: csv(
       HEADER,

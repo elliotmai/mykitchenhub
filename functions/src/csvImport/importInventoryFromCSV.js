@@ -110,8 +110,11 @@ const resolveRowShelfLife = (data) => {
 const buildInventoryDoc = (data, timestamp) => {
   const { days: shelfLifeDays, source: shelfLifeSource } = resolveRowShelfLife(data);
 
-  let expiresAt = data.expiresAt;
-  if (!expiresAt) {
+  const alwaysHave = data.alwaysHave === true;
+
+  // A staple has no expiry date, the same as one added by hand.
+  let expiresAt = alwaysHave ? null : data.expiresAt;
+  if (!expiresAt && !alwaysHave) {
     expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + shelfLifeDays);
   }
@@ -128,6 +131,8 @@ const buildInventoryDoc = (data, timestamp) => {
     shelfLifeDays,
     shelfLifeSource,
     notes: data.notes || '',
+    alwaysHave,
+    alsoCovers: alwaysHave && Array.isArray(data.alsoCovers) ? data.alsoCovers : [],
     source: 'csv-import',
     purchaseHistory: [
       {

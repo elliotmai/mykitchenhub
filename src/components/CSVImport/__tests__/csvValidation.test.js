@@ -134,6 +134,51 @@ describe('validateRow', () => {
     ...overrides,
   });
 
+  describe('always have columns', () => {
+    it('reads a yes as a staple and lists what it also covers', () => {
+      const result = validateRow(
+        row({
+          name: 'Kosher Salt',
+          location: 'Pantry',
+          alwaysHave: 'Yes',
+          alsoCovers: 'Salt, table salt, salt',
+        }),
+        2,
+        LOCATIONS
+      );
+
+      expect(result.valid).toBe(true);
+      expect(result.data.alwaysHave).toBe(true);
+      expect(result.data.alsoCovers).toEqual(['salt', 'table salt']);
+    });
+
+    it('treats blank and no as not a staple, and ignores its also-covers list', () => {
+      expect(validateRow(row(), 2, LOCATIONS).data.alwaysHave).toBe(false);
+      const no = validateRow(row({ alwaysHave: 'no', alsoCovers: 'milk' }), 2, LOCATIONS);
+      expect(no.data.alwaysHave).toBe(false);
+      expect(no.data.alsoCovers).toEqual([]);
+    });
+
+    it('lets a staple leave quantity blank, counting it as 1', () => {
+      const result = validateRow(row({ quantity: '', alwaysHave: 'y' }), 2, LOCATIONS);
+
+      expect(result.valid).toBe(true);
+      expect(result.data.quantity).toBe(1);
+    });
+
+    it('still needs a quantity on an ordinary item', () => {
+      expect(validateRow(row({ quantity: '' }), 2, LOCATIONS).errors).toContain(
+        'Missing quantity.'
+      );
+    });
+
+    it('rejects an always-have value it cannot read', () => {
+      expect(validateRow(row({ alwaysHave: 'maybe' }), 2, LOCATIONS).errors).toContain(
+        'Always have "maybe" should be yes or no.'
+      );
+    });
+  });
+
   it('maps a good row onto the inventory document fields', () => {
     const result = validateRow(
       row({ notes: 'organic', price: '$4.99', store: 'Costco' }),

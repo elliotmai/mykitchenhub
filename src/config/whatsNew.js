@@ -19,6 +19,7 @@ export const WHATS_NEW = [
     items: [
       '\u{1F3F7}\uFE0F Every recipe is now tagged with its meat (beef, pork, poultry, fish, shellfish, lamb or no meat) and what it is free of (dairy, eggs, gluten, nuts, soy, sesame), worked out from the ingredients. Pick tags like poultry and dairy-free together to find just those recipes. New recipes are tagged when you save them.',
       '\u{1F95B} Gallons are now a unit when you add food, and imported recipes understand them.',
+      '\u{1F9C2} Importing a spreadsheet can now add your Always Have staples. Add an Always Have column with yes for spices, oils and other things you keep stocked, and an Also Covers column for the other names a recipe might use, like salt for kosher salt. Staples can leave quantity blank.',
     ],
   },
   {

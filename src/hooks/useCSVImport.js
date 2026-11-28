@@ -27,6 +27,7 @@ import { useAuth } from './useAuth';
 import {
   SHELF_LIFE_SOURCES,
   calcExpiresAt,
+  cleanAlsoCovers,
   getDaysUntilExpiration,
   hasExplicitShelfLife,
   resolveShelfLifeDays,
@@ -90,6 +91,7 @@ export const buildInventoryDoc = (data) => {
   // an imported item with a null one had its expiry date quietly pushed out
   // the first time anybody edited it.
   const { days: shelfLifeDays, source: shelfLifeSource } = resolveRowShelfLife(data);
+  const alwaysHave = data.alwaysHave === true;
 
   return {
     name: data.name,
@@ -99,10 +101,16 @@ export const buildInventoryDoc = (data) => {
     locationId: data.locationId,
     locationType: data.locationType,
     addedAt: serverTimestamp(),
-    expiresAt: data.expiresAt ?? calcExpiresAt(data.locationType, shelfLifeDays),
+    // A staple is topped up before it runs out, so it has no expiry date —
+    // the same as one added by hand with "I always have this" ticked.
+    expiresAt: alwaysHave
+      ? null
+      : (data.expiresAt ?? calcExpiresAt(data.locationType, shelfLifeDays)),
     shelfLifeDays,
     shelfLifeSource,
     notes: data.notes || '',
+    alwaysHave,
+    alsoCovers: alwaysHave ? cleanAlsoCovers(data.alsoCovers) : [],
     source: 'csv-import',
     purchaseHistory: [
       {
