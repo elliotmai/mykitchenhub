@@ -14,6 +14,14 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.28.1',
+    date: 'November 2026',
+    items: [
+      '\u{1F3F7}\uFE0F Every recipe is now tagged with its meat (beef, pork, poultry, fish, shellfish, lamb or no meat) and what it is free of (dairy, eggs, gluten, nuts, soy, sesame), worked out from the ingredients. Pick tags like poultry and dairy-free together to find just those recipes. New recipes are tagged when you save them.',
+      '\u{1F95B} Gallons are now a unit when you add food, and imported recipes understand them.',
+    ],
+  },
+  {
     version: '2026.11.28',
     date: 'November 2026',
     items: [
