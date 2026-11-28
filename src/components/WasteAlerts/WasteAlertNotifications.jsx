@@ -4,7 +4,7 @@
 // The scheduled function writes a notification every morning whether or not an
 // SMS could be sent, so this list is the alert that always arrives.
 
-import React from 'react';
+import React, { useState } from 'react';
 import { Badge, Button, Card, ListGroup } from 'react-bootstrap';
 import { Bell, Check, X } from 'lucide-react';
 
@@ -22,15 +22,38 @@ const formatWhen = (value) => {
  * @param {Array}    notifications
  * @param {function} onMarkRead - async (id) => void
  * @param {function} onDismiss  - async (id) => void
+ * @param {function} onClearAll - async () => void; shown once there are two or more
  */
-const WasteAlertNotifications = ({ notifications = [], onMarkRead, onDismiss }) => {
+const WasteAlertNotifications = ({ notifications = [], onMarkRead, onDismiss, onClearAll }) => {
+  const [clearing, setClearing] = useState(false);
+
   if (notifications.length === 0) return null;
+
+  const clearAll = async () => {
+    setClearing(true);
+    try {
+      await onClearAll?.();
+    } finally {
+      setClearing(false);
+    }
+  };
 
   return (
     <Card className="mb-4" data-testid="waste-alert-notifications">
       <Card.Header className="bg-transparent d-flex align-items-center gap-2">
         <Bell size={18} className="text-warning" aria-hidden="true" />
         <h5 className="mb-0">Your daily alerts</h5>
+        {onClearAll && notifications.length > 1 && (
+          <Button
+            size="sm"
+            variant="link"
+            className="ms-auto text-decoration-none"
+            onClick={clearAll}
+            disabled={clearing}
+          >
+            {clearing ? 'Clearing…' : 'Clear all'}
+          </Button>
+        )}
       </Card.Header>
       <ListGroup variant="flush">
         {notifications.map((notification) => (
@@ -78,6 +101,9 @@ const WasteAlertNotifications = ({ notifications = [], onMarkRead, onDismiss }) 
           </ListGroup.Item>
         ))}
       </ListGroup>
+      <Card.Footer className="bg-transparent text-muted small">
+        Alerts clear themselves after a week.
+      </Card.Footer>
     </Card>
   );
 };

@@ -21,6 +21,13 @@ export const WHATS_NEW = [
     ],
   },
   {
+    version: '2026.11.28.4',
+    date: 'November 2026',
+    items: [
+      '\u{1F514} Your daily alerts on the Waste Alerts page now clear themselves after a week, so old ones stop piling up. Tap Clear all to empty the list any time.',
+    ],
+  },
+  {
     version: '2026.11.28.3',
     date: 'November 2026',
     items: [
