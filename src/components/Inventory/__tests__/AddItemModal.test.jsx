@@ -6,7 +6,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import AddItemModal from '../AddItemModal';
+import AddItemModal, { parseNumberField } from '../AddItemModal';
 import { makeItem, makeLocation } from '../../../test-utils/factories';
 
 const LOCATIONS = [
@@ -37,7 +37,7 @@ describe('AddItemModal shelf life', () => {
     await userEvent.selectOptions(locationSelect(), 'loc-fridge');
 
     // Chicken keeps two days in the fridge, not the blanket seven.
-    expect(shelfLifeField()).toHaveValue(2);
+    expect(shelfLifeField()).toHaveValue('2');
   });
 
   it('follows a rename to a different ingredient', async () => {
@@ -46,7 +46,7 @@ describe('AddItemModal shelf life', () => {
     await userEvent.selectOptions(locationSelect(), 'loc-fridge');
     await userEvent.type(nameField(), 'Cheese');
 
-    expect(shelfLifeField()).toHaveValue(21);
+    expect(shelfLifeField()).toHaveValue('21');
   });
 
   it('re-dates the item when the location changes', async () => {
@@ -54,10 +54,10 @@ describe('AddItemModal shelf life', () => {
 
     await userEvent.type(nameField(), 'Milk');
     await userEvent.selectOptions(locationSelect(), 'loc-fridge');
-    expect(shelfLifeField()).toHaveValue(7);
+    expect(shelfLifeField()).toHaveValue('7');
 
     await userEvent.selectOptions(locationSelect(), 'loc-freezer');
-    expect(shelfLifeField()).toHaveValue(90);
+    expect(shelfLifeField()).toHaveValue('90');
   });
 
   it('stops moving the number once the cook has typed one', async () => {
@@ -70,7 +70,7 @@ describe('AddItemModal shelf life', () => {
 
     await userEvent.selectOptions(locationSelect(), 'loc-freezer');
 
-    expect(shelfLifeField()).toHaveValue(3);
+    expect(shelfLifeField()).toHaveValue('3');
   });
 
   it('shows the estimated expiry date it is working from', async () => {
@@ -178,10 +178,10 @@ describe('AddItemModal editing', () => {
       onSave,
     });
 
-    expect(shelfLifeField()).toHaveValue(3);
+    expect(shelfLifeField()).toHaveValue('3');
 
     await userEvent.selectOptions(locationSelect(), 'loc-freezer');
-    expect(shelfLifeField()).toHaveValue(3);
+    expect(shelfLifeField()).toHaveValue('3');
 
     await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
@@ -203,7 +203,7 @@ describe('AddItemModal editing', () => {
     });
 
     await userEvent.selectOptions(locationSelect(), 'loc-freezer');
-    expect(shelfLifeField()).toHaveValue(90);
+    expect(shelfLifeField()).toHaveValue('90');
 
     await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
@@ -240,5 +240,86 @@ describe('AddItemModal staples', () => {
     });
     expect(screen.getByLabelText('I always have this')).toBeChecked();
     expect(screen.getByLabelText('Also counts as')).toHaveValue('sea salt');
+  });
+});
+
+describe('AddItemModal on a phone', () => {
+  it('offers bushels as a unit', () => {
+    renderModal();
+    expect(screen.getByRole('option', { name: 'bushels' })).toBeInTheDocument();
+  });
+
+  it('asks for a number pad, not a full keyboard, and never autofills', () => {
+    renderModal();
+    const quantity = screen.getByLabelText(/Quantity/);
+    expect(quantity).toHaveAttribute('inputmode', 'decimal');
+    expect(shelfLifeField()).toHaveAttribute('inputmode', 'numeric');
+    expect(screen.getByLabelText('Price ($)')).toHaveAttribute('inputmode', 'decimal');
+    for (const field of [nameField(), quantity, screen.getByLabelText('Store')]) {
+      expect(field).toHaveAttribute('autocomplete', 'off');
+    }
+  });
+
+  it('moves to the next field on Return instead of submitting', async () => {
+    const onSave = jest.fn().mockResolvedValue({ success: true });
+    renderModal({ onSave });
+
+    await userEvent.type(nameField(), 'Apples{enter}');
+
+    expect(screen.getByLabelText(/Quantity/)).toHaveFocus();
+    expect(onSave).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('saves a fraction or a comma decimal as a number', async () => {
+    const onSave = jest.fn().mockResolvedValue({ success: true });
+    renderModal({ onSave });
+
+    await userEvent.type(nameField(), 'Apples');
+    await userEvent.type(screen.getByLabelText(/Quantity/), '1 1/2');
+    await userEvent.selectOptions(screen.getByLabelText('Unit'), 'bushels');
+    await userEvent.selectOptions(locationSelect(), 'loc-fridge');
+    await userEvent.type(screen.getByLabelText('Price ($)'), '24,50');
+    await userEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(
+        expect.objectContaining({ quantity: 1.5, unit: 'bushels', price: 24.5 })
+      )
+    );
+  });
+
+  it('refuses a shelf life that is not a whole number of days', async () => {
+    const onSave = jest.fn().mockResolvedValue({ success: true });
+    renderModal({ onSave });
+
+    await userEvent.type(nameField(), 'Milk');
+    await userEvent.type(screen.getByLabelText(/Quantity/), '1');
+    await userEvent.selectOptions(locationSelect(), 'loc-fridge');
+    await userEvent.clear(shelfLifeField());
+    await userEvent.type(shelfLifeField(), '3.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+
+    expect(await screen.findByText(/whole number of days/)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe('parseNumberField', () => {
+  it.each([
+    ['2', 2],
+    ['1.5', 1.5],
+    ['.5', 0.5],
+    ['2.', 2],
+    ['1,5', 1.5],
+    ['$8.99', 8.99],
+    ['½', 0.5],
+    ['1 1/2', 1.5],
+  ])('reads %p as %p', (raw, expected) => {
+    expect(parseNumberField(raw)).toBe(expected);
+  });
+
+  it.each(['', 'abc', '2e3', '1..2'])('rejects %p', (raw) => {
+    expect(parseNumberField(raw)).toBeNaN();
   });
 });

@@ -6,7 +6,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Alert, Button, Col, Row, Spinner } from 'react-bootstrap';
 import { CalendarDays, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 
-import useMealPlan, { fromDayKey } from '../../hooks/useMealPlan';
+import useMealPlan, { fromDayKey, startOfWeek, toDayKey } from '../../hooks/useMealPlan';
 import useShoppingList, { findDuplicateNames } from '../../hooks/useShoppingList';
 import { useShoppingListActions } from './useShoppingListActions';
 import { useToast } from '../Common';
@@ -16,6 +16,7 @@ import ScheduleMealModal from './ScheduleMealModal';
 import EditMealModal from './EditMealModal';
 import ShoppingList from './ShoppingList';
 import BatchCookingTips from './BatchCookingTips';
+import './MealPlan.css';
 
 /** "11 – 17 Aug" for the week header. */
 export const weekRangeLabel = (weekStart) => {
@@ -29,6 +30,21 @@ export const weekRangeLabel = (weekStart) => {
   return sameMonth
     ? `${start.getDate()} – ${end.getDate()} ${month(end)}`
     : `${start.getDate()} ${month(start)} – ${end.getDate()} ${month(end)}`;
+};
+
+/**
+ * "This week", "Next week", "In 3 weeks", "Last week", "2 weeks ago": where
+ * the week on screen sits relative to today's, so a cook planning ahead can
+ * tell at a glance which week they are filling in.
+ */
+export const relativeWeekLabel = (weekStart, today = new Date()) => {
+  const current = startOfWeek(today);
+  const shown = fromDayKey(weekStart);
+  const weeks = Math.round((shown - current) / (7 * 24 * 60 * 60 * 1000));
+  if (weeks === 0) return 'This week';
+  if (weeks === 1) return 'Next week';
+  if (weeks === -1) return 'Last week';
+  return weeks > 1 ? `In ${weeks} weeks` : `${-weeks} weeks ago`;
 };
 
 const MealPlanView = () => {
@@ -52,7 +68,34 @@ const MealPlanView = () => {
     generatePlan,
     goToWeek,
     goToThisWeek,
+    goToDate,
   } = useMealPlan();
+
+  const isThisWeek = weekStart === toDayKey(startOfWeek());
+
+  // A meal added for a day in another week would vanish from the board, which
+  // only shows one week. Follow it there instead.
+  const handleScheduleMeal = useCallback(
+    async (meal) => {
+      const result = await scheduleMeal(meal);
+      if (result?.success && meal?.date && !weekDays.some((day) => day.key === meal.date)) {
+        goToDate(meal.date);
+      }
+      return result;
+    },
+    [scheduleMeal, weekDays, goToDate]
+  );
+
+  // The week label doubles as a date picker: tapping it opens the phone's own
+  // calendar, which is the quick way to plan a month out.
+  const openWeekPicker = useCallback((event) => {
+    try {
+      event.currentTarget.showPicker?.();
+    } catch {
+      // Already open, or the browser only opens it on its own tap. Either way
+      // the native control still works.
+    }
+  }, []);
 
   // The manual half of the shopping list. Its own collection and its own hook:
   // the derived half is a function of this week's meals, and "buy batteries" is
@@ -172,35 +215,64 @@ const MealPlanView = () => {
 
   return (
     <div className="meal-plan-page">
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div className="d-flex align-items-center gap-2">
+      <div className="meal-plan-header mb-3">
+        <div className="meal-plan-header__title">
           <CalendarDays size={22} />
           <h1 className="h4 mb-0">Meal Plan</h1>
-          <span className="text-muted" style={{ fontSize: 'var(--mkh-font-size-small)' }}>
-            {weekRangeLabel(weekStart)}
-          </span>
+          {/* Up here rather than beside the arrows, so the arrows never move
+              under a thumb that is tapping through the weeks. */}
+          {!isThisWeek && (
+            <Button
+              variant="light"
+              size="sm"
+              className="meal-plan-header__today"
+              onClick={goToThisWeek}
+            >
+              This week
+            </Button>
+          )}
         </div>
 
-        <div className="d-flex align-items-center gap-2">
-          <Button size="sm" variant="light" aria-label="Previous week" onClick={() => goToWeek(-1)}>
-            <ChevronLeft size={16} />
-          </Button>
-          <Button size="sm" variant="light" onClick={goToThisWeek}>
-            This week
-          </Button>
-          <Button size="sm" variant="light" aria-label="Next week" onClick={() => goToWeek(1)}>
-            <ChevronRight size={16} />
-          </Button>
+        <div className="meal-week-nav" role="group" aria-label="Choose a week">
           <Button
-            variant="primary"
-            className="d-flex align-items-center gap-2"
-            onClick={handleGenerate}
-            disabled={generating}
+            variant="light"
+            className="meal-week-nav__step"
+            aria-label="Previous week"
+            onClick={() => goToWeek(-1)}
           >
-            {generating ? <Spinner animation="border" size="sm" /> : <Sparkles size={18} />}
-            {generating ? 'Planning…' : plan ? 'Regenerate plan' : 'Generate plan'}
+            <ChevronLeft size={20} />
+          </Button>
+          <label className="meal-week-nav__label">
+            <span className="meal-week-nav__relative">{relativeWeekLabel(weekStart)}</span>
+            <span className="meal-week-nav__range">{weekRangeLabel(weekStart)}</span>
+            <input
+              type="date"
+              className="meal-week-nav__picker"
+              aria-label="Jump to the week of a date"
+              value={weekStart}
+              onClick={openWeekPicker}
+              onChange={(event) => goToDate(event.target.value)}
+            />
+          </label>
+          <Button
+            variant="light"
+            className="meal-week-nav__step"
+            aria-label="Next week"
+            onClick={() => goToWeek(1)}
+          >
+            <ChevronRight size={20} />
           </Button>
         </div>
+
+        <Button
+          variant="primary"
+          className="meal-plan-header__generate d-flex align-items-center justify-content-center gap-2"
+          onClick={handleGenerate}
+          disabled={generating}
+        >
+          {generating ? <Spinner animation="border" size="sm" /> : <Sparkles size={18} />}
+          {generating ? 'Planning…' : plan ? 'Regenerate plan' : 'Generate plan'}
+        </Button>
       </div>
 
       {error && (
@@ -267,7 +339,7 @@ const MealPlanView = () => {
       <ScheduleMealModal
         show={Boolean(addDay)}
         onHide={() => setAddDay(null)}
-        onSave={scheduleMeal}
+        onSave={handleScheduleMeal}
         date={addDay}
         days={weekDays}
       />

@@ -2,10 +2,11 @@
 // Modal for adding or editing an inventory item.
 // Validates input and calculates expiresAt from locationType + shelfLifeDays.
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Modal, Form, Button, Row, Col, Alert } from 'react-bootstrap';
 import { Package } from 'lucide-react';
 import { resolveShelfLifeDays, isCustomShelfLife, cleanAlsoCovers } from '../../hooks/useInventory';
+import { parseAmount } from '../../utils/recipeImport';
 
 const UNIT_OPTIONS = [
   '',
@@ -17,6 +18,7 @@ const UNIT_OPTIONS = [
   'fl oz',
   'L',
   'ml',
+  'bushels',
   'pieces',
   'slices',
   'cans',
@@ -24,6 +26,43 @@ const UNIT_OPTIONS = [
   'boxes',
   'jars',
 ];
+
+/**
+ * "2", "1.5", "1,5", "½", "1 1/2" → a number, or NaN. The quantity and price
+ * fields are text boxes with a decimal keypad rather than type="number", which
+ * on iOS opened the full keyboard, rejected a comma and let a scroll change it.
+ */
+export const parseNumberField = (raw) => {
+  const text = String(raw ?? '')
+    .trim()
+    .replace(/^\$/, '')
+    .replace(/(\d),(\d)/g, '$1.$2');
+  if (!text) return NaN;
+  if (/^\d*\.?\d+$|^\d+\.$/.test(text)) return parseFloat(text);
+  return parseAmount(text) ?? NaN;
+};
+
+/**
+ * The fields a cook types into are not a name, an address or a company,
+ * whatever their labels look like to the phone. These keep iOS and password
+ * managers from offering contacts and saved cards in them.
+ */
+const NO_AUTOFILL = {
+  autoComplete: 'off',
+  'data-1p-ignore': true,
+  'data-lpignore': 'true',
+  'data-form-type': 'other',
+};
+
+/**
+ * Autofocus only where there is a mouse. On a phone, focusing the name field
+ * the moment the dialog opens throws the keyboard up mid-animation and the
+ * page lurches to make room for it, before the cook has touched anything.
+ */
+const prefersAutoFocus = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  !window.matchMedia('(pointer: coarse)').matches;
 
 const EMPTY_FORM = {
   name: '',
@@ -59,6 +98,16 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
   // untouched field follows the ingredient + location lookup as they type;
   // a touched one is left exactly as they set it.
   const [shelfLifeTouched, setShelfLifeTouched] = useState(false);
+
+  const bodyRef = useRef(null);
+  const [autoFocusName] = useState(prefersAutoFocus);
+
+  // An error is shown at the top of the form, which is off screen once the
+  // cook has scrolled down to Save. Bring it into view.
+  useEffect(() => {
+    if (error && bodyRef.current?.scrollTo)
+      bodyRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [error]);
 
   // Pre-fill when editing or reset on open
   useEffect(() => {
@@ -125,6 +174,23 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
   };
 
+  // Return in a one-line field moves on to the next field, as the keyboard's
+  // "Next" key promises, instead of submitting a half-filled form and
+  // throwing an error up. In the last field it submits.
+  const handleKeyDown = (e) => {
+    if (e.key !== 'Enter' || e.target.tagName !== 'INPUT' || e.target.type === 'checkbox') return;
+    if (e.nativeEvent?.isComposing) return;
+    e.preventDefault();
+    // Fields that do not apply (a staple's shelf life) are not rendered at all,
+    // so every enabled one is a stop.
+    const fields = [
+      ...e.currentTarget.querySelectorAll('input:not([type=checkbox]), select, textarea'),
+    ].filter((el) => !el.disabled);
+    const next = fields[fields.indexOf(e.target) + 1];
+    if (next) next.focus();
+    else e.currentTarget.requestSubmit?.();
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -136,13 +202,27 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
     }
     // A staple's amount is not tracked, so a blank quantity is fine: it is
     // stored as 1 (the rules want something positive) and never decremented.
-    const qty = form.alwaysHave && !form.quantity ? 1 : parseFloat(form.quantity);
+    const qty =
+      form.alwaysHave && !String(form.quantity).trim() ? 1 : parseNumberField(form.quantity);
     if (isNaN(qty) || qty <= 0) {
       setError('Quantity must be a number greater than 0.');
       return;
     }
     if (!form.locationId) {
       setError('Please select a storage location.');
+      return;
+    }
+    const shelfLife =
+      shelfLifeTouched && String(form.shelfLifeDays).trim()
+        ? Number(String(form.shelfLifeDays).trim())
+        : undefined;
+    if (shelfLife !== undefined && !(Number.isInteger(shelfLife) && shelfLife > 0)) {
+      setError('Shelf life must be a whole number of days.');
+      return;
+    }
+    const price = String(form.price).trim() ? parseNumberField(form.price) : null;
+    if (price !== null && (isNaN(price) || price < 0)) {
+      setError('Price must be a number, like 8.99.');
       return;
     }
 
@@ -156,10 +236,9 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
       // Only send a shelf life the cook actually chose. Left alone, the hook
       // works it out from the ingredient and the location — which is what lets
       // moving something to the freezer extend how long it keeps.
-      shelfLifeDays:
-        shelfLifeTouched && form.shelfLifeDays ? parseInt(form.shelfLifeDays, 10) : undefined,
+      shelfLifeDays: shelfLife,
       notes: form.notes.trim(),
-      price: form.price ? parseFloat(form.price) : null,
+      price,
       store: form.store.trim(),
       alwaysHave: form.alwaysHave,
       alsoCovers: form.alwaysHave ? cleanAlsoCovers(form.alsoCovers) : [],
@@ -176,11 +255,13 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
   };
 
   // Computed shelf-life preview label
-  const previewDays = form.shelfLifeDays
-    ? parseInt(form.shelfLifeDays, 10)
-    : form.locationType
-      ? resolveShelfLifeDays(form.name, form.locationType)
-      : null;
+  const typedDays = parseInt(form.shelfLifeDays, 10);
+  const previewDays =
+    typedDays > 0
+      ? typedDays
+      : form.locationType
+        ? resolveShelfLifeDays(form.name, form.locationType)
+        : null;
 
   const previewDate = previewDays
     ? (() => {
@@ -199,8 +280,8 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
         </Modal.Title>
       </Modal.Header>
 
-      <Form onSubmit={handleSubmit}>
-        <Modal.Body className="pt-3">
+      <Form onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate autoComplete="off">
+        <Modal.Body className="pt-3" ref={bodyRef}>
           {error && (
             <Alert variant="danger" className="py-2">
               {error}
@@ -208,17 +289,23 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
           )}
 
           {/* Name */}
-          <Form.Group className="mb-3">
+          <Form.Group className="mb-3" controlId="item-name">
             <Form.Label className="fw-semibold">
               Item Name <span className="text-danger">*</span>
             </Form.Label>
             <Form.Control
               type="text"
+              name="kitchen-item"
               placeholder='e.g. "Chicken Breast" or "Whole Milk"'
               value={form.name}
               onChange={handleNameChange}
-              autoFocus
+              autoFocus={autoFocusName}
               maxLength={80}
+              {...NO_AUTOFILL}
+              autoCorrect="off"
+              autoCapitalize="words"
+              spellCheck={false}
+              enterKeyHint="next"
             />
           </Form.Group>
 
@@ -240,9 +327,15 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
                 type="text"
                 placeholder='Also counts as, e.g. "chicken broth, chicken stock"'
                 aria-label="Also counts as"
+                name="kitchen-also-covers"
                 value={form.alsoCovers}
                 onChange={handleChange('alsoCovers')}
                 maxLength={300}
+                {...NO_AUTOFILL}
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                enterKeyHint="next"
               />
             )}
           </Form.Group>
@@ -250,22 +343,27 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
           {/* Quantity + Unit */}
           <Row className="mb-3">
             <Col xs={5}>
-              <Form.Group>
+              <Form.Group controlId="item-quantity">
                 <Form.Label className="fw-semibold">
                   Quantity {!form.alwaysHave && <span className="text-danger">*</span>}
                 </Form.Label>
                 <Form.Control
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
+                  name="kitchen-quantity"
                   placeholder={form.alwaysHave ? 'optional' : 'e.g. 2'}
                   value={form.quantity}
                   onChange={handleChange('quantity')}
-                  min="0.01"
-                  step="0.01"
+                  maxLength={12}
+                  {...NO_AUTOFILL}
+                  autoCorrect="off"
+                  spellCheck={false}
+                  enterKeyHint="next"
                 />
               </Form.Group>
             </Col>
             <Col xs={7}>
-              <Form.Group>
+              <Form.Group controlId="item-unit">
                 <Form.Label className="fw-semibold">Unit</Form.Label>
                 <Form.Select value={form.unit} onChange={handleChange('unit')}>
                   {UNIT_OPTIONS.map((u) => (
@@ -308,7 +406,10 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
             <Form.Group className="mb-1" controlId="item-shelf-life">
               <Form.Label className="fw-semibold">Shelf Life (days)</Form.Label>
               <Form.Control
-                type="number"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                name="kitchen-shelf-life"
                 placeholder={
                   form.locationType
                     ? `Default: ${resolveShelfLifeDays(form.name, form.locationType)}`
@@ -316,25 +417,36 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
                 }
                 value={form.shelfLifeDays}
                 onChange={handleShelfLifeChange}
-                min="1"
+                maxLength={5}
                 disabled={!form.locationType}
+                {...NO_AUTOFILL}
+                enterKeyHint="next"
               />
-              {previewDate && (
-                <Form.Text className="text-muted">
-                  📅 Estimated expiry: <strong>{previewDate}</strong>
-                </Form.Text>
-              )}
+              {/* Always one line tall, so the form below does not jump when the
+                  date first appears. */}
+              <Form.Text className="text-muted d-block" style={{ minHeight: '1.5em' }}>
+                {previewDate ? (
+                  <>
+                    📅 Estimated expiry: <strong>{previewDate}</strong>
+                  </>
+                ) : (
+                  'Pick a location to estimate the expiry date.'
+                )}
+              </Form.Text>
             </Form.Group>
           )}
 
           <hr style={{ borderColor: 'var(--mkh-border-light)' }} />
 
           {/* Notes */}
-          <Form.Group className="mb-3">
+          <Form.Group className="mb-3" controlId="item-notes">
             <Form.Label className="fw-semibold">Notes</Form.Label>
             <Form.Control
               as="textarea"
               rows={2}
+              name="kitchen-notes"
+              {...NO_AUTOFILL}
+              autoCapitalize="sentences"
               placeholder='e.g. "Organic, from Costco"'
               value={form.notes}
               onChange={handleChange('notes')}
@@ -346,27 +458,38 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
           {!isEditing && (
             <Row className="mb-1">
               <Col xs={5}>
-                <Form.Group>
+                <Form.Group controlId="item-price">
                   <Form.Label className="fw-semibold">Price ($)</Form.Label>
                   <Form.Control
-                    type="number"
+                    type="text"
+                    inputMode="decimal"
+                    name="kitchen-price"
                     placeholder="e.g. 8.99"
                     value={form.price}
                     onChange={handleChange('price')}
-                    min="0"
-                    step="0.01"
+                    maxLength={10}
+                    {...NO_AUTOFILL}
+                    autoCorrect="off"
+                    spellCheck={false}
+                    enterKeyHint="next"
                   />
                 </Form.Group>
               </Col>
               <Col xs={7}>
-                <Form.Group>
+                <Form.Group controlId="item-store">
                   <Form.Label className="fw-semibold">Store</Form.Label>
                   <Form.Control
                     type="text"
+                    name="kitchen-store"
                     placeholder='e.g. "Costco"'
                     value={form.store}
                     onChange={handleChange('store')}
                     maxLength={50}
+                    {...NO_AUTOFILL}
+                    autoCorrect="off"
+                    autoCapitalize="words"
+                    spellCheck={false}
+                    enterKeyHint="go"
                   />
                 </Form.Group>
               </Col>

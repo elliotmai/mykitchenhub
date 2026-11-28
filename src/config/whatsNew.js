@@ -14,6 +14,14 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.28',
+    date: 'November 2026',
+    items: [
+      '\u{1F4C5} Plan as far ahead as you like. The meal plan now says which week you are on, the arrows are easier to hit, and tapping the dates opens a calendar to jump to any week. When you add a meal you can pick any day, not just this week.',
+      '\u{1F4F1} Adding food on your phone is smoother. The form stays put while you fill it in, number fields bring up the number pad, Return moves to the next field, and your phone stops offering contacts and addresses in the boxes. Bushels are now a unit too.',
+    ],
+  },
+  {
     version: '2026.11.27.1',
     date: 'November 2026',
     items: [

@@ -8,7 +8,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Form, Modal, Spinner } from 'react-bootstrap';
 import { collection, getDocs, query, limit } from '../../backend/firestore';
 import { db } from '../../services/firebase';
-import { MEAL_TYPES } from '../../hooks/useMealPlan';
+import { MEAL_TYPES, fromDayKey } from '../../hooks/useMealPlan';
 import { groupDishes } from '../../dishes/dishLogic';
 
 /** Recipes are written with `name`; older legacy imports use `title`. Accept both. */
@@ -27,7 +27,21 @@ export const recipeIngredients = (recipe) =>
     unit: ingredient.unit ?? '',
   }));
 
-const ScheduleMealModal = ({ show, onHide, onSave, date, days = [] }) => {
+/** "Saturday, 5 December" under the date field, so the weekday is never a guess. */
+const longDayLabel = (key) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(String(key ?? ''))
+    ? fromDayKey(key).toLocaleDateString(undefined, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      })
+    : '';
+
+/**
+ * @param {string} date - the day the cook tapped "Add meal" on (YYYY-MM-DD).
+ *                        Any other day can be picked, in any week.
+ */
+const ScheduleMealModal = ({ show, onHide, onSave, date }) => {
   const [recipes, setRecipes] = useState([]);
   const [dishDocs, setDishDocs] = useState({});
   const [loadingRecipes, setLoadingRecipes] = useState(false);
@@ -106,6 +120,10 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, days = [] }) => {
       setError('Choose a recipe, or type what you are cooking.');
       return;
     }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      setError('Pick a day for this meal.');
+      return;
+    }
 
     setSaving(true);
     const result = await onSave({
@@ -142,13 +160,15 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, days = [] }) => {
 
           <Form.Group controlId="meal-day">
             <Form.Label>Day</Form.Label>
-            <Form.Select value={day} onChange={(event) => setDay(event.target.value)}>
-              {days.map((option) => (
-                <option key={option.key} value={option.key}>
-                  {option.label} {option.monthLabel} {option.dayOfMonth}
-                </option>
-              ))}
-            </Form.Select>
+            {/* A real date field rather than this week's seven days, so a meal
+                can go on any day ahead. The phone shows its own calendar. */}
+            <Form.Control
+              type="date"
+              value={day}
+              onChange={(event) => setDay(event.target.value)}
+              required
+            />
+            {longDayLabel(day) && <Form.Text className="text-muted">{longDayLabel(day)}</Form.Text>}
           </Form.Group>
 
           <Form.Group controlId="meal-recipe">

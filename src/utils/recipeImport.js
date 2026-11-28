@@ -109,6 +109,8 @@ const UNITS = new Map(
     jars: 'jars',
     bag: 'bag',
     bags: 'bags',
+    bushel: 'bushel',
+    bushels: 'bushels',
     // HelloFresh's "1 unit Mini Cucumber" means a count, not a unit.
     unit: '',
     units: '',

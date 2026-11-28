@@ -877,6 +877,12 @@ const useMealPlan = () => {
 
   const goToThisWeek = useCallback(() => setWeekStart(toDayKey(startOfWeek())), []);
 
+  /** Show the week that contains `dayKey` (YYYY-MM-DD), however far ahead. */
+  const goToDate = useCallback((dayKey) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dayKey ?? ''))) return;
+    setWeekStart(toDayKey(startOfWeek(fromDayKey(dayKey))));
+  }, []);
+
   return {
     weekStart,
     weekDays,
@@ -898,6 +904,7 @@ const useMealPlan = () => {
     markCooked,
     generatePlan,
     goToWeek,
+    goToDate,
     goToThisWeek,
   };
 };
