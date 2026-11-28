@@ -521,6 +521,23 @@ a:hover {
   opacity: 0.5;
 }
 
+/* A scrollable modal whose body and footer sit inside a <form> (Add Item,
+   Add Recipe, Add Location, the meal and delivery modals). Bootstrap's
+   scrollable dialog caps .modal-content at the screen and scrolls
+   .modal-body, but that only works while .modal-body is a direct flex child
+   of .modal-content. The <form> in between grew to the full height of the
+   fields, .modal-content clipped it, and nothing could scroll: the lower
+   fields and the Save button were out of reach on a phone or the fridge
+   tablet. Making the form the flex column hands the height cap on to the
+   body again, and the footer stays on screen. */
+.modal-dialog-scrollable .modal-content > form {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
 /* --------------------------------------------------------------------------
    Navigation / Navbar
    -------------------------------------------------------------------------- */
