@@ -586,6 +586,26 @@ test.describe('tap targets that only exist once you open something', () => {
     expect(hit).toBe('Add Item');
   });
 
+  test('on a recipe, the servings stepper and the ½× 1× 2× 3× sizes', async ({
+    authedPage: page,
+  }) => {
+    // The scaling control only appears on an open recipe, which the
+    // page-level sweep of /recipes never reaches.
+    await page.goto('/recipes', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Recipes' })).toBeVisible();
+    await page.getByRole('button', { name: 'All recipes' }).click();
+    await page
+      .locator('.recipe-card')
+      .filter({ hasText: 'Seeded Sheet Pan Salmon' })
+      .getByRole('button', { name: 'View' })
+      .click();
+    await expect(page.getByRole('group', { name: 'Scale the recipe' })).toBeVisible();
+    await page.getByRole('button', { name: 'Make 2×' }).click();
+
+    expect(await undersizedTargets(page, MIN_TOUCH_TARGET)).toEqual([]);
+    expect(await widestOffender(page)).toBeNull();
+  });
+
   test('in the CSV import preview, rows and all', async ({ authedPage: page }) => {
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();

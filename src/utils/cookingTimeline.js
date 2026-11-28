@@ -39,7 +39,19 @@ const OVEN = /\b(bake|baking|roast|roasting|broil|broiling|oven)\b/i;
 /** On the hob. */
 const BURNER =
   /\b(simmer|simmering|boil|boiling|saut[eé]|sear|searing|fry|frying|brown|skillet|frying pan|saucepan|pot|wok|stir-?fry|steam|poach|reduce|melt|toast)\b/i;
-const TEMP = /(\d{3})\s*°?\s*(?:degrees\s*)?F\b/i;
+const TEMP = /(\d{3})\s*°?\s*(?:degrees\s*)?([FC])\b/i;
+
+/** "425°F" or "220C" in a step: in °F for comparing, and as the recipe wrote it. */
+const readTemp = (text) => {
+  const m = TEMP.exec(String(text ?? ''));
+  if (!m) return null;
+  const value = Number(m[1]);
+  const celsius = m[2].toUpperCase() === 'C';
+  return {
+    f: celsius ? Math.round((value * 9) / 5 / 5 + 32 / 5) * 5 : value,
+    text: `${value}°${celsius ? 'C' : 'F'}`,
+  };
+};
 const OVERNIGHT = /\bovernight\b/i;
 const PREHEAT_ONLY = /^\W*(?:pre-?heat|heat) (?:the )?oven\b[^.]*\.?\s*$/i;
 
@@ -111,10 +123,10 @@ export const stepTask = (text, { recipeTemp = null } = {}) => {
     estimate = true;
   }
   const attention = UNATTENDED.test(s) ? 0 : CHECK.test(s) ? CHECKING : HANDS_ON;
-  const temp = Number(TEMP.exec(s)?.[1]) || null;
+  const temp = readTemp(s) || recipeTemp;
   // "Roast 25 minutes" with the temperature given earlier in the recipe.
-  const oven =
-    OVEN.test(s) && !/\b(out of|from) the oven\b/i.test(s) ? temp || recipeTemp || 0 : null;
+  const inOven = OVEN.test(s) && !/\b(out of|from) the oven\b/i.test(s);
+  const oven = inOven ? temp?.f || 0 : null;
   const burner = oven === null && BURNER.test(s) && attention !== 0;
   return {
     text: s,
@@ -122,6 +134,7 @@ export const stepTask = (text, { recipeTemp = null } = {}) => {
     estimate,
     attention,
     oven,
+    ovenText: inOven && temp ? temp.text : null,
     burner,
     // A wait the cook must start hours ahead.
     lead: attention === 0 && minutes >= 120,
@@ -132,8 +145,7 @@ export const stepTask = (text, { recipeTemp = null } = {}) => {
 /** A recipe's tasks, plating included. Steps that only heat the oven are left out. */
 export const recipeTasks = (recipe) => {
   const steps = instructionSteps(recipe?.instructions);
-  const recipeTemp =
-    steps.map((s) => Number(TEMP.exec(s)?.[1]) || null).find((t) => t !== null) ?? null;
+  const recipeTemp = steps.map(readTemp).find(Boolean) || null;
   const tasks = steps
     .filter((s) => !PREHEAT_ONLY.test(s))
     .map((s, n) => ({ ...stepTask(s, { recipeTemp }), step: n }));
@@ -178,7 +190,7 @@ const fits = (task, start, end, placed, { cooks, burners }) => {
 const ovenHeats = (placed) => {
   const runs = [];
   placed
-    .filter((t) => t.oven)
+    .filter((t) => t.oven !== null)
     .sort((a, b) => a.start - b.start)
     .forEach((t) => {
       const last = runs[runs.length - 1];
@@ -189,20 +201,23 @@ const ovenHeats = (placed) => {
       ) {
         last.end = Math.max(last.end, t.end);
       } else {
-        runs.push({ temp: t.oven, start: t.start, end: t.end });
+        runs.push({ temp: t.oven, text: t.ovenText, start: t.start, end: t.end });
       }
     });
   return runs.map((run, n) => {
     const before = runs[n - 1];
     const hot = before && before.end > run.start - PREHEAT_MINUTES;
     return {
-      text: hot
-        ? `Turn the oven ${run.temp > before.temp ? 'up' : 'down'} to ${run.temp}°F`
-        : `Heat the oven to ${run.temp}°F`,
+      text: !run.temp
+        ? 'Heat the oven'
+        : hot
+          ? `Turn the oven ${run.temp > before.temp ? 'up' : 'down'} to ${run.text}`
+          : `Heat the oven to ${run.text}`,
       minutes: PREHEAT_MINUTES,
       estimate: true,
       attention: 0,
       oven: run.temp,
+      ovenText: run.text,
       burner: false,
       lead: false,
       heat: true,
@@ -316,7 +331,13 @@ export const buildTimeline = (recipes = [], serveAt, { cooks = 1, burners = 4 } 
       minutes: t.minutes,
       estimate: t.estimate,
       attention: t.attention === 0 ? 'walk-away' : t.attention < 1 ? 'check' : 'hands-on',
-      where: t.oven ? `Oven ${t.oven}°F` : t.oven === 0 ? 'Oven' : t.burner ? 'Burner' : null,
+      where: t.ovenText
+        ? `Oven ${t.ovenText}`
+        : t.oven !== null
+          ? 'Oven'
+          : t.burner
+            ? 'Burner'
+            : null,
       lead: Boolean(t.lead),
       phase: phaseOf(start, serve),
     };

@@ -102,6 +102,22 @@ describe('building the timeline', () => {
     expect(minutesBefore(plan.startAt)).toBeGreaterThan(120);
   });
 
+  it('reads a temperature in Celsius, and heats an oven with none given', () => {
+    const metric = {
+      id: 'm',
+      name: 'Sheet Pan Salmon',
+      instructions: ['Heat the oven to 220C.', 'Roast for 15 minutes.'],
+    };
+    const plan = buildTimeline([metric], SERVE);
+    expect(plan.tasks.map((t) => t.text)).toContain('Heat the oven to 220°C');
+    expect(plan.tasks.find((t) => t.text === 'Roast for 15 minutes.').where).toBe('Oven 220°C');
+    const unknown = buildTimeline(
+      [{ id: 'u', name: 'Tray Bake', instructions: ['Bake 20 minutes.'] }],
+      SERVE
+    );
+    expect(unknown.tasks[0].text).toBe('Heat the oven');
+  });
+
   it('keeps the oven at one temperature at a time', () => {
     const plan = buildTimeline([cake, potatoes], SERVE);
     const oven = plan.tasks.filter((t) => t.where?.startsWith('Oven') && !/oven/i.test(t.text));
