@@ -30,7 +30,9 @@ import { ArrowLeft, ArrowRight, Check, ChefHat, Hourglass, X } from 'lucide-reac
 import { instructionSteps } from '../../hooks/useRecipes';
 import useCookingHold from '../../hooks/useCookingHold';
 import StepTimer from '../../timers/StepTimer';
+import { glyphs, scaleRecipe } from '../../utils/recipeScale';
 import { ingredientLine, ingredientParts, planCards, stepIngredientIndexes } from './cookPlan';
+import ScaleControl from './ScaleControl';
 import './CookMode.css';
 
 /** "Brown the beef: Cook it for 8 minutes" → a title and the rest, when the prefix is a short heading. */
@@ -118,17 +120,29 @@ const useWakeLock = () => {
  * @param {object}   recipe   - recipes/{id} document
  * @param {function} onClose  - () => void
  * @param {function} [onCooked] - (recipe) => void|Promise — logs the cook
+ * @param {number}   [initialFactor] - the size to open at (the recipe page's,
+ *                                     or a planned meal's servings); the
+ *                                     gather card can change it
  */
-const CookMode = ({ recipe, onClose, onCooked }) => {
+const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
   const steps = instructionSteps(recipe.instructions);
   const rawIngredients = (Array.isArray(recipe.ingredients) ? recipe.ingredients : []).filter((i) =>
     ingredientLine(i)
   );
-  const ingredients = rawIngredients.map(ingredientLine);
-  const needs = (stepIndex) =>
-    stepIngredientIndexes(steps[stepIndex], rawIngredients).map((n) =>
-      ingredientParts(rawIngredients[n])
-    );
+  const [factor, setFactor] = useState(Number(initialFactor) > 0 ? Number(initialFactor) : 1);
+  const scaled = scaleRecipe({ ...recipe, ingredients: rawIngredients }, { factor });
+  const asWritten = Math.abs(factor - 1) < 1e-6;
+  // At 1× the lines read exactly as saved; scaled, they come from the engine.
+  const ingredients = rawIngredients.map((ingredient, n) =>
+    asWritten || !scaled.lines[n] ? ingredientLine(ingredient) : scaled.lines[n].line
+  );
+  const partsOf = (n) =>
+    asWritten || !scaled.lines[n]
+      ? ingredientParts(rawIngredients[n])
+      : { amount: scaled.lines[n].amount, name: scaled.lines[n].name };
+  const needs = (stepIndex) => stepIngredientIndexes(steps[stepIndex], rawIngredients).map(partsOf);
+  // Only what changes how to cook it: pan and timing, and baking warnings.
+  const sizeNotes = scaled.notes.filter((note) => note.level !== 'info' || /pan/i.test(note.text));
   const plan = planCards(steps);
   // Card 0 gathers the ingredients; card n is plan[n - 1].
   const last = plan.length;
@@ -144,7 +158,7 @@ const CookMode = ({ recipe, onClose, onCooked }) => {
 
   useWakeLock();
   useCookingHold();
-  useFitToCard(cardRef, page);
+  useFitToCard(cardRef, `${page}:${factor}`);
 
   const go = useCallback(
     (to) => {
@@ -218,7 +232,9 @@ const CookMode = ({ recipe, onClose, onCooked }) => {
       recipe.prepTime || recipe.cookTime
         ? `${(Number(recipe.prepTime) || 0) + (Number(recipe.cookTime) || 0)} min`
         : null,
-      recipe.servingsText || (recipe.servings ? `Serves ${recipe.servings}` : null),
+      asWritten
+        ? recipe.servingsText || (recipe.servings ? `Serves ${recipe.servings}` : null)
+        : `Serves ${glyphs(scaled.servings)}`,
     ].filter(Boolean);
     card = (
       <div className="cook-mode-body cook-mode-body--gather">
@@ -232,6 +248,15 @@ const CookMode = ({ recipe, onClose, onCooked }) => {
           </p>
         </div>
         <aside className="cook-mode-side" aria-label="Ingredients">
+          {rawIngredients.length > 0 && (
+            <ScaleControl
+              baseServings={scaled.baseServings}
+              factor={factor}
+              onChange={setFactor}
+              notes={sizeNotes}
+              compact
+            />
+          )}
           <h3>
             {ingredients.length
               ? `Gathered ${gathered.length} of ${ingredients.length}`

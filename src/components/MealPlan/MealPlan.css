@@ -752,6 +752,12 @@
   margin: 0 0 0.5rem;
 }
 
+.meal-sheet__scaled {
+  margin: -0.25rem 0 0.5rem;
+  font-size: var(--mkh-font-size-small);
+  color: var(--mkh-text-secondary);
+}
+
 .meal-sheet__ingredients {
   list-style: none;
   margin: 0;

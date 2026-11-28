@@ -778,6 +778,10 @@ const useMealPlan = () => {
 
       if (changes.notes !== undefined) patch.notes = String(changes.notes).trim();
 
+      // The shopping snapshot, rebuilt by the caller when the servings change
+      // (ingredientsForServings in ScheduleMealModal.jsx).
+      if (Array.isArray(changes.usesIngredients)) patch.usesIngredients = changes.usesIngredients;
+
       if (Object.keys(patch).length === 0) return { success: true, unchanged: true };
 
       try {

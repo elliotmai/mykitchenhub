@@ -16,7 +16,7 @@ import { PageLoader } from '../Common/LoadingSpinner';
 import DayCard from './DayCard';
 import MealPreviewSheet from './MealPreviewSheet';
 import { useRecipeLibrary } from './recipeLibrary';
-import ScheduleMealModal from './ScheduleMealModal';
+import ScheduleMealModal, { ingredientsForServings } from './ScheduleMealModal';
 import EditMealModal from './EditMealModal';
 import ShoppingList from './ShoppingList';
 import BatchCookingTips from './BatchCookingTips';
@@ -138,14 +138,20 @@ const MealPlanView = () => {
 
   const handleEditMeal = useCallback(
     async (entry, changes) => {
-      const result = await updateMeal(entry.id, changes);
+      // New servings, new shopping: the list buys for the people at the table.
+      const recipe = entry.recipeId ? library.byId.get(entry.recipeId) : null;
+      const usesIngredients = ingredientsForServings(entry, changes.servings, recipe);
+      const result = await updateMeal(
+        entry.id,
+        usesIngredients ? { ...changes, usesIngredients } : changes
+      );
       if (result.success) showSuccess('Meal updated.');
       else showError(result.error || 'Could not save that change.');
       // Handed back so the dialog stays open on a refusal rather than closing
       // over an edit that never landed.
       return result;
     },
-    [updateMeal, showError, showSuccess]
+    [updateMeal, showError, showSuccess, library.byId]
   );
 
   const handleCook = useCallback(

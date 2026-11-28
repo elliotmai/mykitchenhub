@@ -8,7 +8,9 @@ import userEvent from '@testing-library/user-event';
 import ScheduleMealModal, {
   PAGE_SIZE,
   recipeLabel,
+  ingredientsForServings,
   recipeIngredients,
+  recipeIngredientsFor,
   resetRecipePickerCache,
 } from '../ScheduleMealModal';
 import * as fs from '../../../test-utils/mocks/firestore';
@@ -409,5 +411,37 @@ describe('ScheduleMealModal beyond this week', () => {
     await waitFor(() =>
       expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-09-24' }))
     );
+  });
+});
+
+describe('shopping for the servings planned', () => {
+  const recipe = makeRecipe({
+    servings: 4,
+    ingredients: [
+      { name: 'rice', normalized: 'rice', quantity: 2, unit: 'cup' },
+      { name: 'salt', normalized: 'salt', quantity: 1, unit: 'tsp' },
+    ],
+  });
+
+  it('buys a recipe for 4 at 1½× when it is planned for 6', () => {
+    expect(recipeIngredientsFor(recipe, 6).map((i) => i.quantity)).toEqual([3, 1.5]);
+    expect(recipeIngredientsFor(recipe, 4).map((i) => i.quantity)).toEqual([2, 1]);
+  });
+
+  it('rebuilds the list from the recipe when the servings change', () => {
+    const entry = { servings: 2, usesIngredients: recipeIngredients(recipe) };
+    expect(ingredientsForServings(entry, 2, recipe)).toBeNull();
+    expect(ingredientsForServings(entry, 8, recipe).map((i) => i.quantity)).toEqual([4, 2]);
+  });
+
+  it('rescales the saved list when the recipe is not in the library', () => {
+    const entry = {
+      servings: 2,
+      usesIngredients: [{ name: 'tofu', normalized: 'tofu', quantity: 1, unit: 'lb' }],
+    };
+    expect(ingredientsForServings(entry, 3, null)).toEqual([
+      { name: 'tofu', normalized: 'tofu', quantity: 1.5, unit: 'lb' },
+    ]);
+    expect(ingredientsForServings({ servings: 2, usesIngredients: [] }, 3, null)).toBeNull();
   });
 });

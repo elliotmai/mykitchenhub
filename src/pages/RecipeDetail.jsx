@@ -10,6 +10,11 @@
 // the fridge lights up "chicken breast" in a recipe. An ingredient the kitchen
 // does not have but can make — buttermilk, with milk and a lemon in — says what
 // it is made from instead (src/utils/homemade.js).
+//
+// The servings control above the list rescales every amount for the screen
+// only (src/utils/recipeScale.js): salt and spice are scaled back past 2×,
+// eggs stay whole, and baking gets a warning outside ½×–2×. Cook mode opens
+// at the same size.
 
 import { tagLabel } from '../utils/tags';
 import React, { useState } from 'react';
@@ -32,6 +37,8 @@ import { MoveToDish } from '../dishes/DishView';
 import CookMode from '../components/Recipes/CookMode';
 import { describeMakeFrom, makeFrom, stockKeys } from '../utils/homemade';
 import { ingredientKey } from '../utils/ingredientMeasure';
+import { scaleRecipe } from '../utils/recipeScale';
+import ScaleControl from '../components/Recipes/ScaleControl';
 
 /** "https://www.example.com/x" → "example.com", or null for anything that isn't an http(s) URL. */
 const hostOf = (url) => {
@@ -74,6 +81,8 @@ const RecipeDetail = ({
 }) => {
   // Cook mode, opened by the Cook button: the recipe as step-by-step cards.
   const [cooking, setCooking] = useState(false);
+  // The size on show, for this recipe only: opening another starts at 1×.
+  const [scale, setScale] = useState({ id: null, factor: 1 });
 
   if (loading) {
     return (
@@ -99,6 +108,9 @@ const RecipeDetail = ({
   const minutes = totalTime(recipe);
   const steps = instructionSteps(recipe.instructions);
   const ingredients = Array.isArray(recipe.ingredients) ? recipe.ingredients : [];
+  const factor = scale.id === recipe.id ? scale.factor : 1;
+  const scaled = scaleRecipe(recipe, { factor });
+  const setFactor = (next) => setScale({ id: recipe.id, factor: next });
   const tags = Array.isArray(recipe.tags) ? recipe.tags : [];
   const have = new Set(inventoryNames.map(normalizeName));
   const stock = stockKeys(inventoryItems);
@@ -255,27 +267,43 @@ const RecipeDetail = ({
             {/* Ingredients */}
             <Col xs={12} md={5}>
               <h2 className="h5 mb-2">Ingredients</h2>
+              {ingredients.length > 0 && (
+                <ScaleControl
+                  baseServings={scaled.baseServings}
+                  factor={factor}
+                  onChange={setFactor}
+                  notes={scaled.notes}
+                />
+              )}
               {ingredients.length === 0 ? (
                 <p className="text-muted">No ingredients recorded.</p>
               ) : (
-                <ListGroup variant="flush">
+                <ListGroup variant="flush" data-testid="recipe-ingredients">
                   {ingredients.map((ingredient, index) => {
                     const key = normalizeName(ingredient.normalized ?? ingredient.name);
                     const name = ingredient.normalized || ingredient.name;
                     const inKitchen = have.has(key) || stock.has(ingredientKey(name));
                     const made = inKitchen ? null : makeFrom(name, inStock);
+                    // At 1× the line is shown exactly as saved.
+                    const line = factor === 1 ? null : scaled.lines[index];
                     return (
                       <ListGroup.Item
                         key={`${key}-${index}`}
                         className="d-flex justify-content-between align-items-center gap-2 px-0"
                       >
                         <span className="min-w-0">
-                          {/* Imports keep the line as written ("½ tsp salt"),
-                              which reads better than the parsed 0.5. */}
-                          {ingredient.text ||
+                          {/* At 1× an import reads as written ("½ tsp salt");
+                              scaled, the amount is rebuilt in cook's measures. */}
+                          {line?.line ||
+                            ingredient.text ||
                             [ingredient.quantity, ingredient.unit, ingredient.name]
                               .filter(Boolean)
                               .join(' ')}
+                          {line?.grams && <span className="scaled-extra">{line.grams}</span>}
+                          {line?.note && <span className="scaled-extra">{line.note}</span>}
+                          {line?.adjusted && !line.note && (
+                            <span className="scaled-extra">Scaled back. Taste and add more.</span>
+                          )}
                           {made && (
                             <small className="d-block text-muted" data-testid="make-from-how">
                               {made.how}
@@ -394,7 +422,14 @@ const RecipeDetail = ({
         </Card.Body>
       </Card>
 
-      {cooking && <CookMode recipe={recipe} onClose={() => setCooking(false)} onCooked={onCook} />}
+      {cooking && (
+        <CookMode
+          recipe={recipe}
+          initialFactor={factor}
+          onClose={() => setCooking(false)}
+          onCooked={onCook}
+        />
+      )}
     </div>
   );
 };

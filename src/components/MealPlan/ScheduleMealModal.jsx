@@ -37,6 +37,7 @@ import {
   sortByLabel,
   useRecipeLibrary,
 } from './recipeLibrary';
+import { baseServings, scaleForShopping } from '../../utils/recipeScale';
 import './MealPlan.css';
 
 export { recipeLabel, sortByLabel };
@@ -49,6 +50,33 @@ export const recipeIngredients = (recipe) =>
     quantity: Number(ingredient.quantity) || 0,
     unit: ingredient.unit ?? '',
   }));
+
+/**
+ * A recipe's ingredients bought for `servings`: a recipe for 4 planned for 6
+ * buys 1½× of everything, the same way the AI and fallback plans do. Linear on
+ * purpose (src/utils/recipeScale.js scaleForShopping): the cook scales salt
+ * back at the stove, but the shop has to cover the full amount.
+ */
+export const recipeIngredientsFor = (recipe, servings) =>
+  scaleForShopping(recipeIngredients(recipe), Number(servings) / baseServings(recipe) || 1);
+
+/**
+ * A planned meal's shopping after its servings change, or null when they did
+ * not. From the recipe when it is in the library, so an old entry saved at the
+ * recipe's own size comes out right; otherwise the saved list, rescaled by
+ * new ÷ old.
+ */
+export const ingredientsForServings = (entry, servings, recipe = null) => {
+  const next = Number(servings);
+  const before = Number(entry?.servings);
+  if (!(next > 0) || next === before) return null;
+  if (Array.isArray(recipe?.ingredients) && recipe.ingredients.length) {
+    return recipeIngredientsFor(recipe, next);
+  }
+  const saved = Array.isArray(entry?.usesIngredients) ? entry.usesIngredients : [];
+  if (!saved.length || !(before > 0)) return null;
+  return scaleForShopping(saved, next / before);
+};
 
 /** "Saturday, 5 December" under the date field, so the weekday is never a guess. */
 const longDayLabel = (key) =>
@@ -315,9 +343,9 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
       recipeName: chosen.name,
       // A dish's shopping comes from the recipe it would be cooked with.
       usesIngredients: chosen.recipe
-        ? recipeIngredients(chosen.recipe)
-        : chosen.dish
-          ? recipeIngredients(chosen.dish.favorite)
+        ? recipeIngredientsFor(chosen.recipe, servings)
+        : chosen.dish?.favorite
+          ? recipeIngredientsFor(chosen.dish.favorite, servings)
           : [],
       ...(chosen.dish ? { dishId: chosen.dish.id } : {}),
     });

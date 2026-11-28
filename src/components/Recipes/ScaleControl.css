@@ -1,0 +1,139 @@
+/* ScaleControl.jsx: servings and the ½× 1× 2× 3× multipliers.
+   Reuses the meal planner's stepper (.plan-stepper) so a serving count looks
+   the same wherever a cook changes one. */
+
+.scale-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mkh-spacing-sm);
+  margin-bottom: var(--mkh-spacing-md);
+}
+
+.scale-control__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mkh-spacing-sm) var(--mkh-spacing-md);
+}
+
+.scale-control__servings {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mkh-spacing-sm);
+}
+
+.scale-control__label {
+  font-size: var(--mkh-font-size-small);
+  color: var(--mkh-text-secondary);
+}
+
+.scale-control .plan-stepper__btn {
+  width: 44px;
+  height: 44px;
+}
+
+.scale-control .plan-stepper__value {
+  min-width: 2.25rem;
+}
+
+/* One joined control: the four sizes are one choice, not four buttons. */
+.scale-control__factors {
+  display: inline-flex;
+  border: 1px solid var(--mkh-border);
+  border-radius: var(--mkh-radius-full);
+  background: var(--mkh-bg-card);
+  padding: 2px;
+}
+
+.scale-control__factor {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--mkh-spacing-sm);
+  border: 0;
+  border-radius: var(--mkh-radius-full);
+  background: transparent;
+  color: var(--mkh-text-primary);
+  font-weight: var(--mkh-font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--mkh-transition-fast);
+}
+
+.scale-control__factor:hover {
+  background: var(--mkh-bg-hover);
+}
+
+.scale-control__factor[aria-pressed='true'] {
+  background: var(--mkh-primary);
+  color: var(--mkh-text-primary);
+  font-weight: var(--mkh-font-weight-semibold);
+}
+
+.scale-control__factor:focus-visible,
+.scale-control .plan-stepper__btn:focus-visible {
+  outline: 2px solid var(--mkh-primary-active);
+  outline-offset: 2px;
+}
+
+.scale-control__status {
+  margin: 0;
+  font-size: var(--mkh-font-size-small);
+  color: var(--mkh-text-secondary);
+}
+
+.scale-control__notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mkh-spacing-xs);
+}
+
+.scale-note {
+  display: flex;
+  gap: var(--mkh-spacing-sm);
+  align-items: flex-start;
+  font-size: var(--mkh-font-size-small);
+  line-height: 1.45;
+  color: var(--mkh-text-secondary);
+}
+
+.scale-note svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.scale-note--warn {
+  color: var(--mkh-text-primary);
+}
+
+.scale-note--warn svg {
+  color: var(--mkh-warning-text);
+}
+
+.scale-note--stop {
+  color: var(--mkh-text-primary);
+  font-weight: var(--mkh-font-weight-medium);
+}
+
+.scale-note--stop svg {
+  color: var(--mkh-danger-text);
+}
+
+/* Cook mode: the control sits in the ingredients card, sized with the card. */
+.scale-control--compact {
+  margin-bottom: calc(var(--mkh-spacing-sm) * var(--cook-fit, 1));
+}
+
+/* A scaled amount's weight, and the "scaled back" hint, under its line. */
+.scaled-extra {
+  display: block;
+  font-size: var(--mkh-font-size-tiny);
+  color: var(--mkh-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scale-control__factor {
+    transition: none;
+  }
+}

@@ -5,7 +5,14 @@ import { Minus, Plus } from 'lucide-react';
 import { MAX_SERVINGS, MIN_SERVINGS, clampServings } from '../../config/mealPlanOptions';
 import './GeneratePlanModal.css';
 
-const ServingsStepper = ({ value, onChange, disabled = false, label = 'Servings' }) => {
+const ServingsStepper = ({
+  value,
+  onChange,
+  disabled = false,
+  label = 'Servings',
+  // How the number reads: a scaled recipe can serve "1½".
+  format = (n) => n,
+}) => {
   const set = (next) => onChange(clampServings(next, value));
   return (
     <div className="plan-stepper" role="group" aria-label={label}>
@@ -19,7 +26,7 @@ const ServingsStepper = ({ value, onChange, disabled = false, label = 'Servings'
         <Minus size={16} />
       </button>
       <output className="plan-stepper__value" aria-live="polite">
-        {value}
+        {format(value)}
       </output>
       <button
         type="button"

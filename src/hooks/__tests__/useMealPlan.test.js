@@ -1696,6 +1696,18 @@ describe('a meal a HelloFresh delivery scheduled', () => {
       );
     });
 
+    it('saves the rebuilt shopping alongside new servings', async () => {
+      const { result } = await renderMealPlan({ entries: [makeMealPlanEntry({ id: 'e1' })] });
+      const usesIngredients = [{ name: 'rice', normalized: 'rice', quantity: 3, unit: 'cup' }];
+      await act(async () => {
+        await result.current.updateMeal('e1', { servings: 6, usesIngredients });
+      });
+      expect(fs.updateDoc).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ servings: 6, usesIngredients })
+      );
+    });
+
     it('refuses zero servings, which the rules require to be positive', async () => {
       const { result } = await renderMealPlan({ entries: [makeMealPlanEntry({ id: 'e1' })] });
       let outcome;

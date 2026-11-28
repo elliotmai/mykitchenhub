@@ -3,6 +3,10 @@
 // time, ingredients and steps, with everything you can do to the meal in one
 // place. Slides up from the bottom on a phone and in from the side on the
 // fridge tablet, so the week stays in view behind it.
+//
+// A recipe's amounts are shown for the meal's servings (src/utils/
+// recipeScale.js), and cook mode opens at that size, so a recipe for 4 planned
+// for 6 reads 1½× everywhere the cook looks.
 
 import React, { useState } from 'react';
 import { Button, Form, Offcanvas, Spinner } from 'react-bootstrap';
@@ -13,6 +17,7 @@ import CookMode from '../Recipes/CookMode';
 import DishPicker from '../../dishes/DishPicker';
 import { ingredientLine } from '../Recipes/cookPlan';
 import { instructionSteps } from '../../hooks/useRecipes';
+import { baseServings, glyphs, scaleRecipe } from '../../utils/recipeScale';
 import { minutesLabel } from './DayCard';
 import { MealTypeIcon, entrySourceNote, mealTypeLabel } from './mealDisplay';
 
@@ -53,9 +58,19 @@ const MealPreviewSheet = ({
   const side = useSidePanel();
   const [cooking, setCooking] = useState(false);
 
+  // The meal's servings against what the recipe is written for.
+  const factor =
+    recipe && Number(entry?.servings) > 0 ? Number(entry.servings) / baseServings(recipe) : 1;
+  const scaledToMeal = Math.abs(factor - 1) > 1e-6;
+
   if (cooking && recipe && entry) {
     return (
-      <CookMode recipe={recipe} onClose={() => setCooking(false)} onCooked={() => onCook(entry)} />
+      <CookMode
+        recipe={recipe}
+        initialFactor={factor}
+        onClose={() => setCooking(false)}
+        onCooked={() => onCook(entry)}
+      />
     );
   }
 
@@ -63,7 +78,12 @@ const MealPreviewSheet = ({
   const settled = entry?.status === 'cooked' || entry?.status === 'skipped';
   const steps = recipe ? instructionSteps(recipe.instructions) : [];
   const ingredients = recipe
-    ? (recipe.ingredients || []).map(ingredientLine).filter(Boolean)
+    ? scaledToMeal
+      ? scaleRecipe(recipe, { factor })
+          .lines.filter(Boolean)
+          .map((line) => line.line)
+          .filter(Boolean)
+      : (recipe.ingredients || []).map(ingredientLine).filter(Boolean)
     : (entry?.usesIngredients || []).map(ingredientLine).filter(Boolean);
   const prep = minutesLabel(recipe?.prepTime);
   const cook = minutesLabel(recipe?.cookTime);
@@ -162,6 +182,12 @@ const MealPreviewSheet = ({
             {ingredients.length > 0 && (
               <section className="meal-sheet__section">
                 <h3>{recipe ? 'Ingredients' : 'Shopping for this meal'}</h3>
+                {recipe && scaledToMeal && (
+                  <p className="meal-sheet__scaled" data-testid="meal-scaled">
+                    For {glyphs(Number(entry.servings))} servings. The recipe makes{' '}
+                    {glyphs(baseServings(recipe))}.
+                  </p>
+                )}
                 <ul className="meal-sheet__ingredients">
                   {ingredients.map((line, i) => (
                     <li key={`${line}-${i}`}>{line}</li>
