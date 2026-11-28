@@ -1,31 +1,39 @@
 // functions/src/mealPlan/buildPrompt.js
-// The prompt behind "Generate plan" — roadmap 7.2 and 7.3.
+// The prompt behind "Plan my week" with "Find new recipes with AI" ticked.
 //
-// Everything the model is asked to weigh comes from the kitchen: what is about
-// to expire, what the household will and won't eat, which nights HelloFresh
-// already owns, and which recipes are actually available to cook.
+// The library has already been filtered by the cook's restrictions and kinds
+// of food (./fallbackPlan.js rankCandidates), so the model only ever sees
+// recipes it is allowed to pick. It is asked to mix those with a few new
+// recipes the household does not have yet.
 
 const { EXPIRING_WITHIN_DAYS } = require('./planContext');
+const { restrictionLabels, kindLabels, RESTRICTIONS } = require('./options');
 
-const SYSTEM_PROMPT = `You plan a household's week of home cooking.
+/** How many library recipes the model is shown, best first. */
+const CANDIDATE_LIMIT = 80;
+
+const SYSTEM_PROMPT = `You plan a household's dinners for the week.
+
+You get the days to plan with how many people eat each day, the household's restrictions, the kinds of food they asked for, what is in their kitchen, and a shortlist of their own recipes that already fit those restrictions.
 
 Priorities, in order:
-1. Cook the ingredients that expire soonest before they are wasted.
-2. Respect every dietary restriction and allergy without exception.
-3. Avoid disliked ingredients unless there is no alternative.
-4. Prefer recipes from the household's own library; only invent a simple meal when nothing in the library fits, and set recipeId to "" when you do.
-5. Group meals that share prep or oven time into the same batchGroup so they can be cooked in one session.
+1. Respect every restriction and allergy without exception, in library picks and new recipes alike.
+2. Use ingredients that expire soonest before they are wasted.
+3. Favour meals the kitchen can mostly make already. "Always have" staples (spices, oils, flour, broth and the like) are always in stock.
+4. Keep to the kinds of food asked for, and vary the week: avoid the same main protein or cuisine two nights running.
+5. Include the number of new recipes asked for. A new recipe is one that is not in the shortlist: a real, well-known dish a home cook can make on a weeknight, written out fully.
 
 Rules:
-- Plan exactly one dinner for each open day you are given. Never schedule anything on a day listed as already taken.
-- Use the day keys exactly as given, in YYYY-MM-DD form.
-- When you use a library recipe, copy its id into recipeId and its ingredients into usesIngredients so the kitchen's inventory can be decremented when the meal is cooked.
-- batchGroup is a short lowercase slug shared by the meals cooked together, or "" for a meal cooked on its own. Only group meals on different days — cooking two meals on the same day saves nothing.
-- Every batchCooking entry explains, in one sentence a cook can act on, what to do once instead of twice.
-- shoppingList is what the household still needs to buy: the planned ingredients minus what the inventory already covers.`;
+- Plan exactly one dinner for each day you are given, and nothing on any other day.
+- Use the day keys exactly as given, in YYYY-MM-DD form, and the servings given for that day.
+- For a library pick, set isNewRecipe to false, copy its id into recipeId, and leave newRecipe's lists empty and its times 0.
+- For a new recipe, set isNewRecipe to true and recipeId to "", and fill newRecipe: a one-sentence description, every ingredient with a quantity and unit for the day's servings, numbered-step instructions (one step per string, no numbers), prep and cook minutes, and a few lowercase tags such as the cuisine and "main".
+- usesIngredients lists what the meal uses, scaled to the day's servings, so the kitchen's inventory can be updated when it is cooked.
+- batchGroup is a short lowercase slug shared by meals on different days that can be prepped in one session, or "".
+- Every batchCooking entry says, in one sentence a cook can act on, what to do once instead of twice.
+- notes on an entry is at most one short sentence on why it was picked (for example what it uses up).`;
 
-const listOrNone = (values, none) =>
-  values && values.length ? values.join(', ') : none;
+const listOrNone = (values, none = 'none') => (values && values.length ? values.join(', ') : none);
 
 const formatExpiring = (expiring) => {
   if (!expiring.length) return 'Nothing is close to expiring.';
@@ -43,71 +51,92 @@ const formatExpiring = (expiring) => {
 };
 
 const formatInventory = (inventory) => {
-  if (!inventory.length) return 'The kitchen is empty.';
-  return inventory.map((item) => `- ${item.name}: ${item.quantity} ${item.unit}`).join('\n');
+  const stocked = inventory.filter((item) => !item.alwaysHave && item.quantity > 0);
+  if (!stocked.length) return 'Nothing tracked beyond the staples.';
+  return stocked.map((item) => `- ${item.name}: ${item.quantity} ${item.unit}`.trim()).join('\n');
 };
 
-const formatRecipes = (recipes) => {
-  if (!recipes.length) return 'The household has no saved recipes — invent simple meals.';
-  return recipes
-    .map((recipe) => {
-      const ingredients = recipe.ingredients
-        .map((i) => `${i.name} ${i.quantity}${i.unit ? ` ${i.unit}` : ''}`)
-        .join('; ');
-      const time = [recipe.prepTime, recipe.cookTime].filter(Boolean).join(' + ');
-      return `- ${recipe.id} | ${recipe.name} | serves ${recipe.servings}${
-        time ? ` | ${time} min` : ''
-      } | ${recipe.difficulty} | ${ingredients || 'no ingredients listed'}`;
+const formatStaples = (inventory) => {
+  const staples = inventory.filter((item) => item.alwaysHave).map((item) => item.name);
+  return staples.length ? staples.join(', ') : 'none listed';
+};
+
+const formatCandidates = (ranked) => {
+  if (!ranked.length) return 'No saved recipe fits these choices, so every dinner must be a new recipe.';
+  return ranked
+    .slice(0, CANDIDATE_LIMIT)
+    .map(({ recipe, coverage }) => {
+      const ingredients = (recipe.ingredients || []).map((i) => i.name).join('; ');
+      const tags = (recipe.tags || []).filter((t) => !t.endsWith('-free')).join(', ');
+      return `- ${recipe.id} | ${recipe.name} | serves ${recipe.servings} | have ${Math.round(
+        coverage * 100
+      )}% | ${tags || 'untagged'} | ${ingredients || 'no ingredients listed'}`;
     })
     .join('\n');
 };
 
-const formatHelloFresh = (helloFresh, takenDays) => {
-  if (!helloFresh.active) return 'No HelloFresh deliveries this week.';
-  const lines = [`HelloFresh is active with ${helloFresh.mealsPerWeek || 'some'} meals per week.`];
-  if (takenDays.length) {
-    lines.push(`Delivered meals already fill these days: ${takenDays.join(', ')}.`);
-  }
-  if (helloFresh.deliveryDayKeys.length) {
-    lines.push(`Deliveries land on: ${helloFresh.deliveryDayKeys.join(', ')}.`);
-  }
-  return lines.join(' ');
+/** How many of the week's dinners should be new recipes. */
+const newRecipeCount = (openDays, candidates) => {
+  if (!candidates) return openDays;
+  return Math.min(openDays, Math.max(1, Math.round(openDays / 3)));
 };
 
 /**
  * Build the system and user prompts from a planning context.
  *
  * @param {object} context - from collectPlanContext()
- * @returns {{ system: string, user: string }}
+ * @param {Array}  [ranked] - from rankCandidates(); defaults to the raw library
+ * @returns {{ system: string, user: string, newCount: number }}
  */
-function buildPrompt(context) {
+function buildPrompt(context, ranked) {
   const { preferences } = context;
+  const options = context.options || {};
+  const candidates =
+    ranked || (context.recipes || []).map((recipe) => ({ recipe, coverage: 0 }));
+  const newCount = newRecipeCount(context.openDays.length, Math.min(candidates.length, CANDIDATE_LIMIT));
+
+  const days = context.openDays
+    .map((date) => `${date} (${context.servingsByDay?.[date] || preferences.defaultServings} servings)`)
+    .join(', ');
+
+  const restrictions = [
+    ...restrictionLabels(options.restrictions || []),
+    ...(preferences.dietaryRestrictions || []),
+  ];
+  const ruleDetail = (options.restrictions || [])
+    .map((id) => RESTRICTIONS[id])
+    .filter(Boolean)
+    .map((rule) => (rule.forbids ? `no ${rule.forbids}` : rule.requires))
+    .join(', ');
 
   const user = `Plan dinners for the week starting ${context.weekStart}.
 
-DAYS TO FILL (one dinner each): ${context.openDays.join(', ') || 'none'}
-DAYS ALREADY TAKEN (do not plan anything here): ${listOrNone(context.takenDays, 'none')}
+DAYS TO PLAN (one dinner each): ${days || 'none'}
+Do not plan anything on any other day.
 
 HOUSEHOLD
-- Servings per meal: ${preferences.defaultServings}
-- Dietary restrictions: ${listOrNone(preferences.dietaryRestrictions, 'none')}
-- Allergies: ${listOrNone(preferences.allergies, 'none')}
-- Dislikes: ${listOrNone(preferences.dislikedIngredients, 'none')}
+- Restrictions: ${listOrNone(restrictions)}${ruleDetail ? ` (${ruleDetail})` : ''}
+- Allergies: ${listOrNone(preferences.allergies)}
+- Leave out these ingredients: ${listOrNone([...(options.avoid || []), ...(preferences.dislikedIngredients || [])])}
+- Kinds of food wanted: ${listOrNone(kindLabels(options.kinds || []), 'anything')}
 
-${formatHelloFresh(context.helloFresh, context.takenDays)}
+NEW RECIPES: include ${newCount} new recipe${newCount === 1 ? '' : 's'} the household does not have yet; take the rest from the shortlist.
 
 EXPIRING WITHIN ${EXPIRING_WITHIN_DAYS} DAYS (use these first)
 ${formatExpiring(context.expiring)}
 
-EVERYTHING IN THE KITCHEN
+ALWAYS HAVE (staples, always in stock)
+${formatStaples(context.inventory)}
+
+EVERYTHING ELSE IN THE KITCHEN
 ${formatInventory(context.inventory)}
 
-RECIPE LIBRARY (id | name | servings | time | difficulty | ingredients)
-${formatRecipes(context.recipes)}
+SHORTLIST OF THE HOUSEHOLD'S RECIPES (id | name | servings | share of ingredients on hand | tags | ingredients)
+${formatCandidates(candidates)}
 
 Return the plan as JSON matching the required schema.`;
 
-  return { system: SYSTEM_PROMPT, user };
+  return { system: SYSTEM_PROMPT, user, newCount };
 }
 
-module.exports = { buildPrompt, SYSTEM_PROMPT };
+module.exports = { buildPrompt, SYSTEM_PROMPT, CANDIDATE_LIMIT, newRecipeCount };

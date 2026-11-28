@@ -20,6 +20,23 @@ const INGREDIENT_SCHEMA = {
   additionalProperties: false,
 };
 
+// A recipe the household does not have yet. For a library pick the model
+// leaves the lists empty and the times 0 (structured outputs cannot express
+// "present only when isNewRecipe").
+const NEW_RECIPE_SCHEMA = {
+  type: 'object',
+  properties: {
+    description: { type: 'string' },
+    ingredients: { type: 'array', items: INGREDIENT_SCHEMA },
+    instructions: { type: 'array', items: { type: 'string' } },
+    prepTime: { type: 'integer' },
+    cookTime: { type: 'integer' },
+    tags: { type: 'array', items: { type: 'string' } },
+  },
+  required: ['description', 'ingredients', 'instructions', 'prepTime', 'cookTime', 'tags'],
+  additionalProperties: false,
+};
+
 const PLAN_SCHEMA = {
   type: 'object',
   properties: {
@@ -38,6 +55,8 @@ const PLAN_SCHEMA = {
           // Shared slug for meals meant to be cooked in one session.
           batchGroup: { type: 'string' },
           notes: { type: 'string' },
+          isNewRecipe: { type: 'boolean' },
+          newRecipe: NEW_RECIPE_SCHEMA,
         },
         required: [
           'date',
@@ -48,22 +67,9 @@ const PLAN_SCHEMA = {
           'usesIngredients',
           'batchGroup',
           'notes',
+          'isNewRecipe',
+          'newRecipe',
         ],
-        additionalProperties: false,
-      },
-    },
-    shoppingList: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          name: { type: 'string' },
-          normalized: { type: 'string' },
-          quantity: { type: 'number' },
-          unit: { type: 'string' },
-          haveInInventory: { type: 'boolean' },
-        },
-        required: ['name', 'normalized', 'quantity', 'unit', 'haveInInventory'],
         additionalProperties: false,
       },
     },
@@ -83,8 +89,8 @@ const PLAN_SCHEMA = {
     },
     notes: { type: 'string' },
   },
-  required: ['entries', 'shoppingList', 'batchCooking', 'notes'],
+  required: ['entries', 'batchCooking', 'notes'],
   additionalProperties: false,
 };
 
-module.exports = { PLAN_SCHEMA, MEAL_TYPES, INGREDIENT_SCHEMA };
+module.exports = { PLAN_SCHEMA, MEAL_TYPES, INGREDIENT_SCHEMA, NEW_RECIPE_SCHEMA };

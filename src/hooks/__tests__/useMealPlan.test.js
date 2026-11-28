@@ -768,6 +768,7 @@ describe('generatePlan', () => {
     expect(fns.__callable('generateMealPlan')).toHaveBeenCalledWith({
       weekStart: result.current.weekStart,
       days: 7,
+      choices: {},
     });
 
     const entryWrite = fs.addDoc.mock.calls.find(([ref]) => fs.pathOf(ref) === ENTRIES_PATH);
@@ -777,6 +778,113 @@ describe('generatePlan', () => {
       status: 'planned',
       planId: result.current.weekStart,
     });
+  });
+
+  describe('with "Find new recipes with AI"', () => {
+    const newRecipeEntry = {
+      date: dayKey(1),
+      mealType: 'dinner',
+      recipeId: null,
+      recipeName: 'Fish Tacos',
+      servings: 3,
+      usesIngredients: [{ name: 'cod', normalized: 'cod', quantity: 1, unit: 'lbs' }],
+      batchGroup: null,
+      notes: '',
+      newRecipe: {
+        name: 'Fish Tacos',
+        description: 'Crispy fish tacos.',
+        ingredients: [{ name: 'cod', normalized: 'cod', quantity: 1, unit: 'lbs' }],
+        instructions: ['Season the fish.', 'Fry it.'],
+        prepTime: 10,
+        cookTime: 10,
+        tags: ['mexican', 'main'],
+      },
+    };
+
+    const jobDone = (result) => {
+      const profile = fs.__doc(UID, makeUserProfile());
+      fs.getDoc.mockImplementation(async (ref) =>
+        fs.pathOf(ref).includes('/mealPlanJobs/')
+          ? fs.__doc('job', { status: 'done', result })
+          : profile
+      );
+    };
+
+    it('starts the background job, saves the new recipe, and links the meal to it', async () => {
+      const { result } = await renderMealPlan();
+      jobDone({ plan: { ...aiPlan.plan, entries: [...aiPlan.plan.entries, newRecipeEntry] } });
+
+      let outcome;
+      await act(async () => {
+        outcome = await result.current.generatePlan({ useAI: true }, { pollMs: 1 });
+      });
+
+      const start = fns.__callable('generateMealPlanAI').mock.calls[0][0];
+      expect(start).toMatchObject({ weekStart: result.current.weekStart, days: 7 });
+      expect(start.choices.useAI).toBe(true);
+      expect(start.jobId).toMatch(/^[A-Za-z0-9]{20}$/);
+      expect(fns.__callable('generateMealPlan')).not.toHaveBeenCalled();
+
+      const recipeWrite = fs.addDoc.mock.calls.find(([ref]) => fs.pathOf(ref) === 'recipes');
+      expect(recipeWrite[1]).toMatchObject({
+        name: 'Fish Tacos',
+        source: 'ai-generated',
+        description: 'Crispy fish tacos.',
+        servings: 3,
+        createdBy: UID,
+      });
+      expect(recipeWrite[1].tags).toEqual(expect.arrayContaining(['ai suggested', 'mexican']));
+
+      const tacos = fs.addDoc.mock.calls.find(
+        ([ref, data]) => fs.pathOf(ref) === ENTRIES_PATH && data.recipeName === 'Fish Tacos'
+      );
+      expect(tacos[1].recipeId).toMatch(/^generated-/);
+      expect(outcome).toMatchObject({ success: true, newRecipes: 1, planned: 2 });
+    });
+
+    it('reports a failed job instead of waiting forever', async () => {
+      const { result } = await renderMealPlan();
+      fs.getDoc.mockImplementation(async (ref) =>
+        fs.pathOf(ref).includes('/mealPlanJobs/')
+          ? fs.__doc('job', { status: 'failed', error: 'Could not plan the week. Try again.' })
+          : fs.__doc(UID, makeUserProfile())
+      );
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+
+      let outcome;
+      await act(async () => {
+        outcome = await result.current.generatePlan({ useAI: true }, { pollMs: 1 });
+      });
+
+      expect(outcome).toEqual({ success: false, error: 'Could not plan the week. Try again.' });
+      expect(fs.addDoc.mock.calls.filter(([ref]) => fs.pathOf(ref) === ENTRIES_PATH)).toHaveLength(
+        0
+      );
+    });
+  });
+
+  it('replaces only the generated meals on the days it plans again', async () => {
+    fns.__callable('generateMealPlan').mockResolvedValue({ data: aiPlan });
+    const weekStart = toDayKey(startOfWeek());
+    const { result } = await renderMealPlan({
+      entries: [
+        makeMealPlanEntry({ id: 'old-same-day', date: dayKey(0), source: 'ai', planId: weekStart }),
+        makeMealPlanEntry({
+          id: 'old-other-day',
+          date: dayKey(2),
+          source: 'ai',
+          planId: weekStart,
+        }),
+      ],
+    });
+
+    await act(async () => {
+      await result.current.generatePlan({ days: { [dayKey(2)]: { skip: true } } });
+    });
+
+    const deleted = fs.deleteDoc.mock.calls.map(([ref]) => fs.pathOf(ref));
+    expect(deleted).toContain(`${ENTRIES_PATH}/old-same-day`);
+    expect(deleted).not.toContain(`${ENTRIES_PATH}/old-other-day`);
   });
 
   it('rides out a dropped connection rather than making the cook pay twice', async () => {

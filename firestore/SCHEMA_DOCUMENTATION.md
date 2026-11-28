@@ -628,6 +628,35 @@ await addDoc(collection(db, 'users', uid, 'mealPlanEntries'), {
 
 ---
 
+### 6b. `users/{userId}/mealPlanJobs` Subcollection
+
+**Purpose:** The hand-off for "Plan my week" with "Find new recipes with AI".
+The screen starts `/api/generateMealPlanAI` (a Netlify background function,
+since a Claude call outlasts an ordinary function) with a `jobId` it made up,
+then polls this document until the function finishes. Owner-only (the path
+starts `users/<uid>/`), and the screen deletes it once read.
+
+```javascript
+{
+  status: "running",                      // "running" | "done" | "failed"
+  weekStart: "2026-11-30",
+  startedAt: "2026-11-28T16:40:00.000Z",
+  updatedAt: "2026-11-28T16:41:10.000Z",
+  result: { plan, warning },              // when done: the same shape /api/generateMealPlan returns
+  error: "Could not plan the week."       // when failed
+}
+```
+
+A planned meal whose recipe the AI wrote carries `newRecipe` in `result`; the
+screen saves it to `recipes` (source `ai-generated`, tagged `ai suggested`)
+before writing the meal, so the meal links to it.
+
+**Meal planning defaults** live on the profile, `users/{userId}.preferences.mealPlan`:
+`{ defaultServings: 2, restrictions: [], kinds: [], avoid: [], useAI: false, skipWeekdays: [] }`
+(ids in `src/config/mealPlanOptions.js`).
+
+---
+
 ### 7. `users/{userId}/mealPlans` Subcollection
 
 **Purpose:** One week of planning context — the AI-generated shopping list and batch
@@ -645,8 +674,8 @@ holds only what belongs to the week as a whole.
 
   // 7.2 — AI generation metadata
   generatedAt: Timestamp,                 // when the plan was produced, or null
-  model: "claude-opus-5",                 // model that produced it, or null
-  degraded: false,                        // true when built without an API key
+  model: "claude-opus-5-5",               // model that produced it, or null (library plan)
+  degraded: false,                        // true when the AI was asked for but unavailable
 
   // 7.2 — shopping list produced alongside the plan
   shoppingList: [{

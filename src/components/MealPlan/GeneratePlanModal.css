@@ -1,0 +1,191 @@
+/* "Plan my week" and the Meal planning settings that share its controls. */
+
+.plan-section__title {
+  font-size: var(--mkh-font-size-base);
+  font-weight: var(--mkh-font-weight-semibold);
+  margin: 0 0 var(--mkh-spacing-xs);
+}
+
+.plan-section__hint {
+  font-size: var(--mkh-font-size-small);
+  color: var(--mkh-text-secondary);
+  margin: 0 0 var(--mkh-spacing-sm);
+}
+
+.plan-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mkh-spacing-sm);
+  flex-wrap: wrap;
+  margin-bottom: var(--mkh-spacing-sm);
+}
+
+.plan-section__aside {
+  display: flex;
+  align-items: center;
+  gap: var(--mkh-spacing-sm);
+}
+
+/* Chips */
+.plan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mkh-spacing-sm);
+}
+
+.plan-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--mkh-border);
+  border-radius: var(--mkh-radius-full);
+  background: var(--mkh-bg-card);
+  color: var(--mkh-text-primary);
+  font-size: var(--mkh-font-size-small);
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.plan-chip:hover {
+  background: var(--mkh-bg-hover);
+}
+
+.plan-chip:focus-visible {
+  outline: 2px solid var(--mkh-primary-active);
+  outline-offset: 2px;
+}
+
+.plan-chip--on,
+.plan-chip--on:hover {
+  background: var(--mkh-primary);
+  border-color: var(--mkh-primary-active);
+  font-weight: var(--mkh-font-weight-medium);
+}
+
+/* Stepper */
+.plan-stepper {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--mkh-border);
+  border-radius: var(--mkh-radius-full);
+  background: var(--mkh-bg-card);
+}
+
+.plan-stepper__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 0;
+  border-radius: var(--mkh-radius-full);
+  background: transparent;
+  color: var(--mkh-text-primary);
+}
+
+.plan-stepper__btn:hover:not(:disabled) {
+  background: var(--mkh-bg-hover);
+}
+
+.plan-stepper__btn:disabled {
+  color: var(--mkh-text-muted);
+}
+
+.plan-stepper__value {
+  min-width: 1.75rem;
+  text-align: center;
+  font-weight: var(--mkh-font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Days */
+.plan-days {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--mkh-border-light);
+  border-radius: var(--mkh-radius-lg);
+}
+
+.plan-day {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'toggle stepper'
+    'status stepper';
+  align-items: center;
+  column-gap: var(--mkh-spacing-md);
+  padding: var(--mkh-spacing-sm) var(--mkh-spacing-md);
+  min-height: 3.5rem;
+}
+
+.plan-day + .plan-day {
+  border-top: 1px solid var(--mkh-border-light);
+}
+
+.plan-day__toggle {
+  grid-area: toggle;
+  margin: 0;
+}
+
+.plan-day__status {
+  grid-area: status;
+  color: var(--mkh-text-secondary);
+  padding-left: 2.5em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-day .plan-stepper {
+  grid-area: stepper;
+}
+
+.plan-day--off .plan-day__label strong {
+  color: var(--mkh-text-secondary);
+}
+
+.plan-day__status:empty {
+  display: none;
+}
+
+/* AI */
+.plan-ai {
+  padding: var(--mkh-spacing-md);
+  border-radius: var(--mkh-radius-lg);
+  background: var(--mkh-bg-primary);
+  border: 1px solid var(--mkh-border-light);
+}
+
+.plan-ai .form-check-input {
+  margin-top: 0.3rem;
+}
+
+.plan-modal__footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--mkh-spacing-sm);
+}
+
+.plan-modal__defaults {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--mkh-text-secondary);
+}
+
+@media (max-width: 575.98px) {
+  .plan-modal__footer > .d-flex {
+    width: 100%;
+  }
+
+  .plan-modal__footer > .d-flex .btn {
+    flex: 1;
+  }
+}
