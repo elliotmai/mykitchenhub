@@ -124,6 +124,8 @@ async function generatePlanForUser({
         ...context,
         openDays: missing,
         recipes: context.recipes.filter((recipe) => !usedIds.has(recipe.id)),
+        // What the AI's meals buy, so a filled day can finish their cilantro.
+        plannedEntries: parsed.entries,
       },
       { random }
     );

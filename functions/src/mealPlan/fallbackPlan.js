@@ -195,6 +195,24 @@ const SPOILS_FAST =
 const COMES_IN_PACKS =
   /\b(cilantro|parsley|basil|dill|mint|ginger|celery|lemons?|limes?|buttermilk|heavy cream|sour cream|ricotta|coconut milk|cabbage|scallions?|green onions?|spinach|kale|mushrooms?|bell peppers?|tortillas?|tomato paste|fresh mozzarella)\b/;
 
+/**
+ * The jar, tin and spice-rack forms of those words, which keep for months:
+ * fish sauce, dried basil, a dill pickle, cream of mushroom soup, smoked or
+ * frozen salmon.
+ */
+const KEEPS =
+  /\b(sauce|dried|dry|soup|pickles?|pickled|paste|pesto|extract|powder(?:ed)?|seasoning|salt|flakes|oil|vinegar|canned|tinned|jarred|smoked|frozen|stock|broth|bouillon)\b/;
+
+/** The spice-rack and bottled forms of pack-sized things: ground ginger, lemon pepper, celery salt. */
+const NOT_A_PACK =
+  /\b(ground|dried|dry|powder(?:ed)?|salt|seeds?|extract|oil|juice|flakes|seasoning|candied|crystallized|pickled|jarred)\b|(?<!bell )\bpeppers?\b|(?<!tomato )\bpaste\b/;
+
+/** Fresh food that wants cooking within a day or two of the shop. */
+const spoilsFast = (name) => SPOILS_FAST.test(name) && !KEEPS.test(name);
+
+/** Bought in a bunch, carton or can that one recipe rarely finishes. */
+const comesInPacks = (name) => COMES_IN_PACKS.test(name) && !NOT_A_PACK.test(name);
+
 const dayNumber = (key) => {
   const [y, m, d] = String(key).split('-').map(Number);
   return Date.UTC(y, (m || 1) - 1, d || 1) / 86400000;
@@ -218,11 +236,14 @@ const capped = (count, each, cap) => Math.min(count * each, cap);
  *
  * @param {object} recipe
  * @param {function} lookup     - from makeStockLookup
- * @param {number} offset       - days from today to the meal
+ * @param {number} offset       - days from today to the meal, for what is
+ *                                already in the kitchen and going off
  * @param {Set<string>} buying  - pack-sized things the week's meals already buy
+ * @param {number} [fromShop]   - days from the week's shop to the meal, for
+ *                                fresh food bought on it (default: offset)
  * @returns {{ delta: number, shares: string[] }}
  */
-function dayFit(recipe, lookup, offset, buying = new Set()) {
+function dayFit(recipe, lookup, offset, buying = new Set(), fromShop = offset) {
   let delta = 0;
   let late = 0;
   let early = 0;
@@ -239,12 +260,12 @@ function dayFit(recipe, lookup, offset, buying = new Set()) {
       else if (d <= 1 && offset <= 1) delta += 2;
       return;
     }
-    if (SPOILS_FAST.test(name)) {
-      if (offset >= 3) late += 1;
-      else if (offset <= 1) early += 1;
+    if (spoilsFast(name)) {
+      if (fromShop >= 3) late += 1;
+      else if (fromShop <= 1) early += 1;
     }
     const key = ingredientKey(name);
-    if (COMES_IN_PACKS.test(name) && key && buying.has(key) && !shares.includes(key)) {
+    if (comesInPacks(name) && key && buying.has(key) && !shares.includes(key)) {
       shares.push(key);
     }
   });
@@ -254,14 +275,26 @@ function dayFit(recipe, lookup, offset, buying = new Set()) {
   return { delta, shares };
 }
 
-/** The pack-sized things a recipe would need buying. */
-const packsToBuy = (recipe, lookup) =>
-  (recipe.ingredients || [])
-    .filter((ingredient) => !lookup(ingredient).have)
+/** The pack-sized things a list of ingredients would need buying. */
+const packsToBuy = (ingredients, lookup) =>
+  (ingredients || [])
+    .filter((ingredient) => ingredient && !lookup(ingredient).have)
     .map((ingredient) => ingredient.normalized || normalize(ingredient.name))
-    .filter((name) => COMES_IN_PACKS.test(name))
+    .filter(comesInPacks)
     .map(ingredientKey)
     .filter(Boolean);
+
+/**
+ * The dinners the week already has and keeps: meals scheduled by hand, a
+ * HelloFresh box, and (when the library fills the days the AI left empty)
+ * the AI's own picks. Their bunches and cartons are bought either way.
+ */
+const keptMeals = (context) => [
+  ...(context.existingEntries || []).filter(
+    (entry) => entry.kept !== false && entry.status !== 'cooked' && entry.status !== 'skipped'
+  ),
+  ...(context.plannedEntries || []),
+];
 
 const MAIN_PROTEINS = ['beef', 'pork', 'poultry', 'fish', 'shellfish', 'lamb', 'no meat'];
 const proteinOf = (recipe) =>
@@ -318,9 +351,16 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
     ? context.today
     : openDays[0];
 
+  // Fresh food is bought on the week's shop: today when the week has begun,
+  // otherwise its first open day. Planning next week on a Saturday must not
+  // make Monday "three days after the shop".
+  const shopDay = today > openDays[0] ? today : openDays[0];
+
   const used = new Set();
   // Bunches, cartons and cans the week already buys, for a second meal to finish.
-  const buying = new Set();
+  const buying = new Set(
+    keptMeals(context).flatMap((entry) => packsToBuy(entry.usesIngredients, lookup))
+  );
   let previousProtein = null;
   const entries = openDays.map((date, index) => {
     const servings = servingsFor(date);
@@ -363,9 +403,10 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
     let fresh = pool.filter(({ recipe }) => !used.has(recipe.id));
     if (!fresh.length) fresh = pool;
     const offset = Math.max(0, daysBetween(today, date));
+    const fromShop = Math.max(0, daysBetween(shopDay, date));
     const best = fresh
       .map((c) => {
-        const fit = dayFit(c.recipe, lookup, offset, buying);
+        const fit = dayFit(c.recipe, lookup, offset, buying, fromShop);
         return {
           c,
           fit,
@@ -379,7 +420,7 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
     const pick = best.c;
     used.add(pick.recipe.id);
     previousProtein = proteinOf(pick.recipe);
-    packsToBuy(pick.recipe, lookup).forEach((key) => buying.add(key));
+    packsToBuy(pick.recipe.ingredients, lookup).forEach((key) => buying.add(key));
 
     const percent = Math.round(pick.coverage * 100);
     const shared = best.fit.shares.length
@@ -430,4 +471,6 @@ module.exports = {
   scaledIngredients,
   dayFit,
   daysBetween,
+  spoilsFast,
+  comesInPacks,
 };

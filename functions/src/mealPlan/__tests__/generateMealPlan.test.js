@@ -218,6 +218,44 @@ describe('collectPlanContext', () => {
     expect(context.openDays).toHaveLength(6);
   });
 
+  it('hands the planner what the week’s kept meals buy', async () => {
+    const context = await collectPlanContext(
+      makeDb({
+        entries: [
+          {
+            id: 'mine',
+            date: DAYS[0],
+            mealType: 'dinner',
+            source: 'manual',
+            recipeName: 'Chicken Tacos',
+            status: 'planned',
+            usesIngredients: [
+              { name: 'Cilantro', normalized: 'cilantro', quantity: 1, unit: 'bunch' },
+            ],
+          },
+          {
+            id: 'old-ai',
+            date: DAYS[1],
+            mealType: 'dinner',
+            source: 'ai',
+            planId: WEEK_START,
+            recipeName: 'Last Plan',
+            status: 'planned',
+          },
+        ],
+      }),
+      UID,
+      WEEK_START
+    );
+
+    const [mine, oldAi] = context.existingEntries;
+    expect(mine).toMatchObject({ kept: true, status: 'planned' });
+    expect(mine.usesIngredients).toEqual([
+      { name: 'Cilantro', normalized: 'cilantro', quantity: 1, unit: 'bunch' },
+    ]);
+    expect(oldAi).toMatchObject({ kept: false, usesIngredients: [] });
+  });
+
   it('reads preferences written under either shape', async () => {
     const context = await collectPlanContext(
       makeDb({
@@ -732,6 +770,42 @@ describe('generatePlanForUser', () => {
     const prompt = client.messages.create.mock.calls[0][0].messages[0].content;
     const term = label === 'nut allergy' ? 'peanuts' : label === 'dislikes' ? 'cilantro' : label;
     expect(prompt).toContain(term);
+  });
+
+  it('fills a day the model left empty with a meal that finishes its bunch', async () => {
+    const cilantro = { name: 'Cilantro', normalized: 'cilantro', quantity: 0.5, unit: 'cup' };
+    const plan = modelPlan();
+    plan.entries = plan.entries.slice(0, 6).map((entry) => ({
+      ...entry,
+      usesIngredients: [...entry.usesIngredients, cilantro],
+    }));
+    const result = await run(
+      {
+        profile: profile({ preferences: { defaultServings: 2 } }),
+        inventory: [],
+        recipes: [
+          recipe(),
+          recipe({
+            id: 'soup',
+            name: 'Tomato Soup',
+            ingredients: [{ name: 'Tomato', normalized: 'tomato', quantity: 6, unit: '' }],
+          }),
+          recipe({
+            id: 'bowl',
+            name: 'Rice Bowl',
+            ingredients: [
+              { name: 'Rice', normalized: 'rice', quantity: 1, unit: 'cup' },
+              { name: 'Cilantro', normalized: 'cilantro', quantity: 2, unit: 'tbsp' },
+            ],
+          }),
+        ],
+      },
+      fakeClient(plan)
+    );
+
+    const filled = result.plan.entries.find((entry) => entry.date === DAYS[6]);
+    expect(filled.recipeId).toBe('bowl');
+    expect(filled.notes).toMatch(/Shares the cilantro with another meal this week/);
   });
 
   it('falls back to a local plan when no API key is configured', async () => {
