@@ -35,6 +35,7 @@ import { withRetry } from '../utils/retry';
 import { buildRecipeDocument } from './useRecipes';
 import { autoId } from '../backend/docModel';
 import { makeFrom } from '../utils/homemade';
+import { isUsefulPrepTip, prepAheadTips } from '../utils/prepAhead';
 import {
   canonicalUnit,
   cleanIngredientName,
@@ -199,6 +200,18 @@ const indexStock = (inventoryItems) => {
  * needs chicken broth in a measure it can be added to. A choice that matches
  * nothing else stays its own line, worded as the recipe worded it.
  */
+/** Ingredients that never need buying. */
+const NEVER_BOUGHT = new Set([
+  'water',
+  'cold water',
+  'warm water',
+  'hot water',
+  'boiling water',
+  'ice water',
+  'lukewarm water',
+  'tap water',
+]);
+
 const foldAlternatives = (needed) => {
   [...needed.values()].forEach((item) => {
     const target = ingredientAlternatives(item.normalized)
@@ -237,7 +250,8 @@ export const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys 
   entries.filter(isUpcoming).forEach((entry) => {
     (entry.usesIngredients || []).forEach((ingredient) => {
       const normalized = ingredientKey(ingredient.normalized || ingredient.name);
-      if (!normalized) return;
+      // Nobody buys tap water, whatever the recipe says.
+      if (!normalized || NEVER_BOUGHT.has(normalized)) return;
       const unit = canonicalUnit(ingredient.unit);
       const measure = measureKey(unit);
       const key = `${normalized}|${measure}`;
@@ -269,7 +283,14 @@ export const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys 
   return [...needed.values()]
     .map((item) => {
       const quantity = Math.round(item.quantity * 100) / 100;
-      const { onHand, otherUnits, alwaysHave = false } = onHandFor(item.normalized, item.unit);
+      const held = onHandFor(item.normalized, item.unit);
+      const { onHand, otherUnits } = held;
+      // "Canola or vegetable oil" is covered when either is a staple.
+      const alwaysHave =
+        held.alwaysHave === true ||
+        ingredientAlternatives(item.normalized).some(
+          (alternative) => onHandFor(alternative, '').alwaysHave === true
+        );
       const covered = alwaysHave || (onHand >= quantity && quantity > 0);
       // Not in the kitchen, but makeable from what is: buttermilk from milk
       // and a lemon needs nothing bought (src/utils/homemade.js).
@@ -295,11 +316,12 @@ export const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys 
 /**
  * Meals worth cooking in one go.
  *
- * Two sources: an explicit `batchGroup` the AI assigned, and — for anything it
- * did not group — meals on different days that share a main ingredient, which
- * is the case where prepping once actually saves a second session at the stove.
+ * Two sources: an explicit `batchGroup` the AI assigned, and steps worth doing
+ * ahead of time (thaw the meat the night before, brown the ground beef for two
+ * dinners at once, marinate, blind-bake a crust) from src/utils/prepAhead.js.
+ * Chopping and seasoning are never suggested.
  */
-export const groupBatchTasks = (entries = []) => {
+export const groupBatchTasks = (entries = [], inventoryItems = []) => {
   const planned = entries.filter(isUpcoming);
   const groups = [];
   const grouped = new Set();
@@ -323,32 +345,9 @@ export const groupBatchTasks = (entries = []) => {
     });
   });
 
-  const byIngredient = new Map();
-  planned.forEach((entry) => {
-    if (grouped.has(entry.id)) return;
-    (entry.usesIngredients || []).forEach((ingredient) => {
-      const key = normalize(ingredient.normalized || ingredient.name);
-      if (!key) return;
-      if (!byIngredient.has(key))
-        byIngredient.set(key, { name: ingredient.name || key, entries: [] });
-      byIngredient.get(key).entries.push(entry);
-    });
-  });
-
-  byIngredient.forEach(({ name, entries: members }, key) => {
-    const days = new Set(members.map((m) => m.date));
-    if (members.length < 2 || days.size < 2) return;
-    // "Prep onion once — it's used in Curry and Curry" is the same meal twice,
-    // not a cooking session worth planning.
-    if (new Set(members.map((m) => m.recipeName)).size < 2) return;
-    groups.push({
-      group: key,
-      title: `Prep ${name} once`,
-      detail: `${name} shows up in ${members.map((m) => m.recipeName).join(' and ')}. Prep it all on the first day and the second meal is mostly reheating.`,
-      entryIds: members.map((m) => m.id),
-      entryDates: [...days].sort(),
-    });
-  });
+  // Everything else: steps worth doing ahead (thaw, brown the beef once,
+  // marinate, blind-bake…), never chopping or seasoning (src/utils/prepAhead.js).
+  prepAheadTips(planned, { inventory: inventoryItems }).forEach((tip) => groups.push(tip));
 
   return groups;
 };
@@ -611,16 +610,17 @@ const useMealPlan = () => {
     // A stored tip is whatever the planner wrote — it can repeat a group or
     // omit one entirely, so give every tip a key of its own to render by.
     const aiTips = (plan?.batchCooking || [])
-      .filter((tip) => tip && tip.title)
+      // Older plans stored "Prep salt once"-style tips; those are not shown.
+      .filter((tip) => tip && tip.title && isUsefulPrepTip(tip))
       .map((tip, index) => ({ ...tip, key: `ai-${tip.group || index}-${index}`, fromAi: true }));
 
     const seen = new Set(aiTips.map((tip) => tip.group).filter(Boolean));
-    const derived = groupBatchTasks(weekEntries)
+    const derived = groupBatchTasks(weekEntries, inventoryItems)
       .filter((tip) => !seen.has(tip.group))
       .map((tip) => ({ ...tip, key: `derived-${tip.group}` }));
 
     return [...aiTips, ...derived];
-  }, [plan, weekEntries]);
+  }, [plan, weekEntries, inventoryItems]);
 
   // ── Actions ──────────────────────────────────────────────────────────────
 

@@ -28,12 +28,10 @@ const renderDay = (props = {}) =>
   render(
     <DayCard
       day={monday}
-      days={days}
       entries={[]}
       onAdd={jest.fn()}
+      onOpen={jest.fn()}
       onCook={jest.fn()}
-      onRemove={jest.fn()}
-      onMove={jest.fn()}
       onDropMeal={jest.fn()}
       {...props}
     />
@@ -46,9 +44,9 @@ describe('DayCard content', () => {
     expect(screen.getByText(/10/)).toBeInTheDocument();
   });
 
-  it('says so when nothing is planned', () => {
+  it('offers to add a meal when nothing is planned', () => {
     renderDay();
-    expect(screen.getByText('Nothing planned')).toBeInTheDocument();
+    expect(screen.getByText('Add a meal')).toBeInTheDocument();
   });
 
   it('lists the meals with their type and servings', () => {
@@ -57,13 +55,29 @@ describe('DayCard content', () => {
     });
 
     expect(screen.getByText('Sheet Pan Salmon')).toBeInTheDocument();
-    expect(screen.getByText(/dinner/)).toBeInTheDocument();
-    expect(screen.getByText(/4 servings/)).toBeInTheDocument();
+    expect(screen.getByText('Dinner, 4 servings')).toBeInTheDocument();
+  });
+
+  it('shows the recipe photo and cooking time from the library', () => {
+    const recipe = {
+      id: 'r1',
+      name: 'Salmon',
+      imageUrl: 'https://x/salmon.jpg',
+      prepTime: 10,
+      cookTime: 25,
+    };
+    const { container } = renderDay({
+      entries: [makeMealPlanEntry({ recipeId: 'r1', recipeName: 'Salmon', servings: 2 })],
+      recipesById: new Map([['r1', recipe]]),
+    });
+
+    expect(screen.getByText('Dinner, 2 servings, 35 min')).toBeInTheDocument();
+    expect(container.querySelector('img')).toHaveAttribute('src', 'https://x/salmon.jpg');
   });
 
   it('uses the singular for a meal for one', () => {
     renderDay({ entries: [makeMealPlanEntry({ servings: 1 })] });
-    expect(screen.getByText(/1 serving$/)).toBeInTheDocument();
+    expect(screen.getByText(/, 1 serving$/)).toBeInTheDocument();
   });
 
   it('says where a meal came from when it was not scheduled by hand', () => {
@@ -98,43 +112,29 @@ describe('DayCard actions', () => {
     expect(onAdd).toHaveBeenCalledWith('2026-08-10');
   });
 
-  it('marks a meal cooked', async () => {
+  it('marks a meal cooked with one tap', async () => {
     const onCook = jest.fn();
     const entry = makeMealPlanEntry({ recipeName: 'Sheet Pan Salmon' });
     renderDay({ entries: [entry], onCook });
 
-    await userEvent.click(screen.getByRole('button', { name: /Cooked/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark Sheet Pan Salmon cooked' }));
     expect(onCook).toHaveBeenCalledWith(entry);
   });
 
-  it('removes a meal', async () => {
-    const onRemove = jest.fn();
+  it('opens the meal when its tile is tapped', async () => {
+    const onOpen = jest.fn();
     const entry = makeMealPlanEntry({ recipeName: 'Sheet Pan Salmon' });
-    renderDay({ entries: [entry], onRemove });
+    renderDay({ entries: [entry], onOpen });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Sheet Pan Salmon' }));
-    expect(onRemove).toHaveBeenCalledWith(entry);
+    await userEvent.click(screen.getByRole('button', { name: 'Open Sheet Pan Salmon' }));
+    expect(onOpen).toHaveBeenCalledWith(entry);
   });
 
-  it('moves a meal with the keyboard, not just by dragging', async () => {
-    const onMove = jest.fn();
-    const entry = makeMealPlanEntry({ recipeName: 'Sheet Pan Salmon', date: '2026-08-10' });
-    renderDay({ entries: [entry], onMove });
-
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: 'Move Sheet Pan Salmon to another day' }),
-      '2026-08-13'
-    );
-
-    expect(onMove).toHaveBeenCalledWith(entry, '2026-08-13');
-  });
-
-  it('offers no cook or move controls once a meal is cooked', () => {
+  it('offers no cook tick once a meal is cooked', () => {
     renderDay({ entries: [makeMealPlanEntry({ status: 'cooked', recipeName: 'Salmon' })] });
 
     expect(screen.getByText('Cooked')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Cooked$/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mark Salmon cooked' })).not.toBeInTheDocument();
   });
 });
 
@@ -194,7 +194,7 @@ describe('a meal that is no longer for dinner', () => {
     renderDay({ entries: [makeMealPlanEntry({ recipeName: 'Chilli', status: 'skipped' })] });
 
     expect(screen.getByText('Skipped')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Cooked/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /cooked$/ })).not.toBeInTheDocument();
   });
 
   it('cannot be dragged to another day', () => {
@@ -207,16 +207,6 @@ describe('a meal that is no longer for dinner', () => {
       'false'
     );
   });
-
-  it.each(['cooked', 'skipped'])('can still be removed from the board when %s', async (status) => {
-    const onRemove = jest.fn();
-    renderDay({ entries: [makeMealPlanEntry({ recipeName: 'Chilli', status })], onRemove });
-
-    // Logging the wrong meal, or scheduling a recipe that has since been
-    // deleted, otherwise leaves a card with no way off the board.
-    await userEvent.click(screen.getByRole('button', { name: 'Remove Chilli' }));
-    expect(onRemove).toHaveBeenCalled();
-  });
 });
 
 describe('while one meal is being logged', () => {
@@ -228,26 +218,8 @@ describe('while one meal is being logged', () => {
   it('only that meal’s button waits', () => {
     renderDay({ entries: twoMeals, busyEntryId: 'a' });
 
-    const buttons = screen.getAllByRole('button', { name: /Cooked/ });
+    const buttons = screen.getAllByRole('button', { name: /^Mark .* cooked$/ });
     expect(buttons[0]).toBeDisabled();
     expect(buttons[1]).toBeEnabled();
   });
-});
-
-it('hands the whole entry back when a meal is edited', async () => {
-  const user = userEvent.setup();
-  const entry = makeMealPlanEntry({ id: 'e1', date: monday.date, recipeName: 'Sheet Pan Salmon' });
-  const onEdit = jest.fn();
-  renderDay({ entries: [entry], onEdit });
-
-  await user.click(screen.getByRole('button', { name: /edit sheet pan salmon/i }));
-
-  expect(onEdit).toHaveBeenCalledWith(expect.objectContaining({ id: 'e1' }));
-});
-
-it('hides the edit button when there is nothing to handle it', () => {
-  const entry = makeMealPlanEntry({ id: 'e1', date: monday.date, recipeName: 'Sheet Pan Salmon' });
-  renderDay({ entries: [entry] });
-
-  expect(screen.queryByRole('button', { name: /edit sheet pan salmon/i })).not.toBeInTheDocument();
 });

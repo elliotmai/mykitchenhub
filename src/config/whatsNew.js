@@ -14,6 +14,17 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.28.3',
+    date: 'November 2026',
+    items: [
+      '\u{1F37D}\uFE0F Having a guest one night? In Plan my week, tap Restriction under that day to add something like no beef just for that dinner, on top of the week\u2019s restrictions.',
+      '\u{1F35D} Planned dinners are always whole meals now. Sauces, dressings, seasonings and the like are no longer picked as a dinner on their own.',
+      '\u{23F0} Prep tips are worth reading now: thaw the chicken the night before, brown all the ground beef at once for two dinners, marinate overnight, blind-bake the crust ahead, cook one pot of rice for two meals. No more \u201cprep salt\u201d or chopping reminders.',
+      '\u{1F6D2} The shopping list from your plan is smarter: garlic cloves and garlic, salted and unsalted butter, and the kinds of parsley are one line each, water never shows up, and \u201ccanola or vegetable oil\u201d counts as stocked when you always have either.',
+      '\u{1F4C5} The meal plan page is redesigned. Each day is a clean row of meals with recipe photos and nothing cut off, on your phone and the fridge tablet. Tap a meal to see the recipe right there, with ingredients, steps, Start cooking, and Move, Edit or Remove. Tick a meal to mark it cooked, or drag it to another day.',
+    ],
+  },
+  {
     version: '2026.11.28.2',
     date: 'November 2026',
     items: [

@@ -138,3 +138,25 @@ it('cannot plan a week with every day switched off', async () => {
   }
   expect(screen.getByRole('button', { name: 'Plan 0 dinners' })).toBeDisabled();
 });
+
+it('adds a restriction for one day only, on top of the week’s', async () => {
+  const { onGenerate, user } = setup();
+
+  await user.click(screen.getByRole('button', { name: 'Gluten-free' }));
+  const tuesday = screen.getByRole('button', { name: 'Restrictions for Tue' });
+  expect(tuesday).toHaveAttribute('aria-expanded', 'false');
+  await user.click(tuesday);
+
+  const chips = screen.getByRole('group', { name: 'Restrictions on Tue' });
+  // The week already asks for gluten-free, so the day does not offer it again.
+  expect(within(chips).queryByRole('button', { name: 'Gluten-free' })).not.toBeInTheDocument();
+  await user.click(within(chips).getByRole('button', { name: 'No beef' }));
+  expect(screen.getByRole('button', { name: 'Restrictions for Tue: No beef' })).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'Plan 7 dinners' }));
+
+  const choices = sent(onGenerate);
+  expect(choices.restrictions).toEqual(['gluten-free']);
+  expect(choices.days['2026-12-01'].restrictions).toEqual(['no-beef']);
+  expect(choices.days['2026-11-30'].restrictions).toEqual([]);
+});

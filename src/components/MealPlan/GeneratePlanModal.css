@@ -118,7 +118,8 @@
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     'toggle stepper'
-    'status stepper';
+    'status stepper'
+    'more more';
   align-items: center;
   column-gap: var(--mkh-spacing-md);
   padding: var(--mkh-spacing-sm) var(--mkh-spacing-md);
@@ -145,6 +146,49 @@
 
 .plan-day .plan-stepper {
   grid-area: stepper;
+}
+
+/* A day's own restrictions: a quiet link until used, chips when open. */
+.plan-day__more {
+  grid-area: more;
+  padding-left: 2.5em;
+  min-width: 0;
+}
+
+.plan-day__more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2rem;
+  max-width: 100%;
+  padding: 0.15rem 0;
+  border: 0;
+  background: none;
+  color: var(--mkh-text-secondary);
+  font-size: var(--mkh-font-size-small);
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan-day__more-btn:hover:not(:disabled) {
+  color: var(--mkh-text-primary);
+  text-decoration: underline;
+}
+
+.plan-day__more-btn:focus-visible {
+  outline: 2px solid var(--mkh-primary-active);
+  outline-offset: 2px;
+}
+
+.plan-day__more-btn--set {
+  color: var(--mkh-text-primary);
+  font-weight: var(--mkh-font-weight-medium);
+}
+
+.plan-day__more-panel {
+  padding: var(--mkh-spacing-xs) 0 var(--mkh-spacing-sm);
 }
 
 .plan-day--off .plan-day__label strong {

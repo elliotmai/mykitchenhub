@@ -32,10 +32,17 @@ const makeDb = (data = {}) => {
     get: async () => ({ exists: Boolean(data.profile), data: () => data.profile || {} }),
     collection: (name) => collectionRef(`${path}/${name}`),
   });
-  return { collection: (name) => ({ ...collectionRef(name), doc: (id) => docRef(`${name}/${id}`) }) };
+  return {
+    collection: (name) => ({ ...collectionRef(name), doc: (id) => docRef(`${name}/${id}`) }),
+  };
 };
 
-const ing = (name, quantity = 1, unit = '') => ({ name, normalized: name.toLowerCase(), quantity, unit });
+const ing = (name, quantity = 1, unit = '') => ({
+  name,
+  normalized: name.toLowerCase(),
+  quantity,
+  unit,
+});
 
 const recipe = (id, name, tags, ingredients, extra = {}) => ({
   id,
@@ -47,18 +54,50 @@ const recipe = (id, name, tags, ingredients, extra = {}) => ({
 });
 
 const LIBRARY = [
-  recipe('pork-chops', 'Pork Chops', ['main', 'pork', 'american', 'gluten-free'], [ing('pork chops', 4), ing('salt')]),
-  recipe('chicken-pasta', 'Chicken Alfredo', ['main', 'poultry', 'italian', 'pasta'], [ing('chicken breast', 2), ing('penne', 16, 'oz'), ing('cream', 1, 'cups')]),
-  recipe('veg-curry', 'Chickpea Curry', ['main', 'no meat', 'indian', 'gluten-free', 'dairy-free'], [ing('chickpeas', 2, 'cans'), ing('curry powder', 2, 'tbsp')]),
-  recipe('beef-tacos', 'Beef Tacos', ['main', 'beef', 'mexican'], [ing('ground beef', 1, 'lbs'), ing('tortillas', 8)]),
-  recipe('banana-bread', 'Banana Bread', ['bread', 'no meat'], [ing('bananas', 3), ing('flour', 2, 'cups')]),
+  recipe(
+    'pork-chops',
+    'Pork Chops',
+    ['main', 'pork', 'american', 'gluten-free'],
+    [ing('pork chops', 4), ing('salt')]
+  ),
+  recipe(
+    'chicken-pasta',
+    'Chicken Alfredo',
+    ['main', 'poultry', 'italian', 'pasta'],
+    [ing('chicken breast', 2), ing('penne', 16, 'oz'), ing('cream', 1, 'cups')]
+  ),
+  recipe(
+    'veg-curry',
+    'Chickpea Curry',
+    ['main', 'no meat', 'indian', 'gluten-free', 'dairy-free'],
+    [ing('chickpeas', 2, 'cans'), ing('curry powder', 2, 'tbsp')]
+  ),
+  recipe(
+    'beef-tacos',
+    'Beef Tacos',
+    ['main', 'beef', 'mexican'],
+    [ing('ground beef', 1, 'lbs'), ing('tortillas', 8)]
+  ),
+  recipe(
+    'banana-bread',
+    'Banana Bread',
+    ['bread', 'no meat'],
+    [ing('bananas', 3), ing('flour', 2, 'cups')]
+  ),
   recipe('lemon-bars', 'Lemon Bars', ['dessert', 'bar cookie'], [ing('lemons', 3)]),
 ];
 
 const INVENTORY = [
   { id: 'i1', name: 'Pork chops', normalized: 'pork chops', quantity: 4, unit: '' },
   { id: 'i2', name: 'Salt', normalized: 'salt', quantity: 1, unit: '', alwaysHave: true },
-  { id: 'i3', name: 'Curry powder', normalized: 'curry powder', quantity: 1, unit: '', alwaysHave: true },
+  {
+    id: 'i3',
+    name: 'Curry powder',
+    normalized: 'curry powder',
+    quantity: 1,
+    unit: '',
+    alwaysHave: true,
+  },
   { id: 'i4', name: 'Chickpeas', normalized: 'chickpeas', quantity: 4, unit: 'cans' },
 ];
 
@@ -87,7 +126,7 @@ describe('readOptions', () => {
     expect(options.restrictions).toEqual(['no-pork']);
     expect(options.avoid).toEqual(['olives', 'mushrooms']);
     expect(options.days[DAYS[0]].servings).toBe(20);
-    expect(options.days[DAYS[1]]).toEqual({ servings: 3, skip: true });
+    expect(options.days[DAYS[1]]).toEqual({ servings: 3, skip: true, restrictions: [] });
     expect(options.days.bad).toBeUndefined();
   });
 });
@@ -121,7 +160,9 @@ describe('kinds of food', () => {
 
   it('plans only the kinds asked for', async () => {
     const { plan: week } = await plan({ kinds: ['mexican', 'indian'] });
-    expect(new Set(week.entries.map((e) => e.recipeId))).toEqual(new Set(['beef-tacos', 'veg-curry']));
+    expect(new Set(week.entries.map((e) => e.recipeId))).toEqual(
+      new Set(['beef-tacos', 'veg-curry'])
+    );
   });
 
   it('loosens the kinds, and says so, when none of the library matches', async () => {
@@ -192,9 +233,7 @@ describe('the kitchen, staples included', () => {
   });
 
   it('ranks what the kitchen can already make first', async () => {
-    const lookup = makeStockLookup(
-      INVENTORY.map((i) => ({ ...i, daysUntilExpiry: null }))
-    );
+    const lookup = makeStockLookup(INVENTORY.map((i) => ({ ...i, daysUntilExpiry: null })));
     expect(coverage(LIBRARY[2], lookup)).toBe(1);
     const { plan: week } = await plan();
     expect(['veg-curry', 'pork-chops']).toContain(week.entries[0].recipeId);
@@ -243,7 +282,14 @@ describe('new recipes from the AI', () => {
     cookTime: 10,
     tags: ['Mexican', 'main'],
   };
-  const blankRecipe = { description: '', ingredients: [], instructions: [], prepTime: 0, cookTime: 0, tags: [] };
+  const blankRecipe = {
+    description: '',
+    ingredients: [],
+    instructions: [],
+    prepTime: 0,
+    cookTime: 0,
+    tags: [],
+  };
   const entry = (date, overrides) => ({
     date,
     mealType: 'dinner',
@@ -273,7 +319,12 @@ describe('new recipes from the AI', () => {
     const client = fake({
       entries: [
         entry(DAYS[0]),
-        entry(DAYS[1], { recipeId: 'veg-curry', recipeName: 'Chickpea Curry', isNewRecipe: false, newRecipe: blankRecipe }),
+        entry(DAYS[1], {
+          recipeId: 'veg-curry',
+          recipeName: 'Chickpea Curry',
+          isNewRecipe: false,
+          newRecipe: blankRecipe,
+        }),
       ],
       batchCooking: [],
       notes: '',
@@ -297,7 +348,14 @@ describe('new recipes from the AI', () => {
 
   it('drops a library pick that breaks a restriction, then refills the day', async () => {
     const client = fake({
-      entries: [entry(DAYS[0], { recipeId: 'pork-chops', recipeName: 'Pork Chops', isNewRecipe: false, newRecipe: blankRecipe })],
+      entries: [
+        entry(DAYS[0], {
+          recipeId: 'pork-chops',
+          recipeName: 'Pork Chops',
+          isNewRecipe: false,
+          newRecipe: blankRecipe,
+        }),
+      ],
       batchCooking: [],
       notes: '',
     });
@@ -321,5 +379,133 @@ describe('new recipes from the AI', () => {
       { openDays: [DAYS[0]], recipes: [], inventory: [], preferences: { defaultServings: 2 } }
     );
     expect(parsed.entries[0].newRecipe).toBeUndefined();
+  });
+});
+
+describe('restrictions for one day', () => {
+  const tuesday = DAYS[1];
+  const fake = (payload) => {
+    const stream = jest.fn(() => ({
+      finalMessage: async () => ({
+        model: 'claude-opus-5-5',
+        stop_reason: 'end_turn',
+        content: [{ type: 'text', text: JSON.stringify(payload) }],
+      }),
+    }));
+    return { beta: { messages: { stream } } };
+  };
+
+  it('reads a day’s own restrictions, dropping unknown ids', () => {
+    const options = readOptions({ days: { [tuesday]: { restrictions: ['no-beef', 'nope'] } } });
+    expect(options.days[tuesday].restrictions).toEqual(['no-beef']);
+  });
+
+  it('keeps that day’s dinner within them and leaves the other days alone', async () => {
+    // Only beef tacos match Mexican, so every other day may still have them.
+    const result = await plan({
+      kinds: ['mexican', 'american'],
+      days: { [tuesday]: { restrictions: ['no-beef'] } },
+    });
+    const byDay = Object.fromEntries(result.plan.entries.map((e) => [e.date, e.recipeId]));
+    expect(byDay[tuesday]).not.toBe('beef-tacos');
+    expect(Object.values(byDay)).toContain('beef-tacos');
+  });
+
+  it('says so when nothing in the library fits that day', async () => {
+    const result = await plan({
+      kinds: ['mexican'],
+      days: { [tuesday]: { restrictions: ['no-beef'] } },
+    });
+    const day = result.plan.entries.find((e) => e.date === tuesday);
+    expect(day.recipeId).toBeNull();
+    expect(day.notes).toMatch(/No beef/);
+  });
+
+  it('tells the AI about the day and refuses a library pick that breaks it', async () => {
+    const client = fake({
+      entries: [
+        {
+          date: tuesday,
+          mealType: 'dinner',
+          recipeId: 'beef-tacos',
+          recipeName: 'Beef Tacos',
+          servings: 2,
+          usesIngredients: [],
+          batchGroup: '',
+          notes: '',
+          isNewRecipe: false,
+          newRecipe: {
+            description: '',
+            ingredients: [],
+            instructions: [],
+            prepTime: 0,
+            cookTime: 0,
+            tags: [],
+          },
+        },
+        {
+          date: DAYS[0],
+          mealType: 'dinner',
+          recipeId: 'veg-curry',
+          recipeName: 'Chickpea Curry',
+          servings: 2,
+          usesIngredients: [],
+          batchGroup: '',
+          notes: '',
+          isNewRecipe: false,
+          newRecipe: {
+            description: '',
+            ingredients: [],
+            instructions: [],
+            prepTime: 0,
+            cookTime: 0,
+            tags: [],
+          },
+        },
+      ],
+      batchCooking: [],
+      notes: '',
+    });
+    const result = await plan(
+      { days: { [tuesday]: { restrictions: ['gluten-free'] } } },
+      { client, useAI: true }
+    );
+    const prompt = client.beta.messages.stream.mock.calls[0][0].messages[0].content;
+    expect(prompt).toContain(`${tuesday} (2 servings; this day also: Gluten-free)`);
+    // The tag the day relies on is shown on the shortlist.
+    expect(prompt).toMatch(/pork-chops \| Pork Chops .*gluten-free/);
+    expect(result.warning).toBeNull();
+    const day = result.plan.entries.find((e) => e.date === tuesday);
+    expect(['pork-chops', 'veg-curry']).toContain(day.recipeId);
+  });
+});
+
+describe('only whole meals are dinners', () => {
+  it('never serves a sauce, even one tagged pasta', () => {
+    expect(isDinner({ name: 'Alfredo', tags: ['pasta', 'sauce', 'no meat'] })).toBe(false);
+    expect(isDinner({ name: 'Yogurt Alfredo Sauce', tags: ['pasta'] })).toBe(false);
+    expect(isDinner({ name: 'Ranch Dressing', tags: [] })).toBe(false);
+    expect(isDinner({ name: 'Taco Seasoning', tags: [] })).toBe(false);
+  });
+
+  it('keeps meals, including ones with a sauce in their name', () => {
+    expect(isDinner({ name: "Easy Shepherd's Pie", tags: ['main', 'casserole', 'pantry'] })).toBe(
+      true
+    );
+    expect(isDinner({ name: 'Chicken & Mushroom Alfredo', tags: ['main', 'poultry'] })).toBe(true);
+    expect(isDinner({ name: 'Pork Chops with Mustard Sauce', tags: [] })).toBe(true);
+    expect(isDinner({ name: 'Meatballs in Marinara Sauce', tags: ['pasta'] })).toBe(true);
+  });
+
+  it('never plans a sauce from the library', async () => {
+    const data = {
+      ...kitchen,
+      recipes: [
+        ...LIBRARY,
+        recipe('alfredo', 'Alfredo', ['pasta', 'sauce'], [ing('cream', 1, 'cups')]),
+      ],
+    };
+    const result = await plan({}, { data });
+    expect(result.plan.entries.map((e) => e.recipeId)).not.toContain('alfredo');
   });
 });

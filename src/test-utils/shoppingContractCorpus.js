@@ -218,6 +218,77 @@ const CASES = [
     ],
     manualItems: [],
   },
+  {
+    name: 'one errand per thing, water never, an "or" staple covers',
+    entries: [
+      meal('2026-11-17', 'dinner', [
+        uses('garlic cloves, minced', 2),
+        uses('unsalted butter', 2, 'tbsp'),
+        uses('chopped fresh flat-leaf parsley', 0.25, 'cup'),
+        uses('water', 2, 'cup'),
+        uses('canola or vegetable oil', 0.5, 'cup'),
+        uses('ground round beef', 1, 'lb'),
+      ]),
+      meal('2026-11-18', 'dinner', [
+        uses('Garlic', 1),
+        uses('Salted Butter', 1, 'tbsp'),
+        uses('parsley', 2, 'tbsp'),
+        uses('boiling water', 4, 'cup'),
+        uses('ground beef', 0.5, 'lb'),
+      ]),
+    ],
+    inventory: [{ ...stock('Vegetable Oil', 1), alwaysHave: true }],
+    manualItems: [],
+  },
+];
+
+/** Meals for the prep-ahead tips, which both copies must agree on. */
+const PREP_CASES = [
+  {
+    name: 'ground beef twice, frozen chicken, a marinade, rice twice, onions',
+    entries: [
+      {
+        id: 'a',
+        date: '2026-11-30',
+        recipeName: 'Tacos',
+        recipeId: 'tacos',
+        usesIngredients: [
+          uses('ground beef', 1, 'lb'),
+          uses('onion', 1),
+          uses('jasmine rice', 1, 'cup'),
+        ],
+      },
+      {
+        id: 'b',
+        date: '2026-12-01',
+        recipeName: 'Chili',
+        usesIngredients: [
+          uses('Ground Beef', 1.5, 'lb', 'ground beef'),
+          uses('onion', 1),
+          uses('salt', 1, 'tsp'),
+        ],
+      },
+      {
+        id: 'c',
+        date: '2026-12-02',
+        recipeName: 'Chicken Fajitas',
+        recipeId: 'fajitas',
+        usesIngredients: [uses('chicken breasts', 2), uses('jasmine rice', 1, 'cup')],
+      },
+      {
+        id: 'd',
+        date: '2026-12-03',
+        recipeName: 'Pie',
+        usesIngredients: [uses('refrigerated pie crust', 1)],
+        status: 'cooked',
+      },
+    ],
+    inventory: [{ ...stock('Chicken Breast', 5, 'lbs'), locationType: 'freezer' }],
+    recipesById: {
+      fajitas: { instructions: ['Marinate the chicken overnight.', 'Grill.'] },
+      tacos: { instructions: 'Brown the beef.' },
+    },
+  },
 ];
 
 /** Names for the aisle lookup: exact, plural/singular, keyword and unknown. */
@@ -286,6 +357,7 @@ const ADD_INPUTS = [
 
 module.exports = {
   CASES,
+  PREP_CASES,
   SECTION_NAMES,
   ADD_INPUTS,
   MEASURE_NAMES,

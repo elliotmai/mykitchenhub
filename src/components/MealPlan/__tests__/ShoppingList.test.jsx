@@ -130,10 +130,10 @@ describe('BatchCookingTips', () => {
   it('shows the tip, why it helps, and which days it covers', () => {
     render(<BatchCookingTips tips={[tip()]} />);
 
-    expect(screen.getByText('Cook once, eat twice')).toBeInTheDocument();
+    expect(screen.getByText('Prep ahead')).toBeInTheDocument();
     expect(screen.getByText('Roast everything at once')).toBeInTheDocument();
     expect(screen.getByText(/both roast at 400F/)).toBeInTheDocument();
-    expect(screen.getByText('2026-08-10 · 2026-08-12')).toBeInTheDocument();
+    expect(screen.getByText('2026-08-10, 2026-08-12')).toBeInTheDocument();
   });
 
   it('handles a tip with no days attached', () => {

@@ -84,6 +84,18 @@ const indexStock = (inventoryItems) => {
   };
 };
 
+/** Ingredients that never need buying. */
+const NEVER_BOUGHT = new Set([
+  'water',
+  'cold water',
+  'warm water',
+  'hot water',
+  'boiling water',
+  'ice water',
+  'lukewarm water',
+  'tap water',
+]);
+
 const foldAlternatives = (needed) => {
   [...needed.values()].forEach((item) => {
     const target = ingredientAlternatives(item.normalized)
@@ -112,7 +124,8 @@ const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys = []) =
   entries.filter(isUpcoming).forEach((entry) => {
     (entry.usesIngredients || []).forEach((ingredient) => {
       const normalized = ingredientKey(ingredient.normalized || ingredient.name);
-      if (!normalized) return;
+      // Nobody buys tap water, whatever the recipe says.
+      if (!normalized || NEVER_BOUGHT.has(normalized)) return;
       const unit = canonicalUnit(ingredient.unit);
       const measure = measureKey(unit);
       const key = `${normalized}|${measure}`;
@@ -144,7 +157,14 @@ const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys = []) =
   return [...needed.values()]
     .map((item) => {
       const quantity = Math.round(item.quantity * 100) / 100;
-      const { onHand, otherUnits, alwaysHave = false } = onHandFor(item.normalized, item.unit);
+      const held = onHandFor(item.normalized, item.unit);
+      const { onHand, otherUnits } = held;
+      // "Canola or vegetable oil" is covered when either is a staple.
+      const alwaysHave =
+        held.alwaysHave === true ||
+        ingredientAlternatives(item.normalized).some(
+          (alternative) => onHandFor(alternative, '').alwaysHave === true
+        );
       const covered = alwaysHave || (onHand >= quantity && quantity > 0);
       // Not in the kitchen, but makeable from what is: buttermilk from milk
       // and a lemon needs nothing bought (src/utils/homemade.js).

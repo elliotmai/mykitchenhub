@@ -182,9 +182,6 @@ test.describe('meal plan', () => {
   }) => {
     const stamp = Date.now();
     const ingredientName = `E2E Spinach ${stamp}`;
-    // Deliberately not containing "Cooked": the remove button's label is
-    // "Remove <recipe name>", and a substring match would make the button
-    // lookup below ambiguous.
     const recipeName = `E2E Dinner To Make ${stamp}`;
 
     const itemId = await seedInventoryItem({ name: ingredientName, quantity: 3, unit: 'bag' });
@@ -205,7 +202,7 @@ test.describe('meal plan', () => {
     const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
     await expect(meal).toBeVisible();
 
-    await meal.getByRole('button', { name: 'Cooked', exact: true }).click();
+    await meal.getByRole('button', { name: `Mark ${recipeName} cooked` }).click();
 
     await expect
       .poll(async () => (await mealPlanEntry(recipeName))?.status, { timeout: 10_000 })
@@ -274,7 +271,12 @@ test.describe('meal plan', () => {
     const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
     await expect(meal).toBeVisible();
 
-    await meal.getByRole('combobox').selectOption(to);
+    // Moving lives in the meal's preview, which opens from the tile.
+    await meal.getByRole('button', { name: `Open ${recipeName}` }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('combobox', { name: `Move ${recipeName} to another day` })
+      .selectOption(to);
 
     await expect
       .poll(async () => (await mealPlanEntry(recipeName))?.date, { timeout: 10_000 })
@@ -299,7 +301,11 @@ test.describe('meal plan', () => {
     await expect(meal).toBeVisible();
     const before = await mealPlanEntry(recipeName);
 
-    await meal.getByRole('button', { name: `Edit ${recipeName}` }).click();
+    await meal.getByRole('button', { name: `Open ${recipeName}` }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: `Edit ${recipeName}` })
+      .click();
     await page.getByLabel('Servings').fill('4');
     await page.getByLabel('Sitting').selectOption('lunch');
     await page.getByLabel('Notes').fill('Double the sauce');
@@ -398,7 +404,7 @@ test.describe('meal plan', () => {
     const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
     await expect(meal).toBeVisible();
 
-    await meal.getByRole('button', { name: 'Cooked', exact: true }).click();
+    await meal.getByRole('button', { name: `Mark ${recipeName} cooked` }).click();
 
     await expect
       .poll(async () => (await inventoryItemById(itemId))?.quantity, { timeout: 10_000 })
@@ -407,7 +413,7 @@ test.describe('meal plan', () => {
     // Once cooked, there is no second button to press — and the quantity stays
     // where the first click left it rather than sliding to 1.
     await expect(meal.getByText('Cooked')).toBeVisible();
-    await expect(meal.getByRole('button', { name: 'Cooked', exact: true })).toHaveCount(0);
+    await expect(meal.getByRole('button', { name: `Mark ${recipeName} cooked` })).toHaveCount(0);
 
     await page.waitForTimeout(1000);
     expect((await inventoryItemById(itemId)).quantity).toBe(3);
@@ -420,11 +426,15 @@ test.describe('meal plan', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
 
     const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
-    await meal.getByRole('button', { name: 'Cooked', exact: true }).click();
+    await meal.getByRole('button', { name: `Mark ${recipeName} cooked` }).click();
     await expect(meal.getByText('Cooked')).toBeVisible();
 
     // Ticking off the wrong meal used to leave a card with no way off the board.
-    await meal.getByRole('button', { name: `Remove ${recipeName}` }).click();
+    await meal.getByRole('button', { name: `Open ${recipeName}` }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: `Remove ${recipeName}` })
+      .click();
 
     await expect
       .poll(async () => Boolean(await mealPlanEntry(recipeName)), { timeout: 10_000 })

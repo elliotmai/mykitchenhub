@@ -16,6 +16,12 @@ const { collectPlanContext, isDayKey, startOfWeek, toDayKey } = require('./planC
 const { buildPrompt } = require('./buildPrompt');
 const { parsePlan, deriveShoppingList } = require('./parsePlan');
 const { buildFallbackPlan, rankCandidates, deriveBatchCooking } = require('./fallbackPlan');
+
+/** The AI's prep tips first, then ours for anything it missed; four at most. */
+const mergeTips = (fromAI, derived) => {
+  const seen = new Set(fromAI.map((tip) => tip.group));
+  return [...fromAI, ...derived.filter((tip) => !seen.has(tip.group))].slice(0, 4);
+};
 const { createClient, requestPlan } = require('./anthropicClient');
 const { readOptions } = require('./options');
 
@@ -132,7 +138,7 @@ async function generatePlanForUser({
       ...parsed,
       entries,
       shoppingList: deriveShoppingList(entries, context.inventory),
-      batchCooking: parsed.batchCooking.length ? parsed.batchCooking : deriveBatchCooking(entries),
+      batchCooking: mergeTips(parsed.batchCooking, deriveBatchCooking(entries, context)),
     },
     warning: null,
   };

@@ -28,11 +28,13 @@ Priorities, in order:
 Rules:
 - Plan exactly one dinner for each day you are given, and nothing on any other day.
 - Use the day keys exactly as given, in YYYY-MM-DD form, and the servings given for that day.
+- A day marked "this day also" has extra restrictions (a guest, say) that apply to that day's dinner on top of the household's. The shortlist was not filtered for them, so check its tags: a recipe tagged beef, pork, poultry, fish, shellfish or lamb has that meat, and a "-free" tag shown means the recipe is free of it.
 - For a library pick, set isNewRecipe to false, copy its id into recipeId, and leave newRecipe's lists empty and its times 0.
+- Every dinner is a complete meal: a main with its protein or substance, plus whatever it needs to be a plate (pasta, rice, bread, a vegetable). Never a sauce, dressing, dip, spice blend, bread or side on its own. If a sauce is worth using, make it part of a full dish, such as chicken alfredo with broccoli rather than "Alfredo".
 - For a new recipe, set isNewRecipe to true and recipeId to "", and fill newRecipe: a one-sentence description, every ingredient with a quantity and unit for the day's servings, numbered-step instructions (one step per string, no numbers), prep and cook minutes, and a few lowercase tags such as the cuisine and "main".
 - usesIngredients lists what the meal uses, scaled to the day's servings, so the kitchen's inventory can be updated when it is cooked.
 - batchGroup is a short lowercase slug shared by meals on different days that can be prepped in one session, or "".
-- Every batchCooking entry says, in one sentence a cook can act on, what to do once instead of twice.
+- batchCooking lists steps worth doing ahead of time, each in one sentence a cook can act on: thaw frozen meat in the fridge the night before, brown ground meat for two dinners in one pan, marinate overnight, blind-bake a crust the day before, start a dough so it can rise, cook one pot of rice for two dinners, soak dried beans. Never chopping, slicing, measuring, or anything about salt, spices or other staples. Leave it empty if nothing is worth doing ahead.
 - notes on an entry is at most one short sentence on why it was picked (for example what it uses up).
 - An ingredient listed under CAN BE MADE FROM THE KITCHEN counts as on hand: a recipe that needs it is as cookable as one whose ingredients are all in stock.`;
 
@@ -72,14 +74,16 @@ const formatStaples = (inventory) => {
     .join('\n');
 };
 
-const formatCandidates = (ranked) => {
+const formatCandidates = (ranked, shownFree = new Set()) => {
   if (!ranked.length)
     return 'No saved recipe fits these choices, so every dinner must be a new recipe.';
   return ranked
     .slice(0, CANDIDATE_LIMIT)
     .map(({ recipe, coverage }) => {
       const ingredients = (recipe.ingredients || []).map((i) => i.name).join('; ');
-      const tags = (recipe.tags || []).filter((t) => !t.endsWith('-free')).join(', ');
+      const tags = (recipe.tags || [])
+        .filter((t) => !t.endsWith('-free') || shownFree.has(t))
+        .join(', ');
       return `- ${recipe.id} | ${recipe.name} | serves ${recipe.servings} | have ${Math.round(
         coverage * 100
       )}% | ${tags || 'untagged'} | ${ingredients || 'no ingredients listed'}`;
@@ -108,6 +112,20 @@ const formatMakeable = (recipes, inventory) => {
   return lines.size ? [...lines.values()].join('\n') : 'Nothing extra.';
 };
 
+/**
+ * The allergen tags ("gluten-free") a day's own restrictions rely on. The
+ * shortlist hides "-free" tags to stay short, since the week's restrictions
+ * are already applied to it; a day's extra ones are not, so the model needs
+ * to see those tags to pick for that day.
+ */
+const dayOnlyTags = (context) =>
+  new Set(
+    Object.values(context.restrictionsByDay || {})
+      .flat()
+      .map((id) => RESTRICTIONS[id]?.requires)
+      .filter((tag) => tag && tag.endsWith('-free'))
+  );
+
 /** How many of the week's dinners should be new recipes. */
 const newRecipeCount = (openDays, candidates) => {
   if (!candidates) return openDays;
@@ -131,9 +149,11 @@ function buildPrompt(context, ranked) {
   );
 
   const days = context.openDays
-    .map(
-      (date) => `${date} (${context.servingsByDay?.[date] || preferences.defaultServings} servings)`
-    )
+    .map((date) => {
+      const servings = context.servingsByDay?.[date] || preferences.defaultServings;
+      const extra = restrictionLabels(context.restrictionsByDay?.[date] || []);
+      return `${date} (${servings} servings${extra.length ? `; this day also: ${extra.join(', ')}` : ''})`;
+    })
     .join(', ');
 
   const restrictions = [
@@ -175,7 +195,7 @@ ${formatMakeable(
 )}
 
 SHORTLIST OF THE HOUSEHOLD'S RECIPES (id | name | servings | share of ingredients on hand | tags | ingredients)
-${formatCandidates(candidates)}
+${formatCandidates(candidates, dayOnlyTags(context))}
 
 Return the plan as JSON matching the required schema.`;
 
