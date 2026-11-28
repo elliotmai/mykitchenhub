@@ -161,4 +161,20 @@ export const shiftBatchesTo = (batches, soonest) => {
   });
 };
 
+/**
+ * Each batch's expiry worked out again from the day it was bought, for a new
+ * shelf life or a rename. A batch with no purchase date keeps the date it has.
+ */
+export const redateBatches = (batches, shelfLifeDays) => {
+  const days = Number(shelfLifeDays);
+  if (!Number.isFinite(days)) return batches;
+  return batches.map((b) => {
+    const added = asDate(b.addedAt);
+    if (!added) return b;
+    const at = new Date(added);
+    at.setDate(at.getDate() + days);
+    return { ...b, expiresAt: at };
+  });
+};
+
 export default itemBatches;

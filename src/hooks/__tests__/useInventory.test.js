@@ -759,16 +759,26 @@ describe('useInventory.updateItem', () => {
     expect(fs.updateDoc.mock.calls[0][1].normalized).toBe('milk');
   });
 
-  it('repairs a stale matching key on any save that carries the name', async () => {
+  it('keeps a shorter key on a save that keeps the name', async () => {
+    // The edit form sends the name on every save; changing only the amount of
+    // "Boneless Skinless Chicken Breasts" must not stop it matching
+    // "chicken breast" in recipes.
     const { result } = await renderInventory([
-      makeItem({ id: 'item-1', name: 'Milk', normalized: 'whole milk' }),
+      makeItem({
+        id: 'item-1',
+        name: 'Boneless Skinless Chicken Breasts',
+        normalized: 'chicken breast',
+      }),
     ]);
 
     await act(async () => {
-      await result.current.updateItem('item-1', { name: 'Milk', quantity: 3 });
+      await result.current.updateItem('item-1', {
+        name: 'Boneless Skinless Chicken Breasts',
+        quantity: 3,
+      });
     });
 
-    expect(fs.updateDoc.mock.calls[0][1].normalized).toBe('milk');
+    expect(fs.updateDoc.mock.calls[0][1]).not.toHaveProperty('normalized');
   });
 
   it('does not invent an expiry for an item it has no copy of', async () => {
@@ -972,20 +982,26 @@ describe('useInventory.deleteItem', () => {
 });
 
 describe('normalizedKeyFor', () => {
-  it('leaves a key that already fits the name', () => {
-    expect(normalizedKeyFor({ normalized: 'milk' }, { name: 'Milk' })).toBeNull();
-    // A HelloFresh put-away's tidier key.
-    expect(normalizedKeyFor({ normalized: 'garlic' }, { name: 'Garlic (2 cloves)' })).toBeNull();
+  it('writes the plain key for a new name', () => {
+    expect(
+      normalizedKeyFor({ name: 'Whole milk', normalized: 'whole milk' }, { name: ' Oat Milk ' })
+    ).toBe('oat milk');
   });
 
-  it('writes the plain key for a new or stale name', () => {
-    expect(normalizedKeyFor({ normalized: 'whole milk' }, { name: ' Oat Milk ' })).toBe('oat milk');
-    expect(normalizedKeyFor(undefined, { name: 'Milk' })).toBe('milk');
+  it('leaves the key alone when the name is unchanged or already fits', () => {
+    expect(
+      normalizedKeyFor(
+        { name: 'Garlic (2 cloves)', normalized: 'garlic' },
+        { name: 'Garlic (2 cloves)' }
+      )
+    ).toBeNull();
+    expect(normalizedKeyFor({ name: 'milk', normalized: 'milk' }, { name: 'Milk' })).toBeNull();
   });
 
-  it('stays out of edits without a name, or with a key of their own', () => {
+  it('stays out of edits without a name, a key of their own, or an item to compare', () => {
     expect(normalizedKeyFor({ normalized: 'milk' }, { quantity: 2 })).toBeNull();
-    expect(normalizedKeyFor({}, { name: 'Milk', normalized: 'dairy milk' })).toBeNull();
+    expect(normalizedKeyFor({ name: 'x' }, { name: 'Milk', normalized: 'dairy milk' })).toBeNull();
+    expect(normalizedKeyFor(undefined, { name: 'Milk' })).toBeNull();
   });
 });
 
@@ -1066,6 +1082,18 @@ describe('restockItem', () => {
     const [, patch] = fs.updateDoc.mock.calls[0];
     const days = Math.round((patch.batches[1].expiresAt - new Date()) / 86400000);
     expect(days).toBe(14);
+  });
+
+  it('keeps a note typed with the purchase', async () => {
+    const item = stocked();
+    const { result } = await renderInventory([item]);
+    fs.getDoc.mockResolvedValueOnce(fs.__doc('item-1', { ...item, notes: 'organic' }));
+
+    await act(async () => {
+      await result.current.restockItem('item-1', { quantity: 1, notes: 'from the farm stand' });
+    });
+
+    expect(fs.updateDoc.mock.calls[0][1].notes).toBe('organic\nfrom the farm stand');
   });
 
   it('keeps a staple undated', async () => {
@@ -1169,6 +1197,23 @@ describe('an item bought more than once', () => {
     const [first, second] = patch.batches.map((b) => b.expiresAt.getTime());
     expect(first).toBe(patch.expiresAt.getTime());
     expect(Math.round((second - first) / 86400000)).toBe(7);
+  });
+
+  it('works each date out again from its own purchase on a typo fix', async () => {
+    // Shifting from today's recalculated date would hand the old carton a
+    // fresh week and drop its warning.
+    const { result } = await renderInventory([twoCartons()]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', { name: 'Milk 2%' });
+    });
+
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    const days = resolveShelfLifeDays('Milk 2%', 'fridge');
+    const first = patch.batches[0];
+    expect(Math.round((first.expiresAt - first.addedAt) / 86400000)).toBe(days);
+    expect(patch.expiresAt.getTime()).toBe(first.expiresAt.getTime());
+    expect(Math.round((first.expiresAt - new Date()) / 86400000)).toBe(days - 5);
   });
 
   it('leaves the batches alone for an item bought once', async () => {

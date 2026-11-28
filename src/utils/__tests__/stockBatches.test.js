@@ -6,6 +6,7 @@ import {
   batchSummary,
   fitBatchesTo,
   itemBatches,
+  redateBatches,
   shiftBatchesTo,
   takeFromBatches,
 } from '../stockBatches';
@@ -116,5 +117,18 @@ describe('asDate', () => {
     expect(asDate('nonsense')).toBeNull();
     expect(asDate(new Date('x'))).toBeNull();
     expect(asDate({})).toBeNull();
+  });
+});
+
+describe('redateBatches', () => {
+  it('dates each batch from the day it was bought', () => {
+    const next = redateBatches([batch(1, 1, 8), batch(2, 5, 12)], 10);
+    expect(next.map((b) => b.expiresAt.getDate())).toEqual([11, 15]);
+  });
+
+  it('leaves a batch with no purchase date, or a bad shelf life, alone', () => {
+    const undated = { quantity: 1, addedAt: null, expiresAt: day(8) };
+    expect(redateBatches([undated], 10)).toEqual([undated]);
+    expect(redateBatches([batch(1, 1, 8)], 'soon')).toEqual([batch(1, 1, 8)]);
   });
 });

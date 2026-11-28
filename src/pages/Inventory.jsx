@@ -97,6 +97,7 @@ const Inventory = () => {
         shelfLifeDays: data.shelfLifeDays,
         price: data.price,
         store: data.store,
+        notes: data.notes,
       });
       if (result?.success) {
         showSuccess(
