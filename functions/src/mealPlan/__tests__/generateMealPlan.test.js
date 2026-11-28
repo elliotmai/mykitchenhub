@@ -496,19 +496,21 @@ describe('parsePlan', () => {
     expect(plan.entries[1].batchGroup).toBeNull();
   });
 
-  it('keeps only batch tips that span at least two planned days', () => {
+  it('keeps prep tips for planned days, and drops chopping and seasoning', () => {
     const plan = parsePlan(
       modelPlan({
         batchCooking: [
           { group: 'roast', title: 'Roast once', detail: 'One tray.', entryDates: [DAYS[0], DAYS[2]] },
-          { group: 'lonely', title: 'Nope', detail: '', entryDates: [DAYS[0]] },
+          { group: 'thaw', title: 'Thaw the chicken', detail: 'Overnight in the fridge.', entryDates: [DAYS[0]] },
           { group: 'ghost', title: 'Nope', detail: '', entryDates: ['2026-12-25', '2026-12-26'] },
+          { group: 'salt', title: 'Prep salt once', detail: 'Used twice.', entryDates: [DAYS[0], DAYS[2]] },
+          { group: 'onion', title: 'Chop the onions together', detail: '', entryDates: [DAYS[0], DAYS[2]] },
         ],
       }),
       context
     );
 
-    expect(plan.batchCooking.map((t) => t.group)).toEqual(['roast']);
+    expect(plan.batchCooking.map((t) => t.group)).toEqual(['roast', 'thaw']);
   });
 
   it('recomputes the shopping list rather than trusting the model’s arithmetic', () => {
@@ -592,14 +594,46 @@ describe('buildFallbackPlan', () => {
     expect(plan.entries[0].recipeId).toBeNull();
   });
 
-  it('suggests batching when two different meals share an ingredient', () => {
+  it('never suggests prepping a shared vegetable', () => {
     const plan = buildFallbackPlan({
       ...context,
       recipes: [recipe(), recipe({ id: 'recipe-2', name: 'Spinach Soup' })],
     });
 
-    expect(plan.batchCooking[0]).toMatchObject({ group: 'spinach' });
-    expect(plan.batchCooking[0].entryDates.length).toBeGreaterThan(1);
+    expect(plan.batchCooking).toEqual([]);
+  });
+
+  it('suggests browning the ground beef once for two dinners', () => {
+    const beef = [{ name: 'Ground beef', normalized: 'ground beef', quantity: 1, unit: 'lb' }];
+    const plan = buildFallbackPlan({
+      ...context,
+      recipes: [
+        recipe({ id: 'tacos', name: 'Tacos', tags: ['main', 'beef'], ingredients: beef }),
+        recipe({ id: 'chili', name: 'Chili', tags: ['main', 'beef'], ingredients: beef }),
+      ],
+    });
+
+    expect(plan.batchCooking[0]).toMatchObject({
+      group: 'brown:ground beef',
+      title: 'Brown all the ground beef at once',
+    });
+  });
+
+  it('reads a recipe’s steps for a marinade worth starting the night before', () => {
+    const plan = buildFallbackPlan({
+      ...context,
+      openDays: [DAYS[2]],
+      recipes: [
+        recipe({
+          id: 'fajitas',
+          name: 'Fajitas',
+          tags: ['main', 'beef'],
+          instructions: ['Marinate the steak for at least an hour.', 'Grill it.'],
+        }),
+      ],
+    });
+
+    expect(plan.batchCooking.map((t) => t.title)).toEqual(['Marinate ahead for Fajitas']);
   });
 
   it('does not suggest batching one recipe with itself when the library is thin', () => {
@@ -1054,12 +1088,12 @@ describe('batch tips from the local planner', () => {
     expect(deriveBatchCooking(repeated)).toEqual([]);
   });
 
-  it('still suggest it for two different meals', () => {
+  it('suggest cooking one pot of rice for two different meals, but never chopping', () => {
     const different = [
-      { date: DAYS[0], recipeName: 'Curry', usesIngredients: [{ normalized: 'onion', name: 'Onion' }] },
-      { date: DAYS[1], recipeName: 'Soup', usesIngredients: [{ normalized: 'onion', name: 'Onion' }] },
+      { date: DAYS[0], recipeName: 'Curry', usesIngredients: [{ normalized: 'onion', name: 'Onion' }, { normalized: 'basmati rice', name: 'Basmati rice' }] },
+      { date: DAYS[1], recipeName: 'Stir Fry', usesIngredients: [{ normalized: 'onion', name: 'Onion' }, { normalized: 'basmati rice', name: 'Basmati rice' }] },
     ];
 
-    expect(deriveBatchCooking(different)).toHaveLength(1);
+    expect(deriveBatchCooking(different).map((t) => t.group)).toEqual(['batch:basmati rice']);
   });
 });

@@ -205,6 +205,48 @@ describe('buildShoppingList', () => {
       ...overrides,
     });
 
+  it('buys one of each thing, never water, and counts an "or" staple as stocked', () => {
+    const use = (name, quantity, unit = '') => ({
+      name,
+      normalized: name.toLowerCase(),
+      quantity,
+      unit,
+    });
+    const list = buildShoppingList(
+      [
+        makeMealPlanEntry({
+          usesIngredients: [
+            use('garlic cloves, minced', 2),
+            use('unsalted butter', 2, 'tbsp'),
+            use('water', 2, 'cup'),
+            use('canola or vegetable oil', 0.5, 'cup'),
+          ],
+        }),
+        makeMealPlanEntry({
+          usesIngredients: [
+            use('Garlic', 1),
+            use('Salted Butter', 1, 'tbsp'),
+            use('boiling water', 4, 'cup'),
+          ],
+        }),
+      ],
+      [
+        makeItem({
+          name: 'Vegetable Oil',
+          normalized: 'vegetable oil',
+          quantity: 1,
+          alwaysHave: true,
+        }),
+      ]
+    );
+
+    const byKey = Object.fromEntries(list.map((row) => [row.normalized, row]));
+    expect(Object.keys(byKey).sort()).toEqual(['butter', 'canola or vegetable oil', 'garlic']);
+    expect(byKey.garlic.quantity).toBe(3);
+    expect(byKey.butter).toMatchObject({ quantity: 3, unit: 'tbsp' });
+    expect(byKey['canola or vegetable oil'].haveInInventory).toBe(true);
+  });
+
   it('sums the same ingredient across several meals', () => {
     const list = buildShoppingList([salmonDinner(), salmonDinner()], []);
 
@@ -296,16 +338,59 @@ describe('groupBatchTasks', () => {
     expect(tips).toEqual([]);
   });
 
-  it('spots a shared ingredient across two different days', () => {
+  it('never suggests chopping a shared vegetable', () => {
     const shared = [{ name: 'Onion', normalized: 'onion', quantity: 1, unit: 'ea' }];
     const tips = groupBatchTasks([
       makeMealPlanEntry({ id: 'a', date: dayKey(0), recipeName: 'Curry', usesIngredients: shared }),
       makeMealPlanEntry({ id: 'b', date: dayKey(3), recipeName: 'Soup', usesIngredients: shared }),
     ]);
 
+    expect(tips).toEqual([]);
+  });
+
+  it('browns the ground beef for two different dinners in one go', () => {
+    const beef = (quantity) => [
+      { name: 'Ground beef', normalized: 'ground beef', quantity, unit: 'lb' },
+    ];
+    const tips = groupBatchTasks([
+      makeMealPlanEntry({
+        id: 'a',
+        date: dayKey(0),
+        recipeName: 'Tacos',
+        usesIngredients: beef(1),
+      }),
+      makeMealPlanEntry({
+        id: 'b',
+        date: dayKey(3),
+        recipeName: 'Chili',
+        usesIngredients: beef(1.5),
+      }),
+    ]);
+
     expect(tips).toHaveLength(1);
-    expect(tips[0].title).toMatch(/Prep Onion once/);
-    expect(tips[0].entryDates).toEqual([dayKey(0), dayKey(3)].sort());
+    expect(tips[0].title).toBe('Brown all the ground beef at once');
+    expect(tips[0].detail).toMatch(/2\.5 lb of ground beef/);
+    expect(tips[0].entryDates).toEqual([dayKey(0), dayKey(3)]);
+  });
+
+  it('says to thaw meat that is in the freezer the night before', () => {
+    const tips = groupBatchTasks(
+      [
+        makeMealPlanEntry({
+          id: 'a',
+          date: dayKey(2),
+          recipeName: 'Pork Chops',
+          usesIngredients: [
+            { name: 'Pork chops', normalized: 'pork chops', quantity: 2, unit: '' },
+          ],
+        }),
+      ],
+      [{ name: 'Pork Chops', normalized: 'pork chops', locationType: 'freezer', quantity: 4 }]
+    );
+
+    expect(tips).toHaveLength(1);
+    expect(tips[0].title).toBe('Thaw the pork chops for Pork Chops');
+    expect(tips[0].detail).toMatch(/freezer to the fridge/);
   });
 
   it('does not suggest batching two meals on the same day', () => {
@@ -1164,6 +1249,9 @@ describe('batch tips', () => {
         makeMealPlan({
           batchCooking: [
             { group: '', title: 'Roast it all at once', detail: 'One tray.' },
+            { group: '', title: 'Thaw the chicken', detail: 'Overnight in the fridge.' },
+            // Older plans stored tips like these; they are not worth showing.
+            { group: 'salt', title: 'Prep salt once', detail: 'Salt is used in both.' },
             { group: '', title: 'Chop everything first', detail: 'One board.' },
           ],
         })
@@ -1173,6 +1261,10 @@ describe('batch tips', () => {
     await waitFor(() => expect(result.current.batchTips).toHaveLength(2));
     const keys = result.current.batchTips.map((tip) => tip.key);
     expect(new Set(keys).size).toBe(2);
+    expect(result.current.batchTips.map((tip) => tip.title)).toEqual([
+      'Roast it all at once',
+      'Thaw the chicken',
+    ]);
   });
 });
 
@@ -1475,15 +1567,15 @@ describe('a meal a HelloFresh delivery scheduled', () => {
     expect(planInventoryDecrements(helloFreshEntry(), [makeItem()])).toEqual([]);
   });
 
-  it('batches with a waste-prevention meal that shares an ingredient', () => {
-    const shared = [{ name: 'Spinach', normalized: 'spinach', quantity: 1, unit: 'bag' }];
+  it('batches with a waste-prevention meal that shares a pot of rice', () => {
+    const rice = [{ name: 'Jasmine rice', normalized: 'jasmine rice', quantity: 1, unit: 'cup' }];
     const tips = groupBatchTasks([
-      wastePreventionEntry(),
-      helloFreshEntry({ recipeName: 'Delivered Box Meal', usesIngredients: shared }),
+      wastePreventionEntry({ usesIngredients: rice }),
+      helloFreshEntry({ recipeName: 'Delivered Box Meal', usesIngredients: rice }),
     ]);
 
     expect(tips).toHaveLength(1);
-    expect(tips[0].title).toMatch(/Prep Spinach once/);
+    expect(tips[0].title).toBe('Cook one big pot of jasmine rice');
   });
 
   describe('updateMeal', () => {

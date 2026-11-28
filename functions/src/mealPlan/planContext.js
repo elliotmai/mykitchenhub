@@ -196,6 +196,8 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
     // A staple ("Always Have") covers any amount and never expires.
     alwaysHave: item.alwaysHave === true,
     alsoCovers: Array.isArray(item.alsoCovers) ? item.alsoCovers.map(normalize) : [],
+    // Meat in the freezer needs a night in the fridge first (prep-ahead tips).
+    locationType: item.locationType || null,
     daysUntilExpiry: item.alwaysHave === true ? null : daysUntil(item.expiresAt, now),
   }));
 

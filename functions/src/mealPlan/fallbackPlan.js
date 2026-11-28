@@ -13,6 +13,7 @@ const { normalize, namesMatch } = require('./planContext');
 const { deriveShoppingList } = require('./parsePlan');
 const { makeFrom, stockKeys } = require('../board/homemade');
 const { ingredientKey } = require('../board/ingredientMeasure');
+const { prepAheadTips } = require('../board/prepAhead');
 const {
   isDinner,
   meetsRestrictions,
@@ -153,38 +154,16 @@ function isExcluded(recipe, preferences) {
   return banned.some((term) => haystack.some((value) => value.includes(term)));
 }
 
-/** Suggest cooking sessions for meals on different days sharing an ingredient. */
-function deriveBatchCooking(entries) {
-  const byIngredient = new Map();
-  entries.forEach((entry) => {
-    entry.usesIngredients.forEach((ingredient) => {
-      if (!byIngredient.has(ingredient.normalized)) {
-        byIngredient.set(ingredient.normalized, { name: ingredient.name, entries: [] });
-      }
-      byIngredient.get(ingredient.normalized).entries.push(entry);
-    });
-  });
-
-  const tips = [];
-  byIngredient.forEach(({ name, entries: members }, key) => {
-    const dates = [...new Set(members.map((m) => m.date))].sort();
-    if (dates.length < 2) return;
-    // With a short recipe library the same meal lands on several days; "prep
-    // onion once, it's used in Curry and Curry" is not a tip worth reading.
-    if (new Set(members.map((m) => m.recipeName)).size < 2) return;
-    tips.push({
-      group: key,
-      title: `Prep ${name} once`,
-      detail: `${name} is used in ${members
-        .map((m) => m.recipeName)
-        .join(
-          ' and '
-        )}. Do all the chopping on ${dates[0]} and the later meal comes together fast.`,
-      entryDates: dates,
-    });
-  });
-
-  return tips.slice(0, 3);
+/**
+ * Steps worth doing ahead: thaw the meat the night before, brown the ground
+ * beef for two dinners at once, marinate, blind-bake a crust, start a dough,
+ * cook one pot of rice. Never chopping or seasoning (../board/prepAhead.js).
+ */
+function deriveBatchCooking(entries, context = {}) {
+  const recipesById = Object.fromEntries((context.recipes || []).map((r) => [r.id, r]));
+  return prepAheadTips(entries, { inventory: context.inventory || [], recipesById }).map(
+    ({ entryIds, ...tip }) => tip
+  );
 }
 
 /** A recipe's ingredients scaled from what it serves to what the day needs. */
@@ -326,7 +305,7 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
   return {
     entries,
     shoppingList: deriveShoppingList(entries, inventory),
-    batchCooking: deriveBatchCooking(entries),
+    batchCooking: deriveBatchCooking(entries, context),
     notes,
   };
 }

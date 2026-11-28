@@ -26,8 +26,10 @@ import {
   MEASURE_NAMES,
   MEASURE_QUANTITIES,
   MEASURE_UNITS,
+  PREP_CASES,
   SECTION_NAMES,
 } from '../../test-utils/shoppingContractCorpus';
+import { isUsefulPrepTip, prepAheadTips } from '../../utils/prepAhead';
 import * as measure from '../../utils/ingredientMeasure';
 import * as homemade from '../../utils/homemade';
 
@@ -35,9 +37,32 @@ const server = require('../../../functions/src/board/shoppingList');
 const serverSections = require('../../../functions/src/board/storeSections');
 const serverMeasure = require('../../../functions/src/board/ingredientMeasure');
 const serverHomemade = require('../../../functions/src/board/homemade');
+const serverPrep = require('../../../functions/src/board/prepAhead');
 
 /** The server's derived row also carries its source line; everything else must match. */
 const withoutSource = (rows) => rows.map(({ source, ...row }) => row);
+
+describe('prep-ahead tips: the app and the planner agree', () => {
+  it.each(PREP_CASES.map((testCase) => [testCase.name, testCase]))('%s', (_name, testCase) => {
+    const options = { inventory: testCase.inventory, recipesById: testCase.recipesById };
+    const tips = prepAheadTips(testCase.entries, options);
+    expect(serverPrep.prepAheadTips(testCase.entries, options)).toEqual(tips);
+    expect(tips.map((tip) => tip.group)).toEqual([
+      'brown:ground beef',
+      'batch:jasmine rice',
+      'thaw:chicken breast:2026-12-02',
+      'marinate:2026-12-02',
+    ]);
+  });
+
+  it.each([
+    [{ title: 'Prep salt once', detail: '' }],
+    [{ title: 'Chop all the onions', detail: '' }],
+    [{ title: 'Thaw the beef', detail: 'Overnight.' }],
+  ])('judges %j the same way', (tip) => {
+    expect(serverPrep.isUsefulPrepTip(tip)).toBe(isUsefulPrepTip(tip));
+  });
+});
 
 describe('shopping list contract: the app and the board API agree', () => {
   describe.each(CASES.map((testCase) => [testCase.name, testCase]))('%s', (_name, testCase) => {

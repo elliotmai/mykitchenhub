@@ -7,6 +7,7 @@
 // rule at write time.
 
 const { MEAL_TYPES } = require('./planSchema');
+const { isUsefulPrepTip } = require('../board/prepAhead');
 const { meetsRestrictions, avoidsIngredients, clampServings, isDinner } = require('./options');
 const { isDayKey, normalize, namesMatch } = require('./planContext');
 
@@ -255,7 +256,9 @@ function parsePlan(raw, context) {
         plannedDates.has(date)
       ),
     }))
-    .filter((tip) => tip.group && tip.title && tip.entryDates.length >= 2);
+    // A thaw or a marinade is for one dinner; "chop the onions" or "prep salt
+    // once" is not worth a line, so it is dropped.
+    .filter((tip) => tip.group && tip.title && tip.entryDates.length >= 1 && isUsefulPrepTip(tip));
 
   return {
     entries,

@@ -34,7 +34,7 @@ Rules:
 - For a new recipe, set isNewRecipe to true and recipeId to "", and fill newRecipe: a one-sentence description, every ingredient with a quantity and unit for the day's servings, numbered-step instructions (one step per string, no numbers), prep and cook minutes, and a few lowercase tags such as the cuisine and "main".
 - usesIngredients lists what the meal uses, scaled to the day's servings, so the kitchen's inventory can be updated when it is cooked.
 - batchGroup is a short lowercase slug shared by meals on different days that can be prepped in one session, or "".
-- Every batchCooking entry says, in one sentence a cook can act on, what to do once instead of twice.
+- batchCooking lists steps worth doing ahead of time, each in one sentence a cook can act on: thaw frozen meat in the fridge the night before, brown ground meat for two dinners in one pan, marinate overnight, blind-bake a crust the day before, start a dough so it can rise, cook one pot of rice for two dinners, soak dried beans. Never chopping, slicing, measuring, or anything about salt, spices or other staples. Leave it empty if nothing is worth doing ahead.
 - notes on an entry is at most one short sentence on why it was picked (for example what it uses up).
 - An ingredient listed under CAN BE MADE FROM THE KITCHEN counts as on hand: a recipe that needs it is as cookable as one whose ingredients are all in stock.`;
 

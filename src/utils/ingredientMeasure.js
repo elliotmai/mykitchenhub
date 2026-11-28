@@ -129,6 +129,30 @@ export const singularize = (word) => {
 };
 
 /**
+ * Names that are one thing to buy, whatever the recipe called them. A clove is
+ * how garlic is counted, flat-leaf is the parsley in the shop, and the butter
+ * a recipe calls salted or unsalted is the butter in the fridge.
+ */
+const SAME_THING = {
+  'garlic clove': 'garlic',
+  'clove garlic': 'garlic',
+  'clove of garlic': 'garlic',
+  'flat-leaf parsley': 'parsley',
+  'italian parsley': 'parsley',
+  'curly parsley': 'parsley',
+  'salted butter': 'butter',
+  'unsalted butter': 'butter',
+  'extra virgin olive oil': 'olive oil',
+  'extra-virgin olive oil': 'olive oil',
+  'ground round beef': 'ground beef',
+  'ground chuck': 'ground beef',
+  'ground chuck beef': 'ground beef',
+  'ground sirloin': 'ground beef',
+  'lean ground beef': 'ground beef',
+  'extra lean ground beef': 'ground beef',
+};
+
+/**
  * The identity of an ingredient on the list: cleaned and singular, so
  * "Carrots, peeled and chopped" and "carrot" are the same errand.
  */
@@ -137,7 +161,8 @@ export const ingredientKey = (name) => {
   if (!cleaned) return '';
   const words = cleaned.split(' ');
   words[words.length - 1] = singularize(words[words.length - 1]);
-  return words.join(' ');
+  const key = words.join(' ');
+  return SAME_THING[key] || key;
 };
 
 /**
