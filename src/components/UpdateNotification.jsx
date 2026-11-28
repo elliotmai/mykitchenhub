@@ -61,7 +61,7 @@ const UpdateNotification = ({
       justifyContent: 'center',
       alignItems: kiosk ? 'center' : 'flex-end',
       padding: '16px',
-      paddingBottom: 'calc(16px + env(safe-area-inset-bottom, 0px))',
+      paddingBottom: 'calc(16px + var(--safe-bottom))',
       zIndex: 99999,
       // While updating the card owns the screen: nothing behind it is going to
       // survive the reload, and a stray tap on the kiosk should not start a

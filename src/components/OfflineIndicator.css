@@ -31,6 +31,6 @@
    MobileNav.css and the padding that reserves room for it there. */
 @media (max-width: 991.98px) {
   .offline-indicator {
-    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(56px + var(--safe-bottom));
   }
 }

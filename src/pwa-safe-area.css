@@ -27,17 +27,17 @@
   .navbar.fixed-top,
   .fixed-top {
     /* Move navbar down by safe area amount */
-    top: env(safe-area-inset-top, 0px) !important;
+    top: var(--safe-top) !important;
   }
 
   /* Extend navbar background behind status bar */
   .app-navbar::before {
     content: '';
     position: absolute;
-    top: calc(-1 * env(safe-area-inset-top, 0px));
+    top: calc(-1 * var(--safe-top));
     left: 0;
     right: 0;
-    height: env(safe-area-inset-top, 0px);
+    height: var(--safe-top);
     background-color: var(--mkh-bg-card, #ffffff);
     /* Match the navbar border */
     border-bottom: none;
@@ -46,39 +46,39 @@
   /* --- Main Content: Account for shifted navbar --- */
   .app-layout__main {
     /* The bar's height + safe area */
-    padding-top: calc(var(--mkh-navbar-h, 64px) + env(safe-area-inset-top, 0px)) !important;
+    padding-top: calc(var(--mkh-navbar-h, 64px) + var(--safe-top)) !important;
   }
 
   /* --- Sidebar: Account for shifted navbar --- */
   .app-sidebar {
     /* Desktop sidebar starts below navbar */
-    top: calc(64px + env(safe-area-inset-top, 0px)) !important;
+    top: calc(64px + var(--safe-top)) !important;
   }
 
   /* Mobile sidebar covers full height including safe area */
   @media (max-width: 991.98px) {
     .app-sidebar {
       top: 0 !important;
-      padding-top: env(safe-area-inset-top, 0px);
+      padding-top: var(--safe-top);
     }
 
     /* Mobile sidebar header needs extra top padding */
     .app-sidebar__header {
-      padding-top: calc(var(--mkh-spacing-md, 16px) + env(safe-area-inset-top, 0px));
+      padding-top: calc(var(--mkh-spacing-md, 16px) + var(--safe-top));
       /* Adjust height to account for safe area */
-      height: calc(64px + env(safe-area-inset-top, 0px));
+      height: calc(64px + var(--safe-top));
     }
   }
 
   /* --- Bottom Safe Area (for home indicator) --- */
   .app-layout {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: var(--safe-bottom);
   }
 
   /* --- Side Safe Areas (for curved screens) --- */
   .app-layout__content {
-    padding-left: max(var(--mkh-spacing-lg, 24px), env(safe-area-inset-left, 0px));
-    padding-right: max(var(--mkh-spacing-lg, 24px), env(safe-area-inset-right, 0px));
+    padding-left: max(var(--mkh-spacing-lg, 24px), var(--safe-left));
+    padding-right: max(var(--mkh-spacing-lg, 24px), var(--safe-right));
   }
 }
 
@@ -87,12 +87,12 @@
    -------------------------------------------------------------------------- */
 @media all and (display-mode: standalone) {
   .modal {
-    padding-top: env(safe-area-inset-top, 0px);
+    padding-top: var(--safe-top);
   }
 
   .modal-fullscreen {
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
   }
 }
 
@@ -107,6 +107,6 @@
 @media all and (display-mode: standalone) and (min-width: 992px) {
   .offline-indicator,
   [class*='offline'] > div:last-child {
-    bottom: env(safe-area-inset-bottom, 0px) !important;
+    bottom: var(--safe-bottom) !important;
   }
 }

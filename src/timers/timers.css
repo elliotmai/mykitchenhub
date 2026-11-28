@@ -2,8 +2,8 @@
 
 .kitchen-timer-tray {
   position: fixed;
-  right: max(var(--mkh-spacing-md), env(safe-area-inset-right));
-  bottom: calc(var(--mkh-spacing-md) + env(safe-area-inset-bottom));
+  right: max(var(--mkh-spacing-md), var(--safe-right));
+  bottom: calc(var(--mkh-spacing-md) + var(--safe-bottom));
   z-index: 1040;
   display: flex;
   flex-direction: column;
@@ -17,7 +17,7 @@
    it otherwise sat on top of, covering "More". */
 @media (max-width: 991.98px) {
   .kitchen-timer-tray {
-    bottom: calc(56px + var(--mkh-spacing-md) + env(safe-area-inset-bottom));
+    bottom: calc(56px + var(--mkh-spacing-md) + var(--safe-bottom));
   }
 }
 
