@@ -37,7 +37,13 @@ import { MoveToDish } from '../dishes/DishView';
 import CookMode from '../components/Recipes/CookMode';
 import { describeMakeFrom, makeFrom, stockKeys } from '../utils/homemade';
 import { ingredientKey } from '../utils/ingredientMeasure';
-import { scaleRecipe } from '../utils/recipeScale';
+import { recipeKind, scaleRecipe } from '../utils/recipeScale';
+import {
+  describeStandIn,
+  ingredientRole,
+  satisfies,
+  standInFor,
+} from '../utils/ingredientOntology';
 import ScaleControl from '../components/Recipes/ScaleControl';
 
 /** "https://www.example.com/x" → "example.com", or null for anything that isn't an http(s) URL. */
@@ -114,7 +120,10 @@ const RecipeDetail = ({
   const tags = Array.isArray(recipe.tags) ? recipe.tags : [];
   const have = new Set(inventoryNames.map(normalizeName));
   const stock = stockKeys(inventoryItems);
-  const inStock = (key) => stock.has(key);
+  // Exactly, or a kind of it: heavy cream in the fridge is cream for a recipe.
+  const stockList = [...stock];
+  const inStock = (key) => stock.has(key) || stockList.some((have) => satisfies(have, key));
+  const { baking } = recipeKind(recipe);
   const isMine = recipe.source === 'user-created';
   const sourceHost = hostOf(recipe.sourceUrl);
   const scans = (Array.isArray(recipe.scans) ? recipe.scans : [])
@@ -282,8 +291,17 @@ const RecipeDetail = ({
                   {ingredients.map((ingredient, index) => {
                     const key = normalizeName(ingredient.normalized ?? ingredient.name);
                     const name = ingredient.normalized || ingredient.name;
-                    const inKitchen = have.has(key) || stock.has(ingredientKey(name));
-                    const made = inKitchen ? null : makeFrom(name, inStock);
+                    const inKitchen = have.has(key) || inStock(ingredientKey(name));
+                    const made = inKitchen ? null : makeFrom(name, inStock, (k) => stock.has(k));
+                    // Nothing to make it from: something else that does the
+                    // job, judged by what this ingredient does in this recipe.
+                    const swap =
+                      inKitchen || made
+                        ? null
+                        : standInFor(name, inStock, {
+                            baking,
+                            role: ingredientRole(name, { baking, dishName: recipe.name }),
+                          });
                     // At 1× the line is shown exactly as saved.
                     const line = factor === 1 ? null : scaled.lines[index];
                     return (
@@ -309,6 +327,11 @@ const RecipeDetail = ({
                               {made.how}
                             </small>
                           )}
+                          {swap && (
+                            <small className="d-block text-muted" data-testid="stand-in">
+                              Or use your {describeStandIn(swap)}.{swap.note ? ` ${swap.note}` : ''}
+                            </small>
+                          )}
                         </span>
                         {inKitchen && (
                           <Badge
@@ -329,6 +352,17 @@ const RecipeDetail = ({
                             data-testid="make-from"
                           >
                             <Check size={12} /> Make it: {describeMakeFrom(made)}
+                          </Badge>
+                        )}
+                        {swap && (
+                          <Badge
+                            bg="light"
+                            text="dark"
+                            className="flex-shrink-0 text-wrap text-end"
+                            style={{ border: '1px solid var(--mkh-border)' }}
+                            data-testid="stand-in-badge"
+                          >
+                            {swap.badge}
                           </Badge>
                         )}
                       </ListGroup.Item>

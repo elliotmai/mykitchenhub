@@ -110,3 +110,56 @@ it('says how to make an ingredient the kitchen lacks but can make', () => {
   expect(screen.getAllByText('In your kitchen')).toHaveLength(1);
   expect(screen.getAllByTestId('make-from')).toHaveLength(1);
 });
+
+describe('what the kitchen has that will do', () => {
+  const stocked = (...names) => names.map((name) => ({ name, normalized: name, quantity: 1 }));
+
+  it('counts a kind of the thing as in the kitchen', () => {
+    render(
+      <RecipeDetail
+        recipe={makeRecipe({
+          name: 'Creamed Spinach',
+          ingredients: [{ name: 'cream', quantity: 0.5, unit: 'cup', normalized: 'cream' }],
+        })}
+        inventoryItems={stocked('heavy whipping cream')}
+        onBack={jest.fn()}
+      />
+    );
+    expect(screen.getByText('In your kitchen')).toBeInTheDocument();
+  });
+
+  it('offers a stand-in with its badge, and what to watch for', () => {
+    render(
+      <RecipeDetail
+        recipe={makeRecipe({
+          name: 'Chicken Alfredo',
+          ingredients: [
+            { name: 'heavy cream', quantity: 1, unit: 'cup', normalized: 'heavy cream' },
+          ],
+          instructions: ['Simmer the sauce 5 minutes.'],
+        })}
+        inventoryItems={stocked('half-and-half')}
+        onBack={jest.fn()}
+      />
+    );
+    expect(screen.getByTestId('stand-in')).toHaveTextContent(
+      'Or use your half-and-half. For sauces. It will not whip or reduce as thick.'
+    );
+    expect(screen.getByTestId('stand-in-badge')).toHaveTextContent('Good swap');
+  });
+
+  it('offers nothing for what holds a bake up', () => {
+    render(
+      <RecipeDetail
+        recipe={makeRecipe({
+          name: 'Shortbread',
+          ingredients: [{ name: 'butter', quantity: 1, unit: 'cup', normalized: 'butter' }],
+          instructions: ['Bake at 325°F for 20 minutes.'],
+        })}
+        inventoryItems={stocked('olive oil')}
+        onBack={jest.fn()}
+      />
+    );
+    expect(screen.queryByTestId('stand-in')).not.toBeInTheDocument();
+  });
+});

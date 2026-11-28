@@ -42,6 +42,32 @@ describe('ShoppingList', () => {
     expect(screen.getByText('1', { selector: '.sl-head__count' })).toBeInTheDocument();
   });
 
+  it('keeps a line with a good swap on the list, and names the swap', () => {
+    render(
+      <ShoppingList
+        items={[
+          item({
+            name: 'Heavy cream',
+            normalized: 'heavy cream',
+            quantity: 1,
+            unit: 'cup',
+            standIn: {
+              uses: ['half-and-half'],
+              ratio: '1:1',
+              confidence: 'B',
+              badge: 'Good swap',
+              note: 'For sauces. It will not whip or reduce as thick.',
+            },
+          }),
+        ]}
+      />
+    );
+    expect(screen.getByText('Heavy cream')).toBeInTheDocument();
+    expect(screen.getByTestId('stand-in')).toHaveTextContent(
+      'Or use your half-and-half: good swap. For sauces. It will not whip or reduce as thick.'
+    );
+  });
+
   it('says what a covered ingredient can be made from', () => {
     render(
       <ShoppingList

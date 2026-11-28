@@ -32,12 +32,14 @@ import {
 import { isUsefulPrepTip, prepAheadTips } from '../../utils/prepAhead';
 import * as measure from '../../utils/ingredientMeasure';
 import * as homemade from '../../utils/homemade';
+import * as ontology from '../../utils/ingredientOntology';
 
 const server = require('../../../functions/src/board/shoppingList');
 const serverSections = require('../../../functions/src/board/storeSections');
 const serverMeasure = require('../../../functions/src/board/ingredientMeasure');
 const serverHomemade = require('../../../functions/src/board/homemade');
 const serverPrep = require('../../../functions/src/board/prepAhead');
+const serverOntology = require('../../../functions/src/board/ingredientOntology');
 
 /** The server's derived row also carries its source line; everything else must match. */
 const withoutSource = (rows) => rows.map(({ source, ...row }) => row);
@@ -106,6 +108,19 @@ describe('shopping list contract: the app and the board API agree', () => {
       expect(serverSections.sectionFor(name)).toBe(sectionFor(name));
     }
   );
+
+  it('knows the same kinds and stand-ins', () => {
+    expect(Object.keys(serverOntology).sort()).toEqual(Object.keys(ontology).sort());
+    expect(serverOntology.SYNONYMS).toEqual(ontology.SYNONYMS);
+    expect(serverOntology.IS_A).toEqual(ontology.IS_A);
+    expect(serverOntology.STAND_INS).toEqual(ontology.STAND_INS);
+    MEASURE_NAMES.forEach((name) => {
+      expect(serverOntology.ancestorsOf(name)).toEqual(ontology.ancestorsOf(name));
+      expect(serverOntology.ingredientRole(name, { baking: true })).toBe(
+        ontology.ingredientRole(name, { baking: true })
+      );
+    });
+  });
 
   it('exports the same measure helpers', () => {
     expect(Object.keys(serverMeasure).sort()).toEqual(Object.keys(measure).sort());
