@@ -7,6 +7,8 @@
 
 const { normalize } = require('./planContext');
 const { deriveShoppingList } = require('./parsePlan');
+const { makeFrom, stockKeys } = require('../board/homemade');
+const { ingredientKey } = require('../board/ingredientMeasure');
 
 /** Does this recipe break a restriction, allergy, or dislike? */
 function isExcluded(recipe, preferences) {
@@ -33,18 +35,31 @@ function isExcluded(recipe, preferences) {
  * How useful is this recipe this week?
  *
  * Ingredients expiring sooner are worth more; anything already in the kitchen
- * counts for a little, since it saves a shop.
+ * counts for a little, since it saves a shop. So does an ingredient the cook
+ * can make from what they have (buttermilk from milk and a lemon), and when
+ * what it is made from is about to expire, it is worth that urgency.
  */
 function scoreRecipe(recipe, expiring, inventory) {
   const urgency = new Map(
     expiring.map((item) => [item.normalized, Math.max(1, 8 - (item.daysUntilExpiry ?? 7))])
   );
+  const urgencyByKey = new Map();
+  urgency.forEach((value, name) => {
+    const key = ingredientKey(name);
+    if (key) urgencyByKey.set(key, Math.max(value, urgencyByKey.get(key) ?? 0));
+  });
   const stocked = new Set(inventory.map((item) => item.normalized));
+  const stock = stockKeys(inventory);
+  const inStock = (key) => stock.has(key);
 
   return recipe.ingredients.reduce((score, ingredient) => {
     if (urgency.has(ingredient.normalized)) return score + urgency.get(ingredient.normalized);
     if (stocked.has(ingredient.normalized)) return score + 0.5;
-    return score;
+    if (stock.has(ingredientKey(ingredient.normalized))) return score + 0.5;
+    const made = makeFrom(ingredient.normalized, inStock, (key) => urgencyByKey.has(key));
+    if (!made) return score;
+    const rescue = Math.max(0, ...made.uses.map((key) => urgencyByKey.get(key) ?? 0));
+    return score + (rescue || 0.5);
   }, 0);
 }
 
@@ -72,7 +87,9 @@ function deriveBatchCooking(entries) {
       title: `Prep ${name} once`,
       detail: `${name} is used in ${members
         .map((m) => m.recipeName)
-        .join(' and ')}. Do all the chopping on ${dates[0]} and the later meal comes together fast.`,
+        .join(
+          ' and '
+        )}. Do all the chopping on ${dates[0]} and the later meal comes together fast.`,
       entryDates: dates,
     });
   });

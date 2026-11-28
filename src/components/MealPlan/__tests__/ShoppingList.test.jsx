@@ -42,6 +42,16 @@ describe('ShoppingList', () => {
     expect(screen.getByText('1')).toBeInTheDocument();
   });
 
+  it('says what a covered ingredient can be made from', () => {
+    render(
+      <ShoppingList
+        items={[item({ name: 'Buttermilk', haveInInventory: true, makeFrom: ['milk', 'lemon'] })]}
+      />
+    );
+
+    expect(screen.getByTestId('make-from')).toHaveTextContent('make from milk + lemon');
+  });
+
   it('moves covered ingredients into their own section', () => {
     render(<ShoppingList items={[item({ haveInInventory: true })]} />);
 

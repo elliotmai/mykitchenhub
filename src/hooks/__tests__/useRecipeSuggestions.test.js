@@ -130,6 +130,32 @@ describe('matchRecipesToItems', () => {
     expect(ranked.map((m) => m.title)).toEqual(['Creamed Spinach', 'Milk Pudding']);
   });
 
+  it('counts what a recipe uses up by making an ingredient from it', () => {
+    // Half and half is milk plus cream: the coffee recipe rescues the cream.
+    const cream = makeItem({ name: 'Heavy cream', expiresAt: daysFromNow(2) });
+    const ranked = matchRecipesToItems(
+      [recipe('Iced Coffee', ['half and half', 'coffee']), recipe('Plain Toast', ['bread'])],
+      [cream],
+      [cream, makeItem({ name: 'Milk', expiresAt: daysFromNow(9) })]
+    );
+
+    expect(ranked.map((m) => m.title)).toEqual(['Iced Coffee']);
+    expect(ranked[0].usesItems).toEqual([cream]);
+    expect(ranked[0].makes).toEqual([
+      expect.objectContaining({ makes: 'half and half', uses: ['milk', 'heavy cream'] }),
+    ]);
+  });
+
+  it('does not make what the kitchen already has, or what nothing expiring goes into', () => {
+    const cream = makeItem({ name: 'Heavy cream', expiresAt: daysFromNow(2) });
+    const later = makeItem({ name: 'Milk', expiresAt: daysFromNow(9) });
+    const halfAndHalf = makeItem({ name: 'Half and half', expiresAt: daysFromNow(9) });
+    const coffee = recipe('Iced Coffee', ['half and half']);
+
+    expect(matchRecipesToItems([coffee], [cream], [cream, later, halfAndHalf])).toEqual([]);
+    expect(matchRecipesToItems([coffee], [spinach], [spinach, later, cream])).toEqual([]);
+  });
+
   it('leaves out recipes that use none of it', () => {
     const ranked = matchRecipesToItems([recipe('Plain Toast', ['bread'])], [spinach]);
     expect(ranked).toEqual([]);

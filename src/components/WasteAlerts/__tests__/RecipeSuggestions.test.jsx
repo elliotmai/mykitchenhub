@@ -33,6 +33,17 @@ describe('RecipeSuggestions content', () => {
     expect(screen.getByText('2 expiring items')).toBeInTheDocument();
   });
 
+  it('says what it makes from the food it rescues', () => {
+    renderList({
+      suggestions: [
+        match('Buttermilk Pancakes', ['Milk'], {
+          makes: [{ makes: 'buttermilk', uses: ['milk', 'lemon'], how: 'Stir.' }],
+        }),
+      ],
+    });
+    expect(screen.getByTestId('make-from')).toHaveTextContent('Make buttermilk from milk + lemon');
+  });
+
   it('gets the singular right for a recipe that rescues one thing', () => {
     renderList({ suggestions: [match('Salmon Bake', ['Salmon'])] });
     expect(screen.getByText('1 expiring item')).toBeInTheDocument();

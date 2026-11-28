@@ -29,10 +29,12 @@ import {
   SECTION_NAMES,
 } from '../../test-utils/shoppingContractCorpus';
 import * as measure from '../../utils/ingredientMeasure';
+import * as homemade from '../../utils/homemade';
 
 const server = require('../../../functions/src/board/shoppingList');
 const serverSections = require('../../../functions/src/board/storeSections');
 const serverMeasure = require('../../../functions/src/board/ingredientMeasure');
+const serverHomemade = require('../../../functions/src/board/homemade');
 
 /** The server's derived row also carries its source line; everything else must match. */
 const withoutSource = (rows) => rows.map(({ source, ...row }) => row);
@@ -116,5 +118,19 @@ describe('shopping list contract: the app and the board API agree', () => {
     expect(serverSections.STORE_SECTIONS).toEqual(STORE_SECTIONS);
     expect(serverSections.FALLBACK_SECTION).toBe(FALLBACK_SECTION);
     expect(serverSections.INGREDIENT_SECTIONS).toEqual(INGREDIENT_SECTIONS);
+  });
+});
+
+describe('make-it-yourself rules: the app and the server agree', () => {
+  it('carry the same table', () => {
+    expect(serverHomemade.HOMEMADE).toEqual(homemade.HOMEMADE);
+  });
+
+  it('make the same things from the same stock', () => {
+    const stock = new Set(['whole milk', 'lemon', 'sugar', 'molasses', 'flour', 'salt']);
+    const has = (key) => stock.has(key);
+    homemade.HOMEMADE.flatMap((rule) => [rule.makes, ...rule.names]).forEach((name) => {
+      expect(serverHomemade.makeFrom(name, has)).toEqual(homemade.makeFrom(name, has));
+    });
   });
 });

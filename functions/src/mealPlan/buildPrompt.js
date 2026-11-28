@@ -6,6 +6,8 @@
 // already owns, and which recipes are actually available to cook.
 
 const { EXPIRING_WITHIN_DAYS } = require('./planContext');
+const { makeFrom, stockKeys } = require('../board/homemade');
+const { ingredientKey } = require('../board/ingredientMeasure');
 
 const SYSTEM_PROMPT = `You plan a household's week of home cooking.
 
@@ -22,10 +24,10 @@ Rules:
 - When you use a library recipe, copy its id into recipeId and its ingredients into usesIngredients so the kitchen's inventory can be decremented when the meal is cooked.
 - batchGroup is a short lowercase slug shared by the meals cooked together, or "" for a meal cooked on its own. Only group meals on different days — cooking two meals on the same day saves nothing.
 - Every batchCooking entry explains, in one sentence a cook can act on, what to do once instead of twice.
+- An ingredient listed under CAN BE MADE FROM THE KITCHEN counts as on hand: a recipe that needs it is as cookable as one whose ingredients are all in stock, and it never goes on the shopping list.
 - shoppingList is what the household still needs to buy: the planned ingredients minus what the inventory already covers.`;
 
-const listOrNone = (values, none) =>
-  values && values.length ? values.join(', ') : none;
+const listOrNone = (values, none) => (values && values.length ? values.join(', ') : none);
 
 const formatExpiring = (expiring) => {
   if (!expiring.length) return 'Nothing is close to expiring.';
@@ -44,7 +46,34 @@ const formatExpiring = (expiring) => {
 
 const formatInventory = (inventory) => {
   if (!inventory.length) return 'The kitchen is empty.';
-  return inventory.map((item) => `- ${item.name}: ${item.quantity} ${item.unit}`).join('\n');
+  return inventory
+    .map((item) => {
+      if (!item.alwaysHave) return `- ${item.name}: ${item.quantity} ${item.unit}`;
+      const covers = item.alsoCovers && item.alsoCovers.length;
+      return `- ${item.name}: always stocked${covers ? ` (also counts as ${item.alsoCovers.join(', ')})` : ''}`;
+    })
+    .join('\n');
+};
+
+/**
+ * Library ingredients the kitchen lacks but can make from what it has, one
+ * line each: "- buttermilk: whole milk + lemon (Stir 1 tbsp…)".
+ */
+const formatMakeable = (recipes, inventory) => {
+  const stock = stockKeys(inventory);
+  const inStock = (key) => stock.has(key);
+  const lines = new Map();
+  recipes.forEach((recipe) => {
+    recipe.ingredients.forEach((ingredient) => {
+      const key = ingredientKey(ingredient.normalized || ingredient.name);
+      if (!key || stock.has(key)) return;
+      const made = makeFrom(key, inStock);
+      if (made && !lines.has(made.makes)) {
+        lines.set(made.makes, `- ${made.makes}: ${made.uses.join(' + ')} (${made.how})`);
+      }
+    });
+  });
+  return lines.size ? [...lines.values()].join('\n') : 'Nothing extra.';
 };
 
 const formatRecipes = (recipes) => {
@@ -101,6 +130,9 @@ ${formatExpiring(context.expiring)}
 
 EVERYTHING IN THE KITCHEN
 ${formatInventory(context.inventory)}
+
+CAN BE MADE FROM THE KITCHEN (ingredient: made from)
+${formatMakeable(context.recipes, context.inventory)}
 
 RECIPE LIBRARY (id | name | servings | time | difficulty | ingredients)
 ${formatRecipes(context.recipes)}

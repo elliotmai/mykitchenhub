@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.28.2',
+    date: 'November 2026',
+    items: [
+      '\u{1F95B} Out of buttermilk but have milk and a lemon? KitchenHub now knows you can make it. Recipes, meal plan ideas and the Waste Alerts suggestions count ingredients you can make from what you have, like buttermilk, brown sugar, self-rising flour and powdered sugar, and the recipe page tells you how. They stay off your shopping list too.',
+    ],
+  },
+  {
     version: '2026.11.28.1',
     date: 'November 2026',
     items: [

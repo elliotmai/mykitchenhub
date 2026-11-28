@@ -197,6 +197,27 @@ const CASES = [
     ],
     manualItems: [],
   },
+  {
+    name: 'ingredients the kitchen can make from what it has are not bought',
+    entries: [
+      meal('2026-11-17', 'dinner', [
+        uses('Buttermilk', 1, 'cup'),
+        uses('Light brown sugar, packed', 0.5, 'cup'),
+        uses('Self-rising flour', 2, 'cups'),
+        uses('Cake flour', 1, 'cup'),
+      ]),
+    ],
+    inventory: [
+      stock('Whole milk', 1, 'gallon'),
+      stock('Lemons', 2),
+      stock('Sugar', 4, 'lb'),
+      { ...stock('molasses', 0), alwaysHave: true },
+      stock('All-purpose flour', 5, 'lb'),
+      { ...stock('salt', 1), alwaysHave: true },
+      stock('baking powder', 0, 'oz'),
+    ],
+    manualItems: [],
+  },
 ];
 
 /** Names for the aisle lookup: exact, plural/singular, keyword and unknown. */
