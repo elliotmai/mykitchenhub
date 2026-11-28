@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.28.7',
+    date: 'November 2026',
+    items: [
+      '\u{1F504} Rename something in your kitchen and the shopping list keeps up. Renaming Whole milk to Milk used to leave the list asking for milk you already had.',
+    ],
+  },
+  {
     version: '2026.11.28.6',
     date: 'November 2026',
     items: [

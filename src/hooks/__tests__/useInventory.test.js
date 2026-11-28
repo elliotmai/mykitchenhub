@@ -19,6 +19,7 @@ import useInventory, {
   hasExplicitShelfLife,
   isCustomShelfLife,
   resolveShelfLifeDays,
+  normalizedKeyFor,
 } from '../useInventory';
 import { buildInventoryDoc } from '../useCSVImport';
 import { AuthProvider } from '../useAuth';
@@ -744,6 +745,32 @@ describe('useInventory.updateItem', () => {
     expect(patch).not.toHaveProperty('shelfLifeSource');
   });
 
+  it('rewrites the matching key when an item is renamed', async () => {
+    // The shopping list matches on `normalized`; a rename that kept "whole
+    // milk" left the list asking for milk the kitchen already had.
+    const { result } = await renderInventory([
+      makeItem({ id: 'item-1', name: 'Whole milk', normalized: 'whole milk' }),
+    ]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', { name: 'Milk', quantity: 2 });
+    });
+
+    expect(fs.updateDoc.mock.calls[0][1].normalized).toBe('milk');
+  });
+
+  it('repairs a stale matching key on any save that carries the name', async () => {
+    const { result } = await renderInventory([
+      makeItem({ id: 'item-1', name: 'Milk', normalized: 'whole milk' }),
+    ]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', { name: 'Milk', quantity: 3 });
+    });
+
+    expect(fs.updateDoc.mock.calls[0][1].normalized).toBe('milk');
+  });
+
   it('does not invent an expiry for an item it has no copy of', async () => {
     // Nothing to compare against means everything looks changed, so the shelf
     // life was recalculated from an undefined location and landed on the
@@ -941,5 +968,23 @@ describe('useInventory.deleteItem', () => {
 
     expect(response.success).toBe(false);
     expectHumanError(response.error, /remove that item/i);
+  });
+});
+
+describe('normalizedKeyFor', () => {
+  it('leaves a key that already fits the name', () => {
+    expect(normalizedKeyFor({ normalized: 'milk' }, { name: 'Milk' })).toBeNull();
+    // A HelloFresh put-away's tidier key.
+    expect(normalizedKeyFor({ normalized: 'garlic' }, { name: 'Garlic (2 cloves)' })).toBeNull();
+  });
+
+  it('writes the plain key for a new or stale name', () => {
+    expect(normalizedKeyFor({ normalized: 'whole milk' }, { name: ' Oat Milk ' })).toBe('oat milk');
+    expect(normalizedKeyFor(undefined, { name: 'Milk' })).toBe('milk');
+  });
+
+  it('stays out of edits without a name, or with a key of their own', () => {
+    expect(normalizedKeyFor({ normalized: 'milk' }, { quantity: 2 })).toBeNull();
+    expect(normalizedKeyFor({}, { name: 'Milk', normalized: 'dairy milk' })).toBeNull();
   });
 });

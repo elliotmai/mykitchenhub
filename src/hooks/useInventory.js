@@ -163,6 +163,31 @@ export const missingRequiredFields = (existing, updates = {}) => {
 export const isStaple = (item) => item?.alwaysHave === true;
 
 /**
+ * The `normalized` key an edit should write, or null to leave it alone.
+ *
+ * Everything that compares the kitchen against a recipe (the meal plan's
+ * shopping list, cooking a meal, recipe suggestions) matches on `normalized`
+ * before `name`. Renaming "Whole milk" to "Milk" used to keep the old key, so
+ * the shopping list went on matching the old name.
+ *
+ * A HelloFresh put-away stores a tidier key than the name ("garlic" for
+ * "Garlic (2 cloves)"), so a key that already fits the name either way stays.
+ */
+export const normalizedKeyFor = (existing, updates = {}) => {
+  const name = String(updates.name ?? '').trim();
+  if (!name || 'normalized' in updates) return null;
+  const plain = name.toLowerCase();
+  const tidy = plain
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const current = String(existing?.normalized ?? '');
+  if (current === plain || (current && current === tidy)) return null;
+  return plain;
+};
+
+/**
  * "chicken broth, Chicken stock ," → ["chicken broth", "chicken stock"]: the
  * other names a staple stands in for (bouillon covers broth). Accepts a
  * comma-separated string or an array.
@@ -482,6 +507,8 @@ const useInventory = () => {
           ...updates,
           updatedAt: serverTimestamp(),
         };
+        const freshKey = normalizedKeyFor(existing, updates);
+        if (freshKey) patch.normalized = freshKey;
         if ('alsoCovers' in updates) patch.alsoCovers = cleanAlsoCovers(updates.alsoCovers);
         if ('alwaysHave' in updates) patch.alwaysHave = Boolean(updates.alwaysHave);
         const staple = 'alwaysHave' in updates ? Boolean(updates.alwaysHave) : isStaple(existing);
