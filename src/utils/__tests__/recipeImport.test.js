@@ -146,6 +146,7 @@ describe('parseIngredientLine', () => {
       '250g/9oz Chicken Breasts',
       '250g 9oz chicken breasts',
     ],
+    ['* 2 gallons whole milk', 2, 'gallons', 'whole milk', 'whole milk'],
     ['* Salt', 1, '', 'Salt', 'salt'],
   ])('%s', (line, quantity, unit, name, normalized) => {
     expect(parseIngredientLine(line)).toMatchObject({ quantity, unit, name, normalized });

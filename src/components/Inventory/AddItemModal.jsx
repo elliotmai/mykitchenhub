@@ -18,6 +18,7 @@ const UNIT_OPTIONS = [
   'fl oz',
   'L',
   'ml',
+  'gallons',
   'bushels',
   'pieces',
   'slices',
