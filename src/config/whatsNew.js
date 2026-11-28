@@ -18,6 +18,7 @@ export const WHATS_NEW = [
     date: 'November 2026',
     items: [
       '\u{1F50D} Adding a meal to the plan is much faster. One box searches all your recipes as you type, by name, ingredient or tag, and finds them even with a typo. Tap Beef, Poultry, Dairy-free and the other chips to narrow the list. Your favourites and recently planned meals are at the top, star any recipe to make it a favourite, and the bottom of the screen always shows what you are adding. Type anything that is not a recipe, like Takeout, and add it as it is.',
+      '\u{1F95B} Out of buttermilk but have milk and a lemon? KitchenHub now knows you can make it. Recipes, meal plan ideas and the Waste Alerts suggestions count ingredients you can make from what you have, like buttermilk, brown sugar, self-rising flour and powdered sugar, and the recipe page tells you how. They stay off your shopping list too.',
     ],
   },
   {

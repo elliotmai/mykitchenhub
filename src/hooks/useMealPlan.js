@@ -31,6 +31,7 @@ import useInventory from './useInventory';
 import { friendlyError } from '../utils/firebaseErrors';
 import { isFarmSupplied } from '../utils/farmEggs';
 import { withRetry } from '../utils/retry';
+import { makeFrom } from '../utils/homemade';
 import {
   canonicalUnit,
   cleanIngredientName,
@@ -223,6 +224,10 @@ const foldAlternatives = (needed) => {
  */
 export const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys = []) => {
   const onHandFor = indexStock(inventoryItems);
+  const inStock = (key) => {
+    const held = onHandFor(key, '');
+    return held.alwaysHave === true || held.onHand > 0;
+  };
   const bought = new Set(boughtKeys);
 
   const needed = new Map();
@@ -262,13 +267,18 @@ export const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys 
     .map((item) => {
       const quantity = Math.round(item.quantity * 100) / 100;
       const { onHand, otherUnits, alwaysHave = false } = onHandFor(item.normalized, item.unit);
+      const covered = alwaysHave || (onHand >= quantity && quantity > 0);
+      // Not in the kitchen, but makeable from what is: buttermilk from milk
+      // and a lemon needs nothing bought (src/utils/homemade.js).
+      const made = covered || onHand > 0 ? null : makeFrom(item.normalized, inStock);
       return {
         ...item,
         quantity,
         onHand: alwaysHave ? quantity : onHand,
         otherUnits,
         alwaysHave,
-        haveInInventory: alwaysHave || (onHand >= quantity && quantity > 0),
+        haveInInventory: covered || Boolean(made),
+        ...(made ? { makeFrom: made.uses } : {}),
         bought: bought.has(item.key),
       };
     })

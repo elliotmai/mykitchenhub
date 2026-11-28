@@ -84,3 +84,29 @@ it('offers a recipe photo as the dish cover, and moving to another dish', () => 
   expect(screen.getByRole('button', { name: 'Dish: Lasagna' })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: /Move Lasagna/ })).toBeInTheDocument();
 });
+
+it('says how to make an ingredient the kitchen lacks but can make', () => {
+  render(
+    <RecipeDetail
+      recipe={makeRecipe({
+        ingredients: [
+          { name: 'buttermilk', normalized: 'buttermilk', quantity: 1, unit: 'cup' },
+          { name: 'kosher salt', normalized: 'kosher salt', quantity: 1, unit: 'tsp' },
+          { name: 'cake flour', normalized: 'cake flour', quantity: 2, unit: 'cups' },
+        ],
+      })}
+      inventoryItems={[
+        { name: 'Whole milk', quantity: 1 },
+        { name: 'Lemons', quantity: 2 },
+        { name: 'Salt', quantity: 0, alwaysHave: true, alsoCovers: ['kosher salt'] },
+      ]}
+      onBack={jest.fn()}
+    />
+  );
+
+  expect(screen.getByTestId('make-from')).toHaveTextContent('Make it: whole milk + lemon');
+  expect(screen.getByTestId('make-from-how')).toHaveTextContent(/lemon juice or vinegar/);
+  // A staple's other names are in the kitchen; cake flour can't be made here.
+  expect(screen.getAllByText('In your kitchen')).toHaveLength(1);
+  expect(screen.getAllByTestId('make-from')).toHaveLength(1);
+});

@@ -26,6 +26,8 @@ import { useAuth } from './useAuth';
 import { byExpirySoonestFirst } from './useInventory';
 import { toDayKey } from './useMealPlan';
 import { friendlyError } from '../utils/firebaseErrors';
+import { makeFrom, stockKeys } from '../utils/homemade';
+import { ingredientKey } from '../utils/ingredientMeasure';
 
 /** Recipes pulled per lookup — plenty for matching, small enough to stay cheap. */
 export const RECIPE_FETCH_LIMIT = 200;
@@ -37,6 +39,9 @@ export const RECIPE_FETCH_LIMIT = 200;
  * it is their vocabulary, not ours, so it stays spelled their way.
  */
 export const MEAL_PLAN_SOURCE = 'waste-prevention';
+
+/** A stable empty list, so a missing argument does not re-run the matching. */
+const EMPTY = [];
 
 const normalize = (value) =>
   String(value ?? '')
@@ -101,10 +106,19 @@ export const recipeTitle = (recipe) => recipe?.name ?? recipe?.title ?? 'Untitle
  * soonest — a recipe that saves three things beats one that saves two, and a
  * tie is broken by urgency.
  */
-export const matchRecipesToItems = (recipes, expiringItems) => {
+export const matchRecipesToItems = (recipes, expiringItems, inventoryItems = []) => {
   // Neither list is guaranteed: the recipe collection can be empty or still
   // loading, and a caller can pass whatever it has.
   if (!Array.isArray(recipes) || !Array.isArray(expiringItems)) return [];
+
+  // What the rest of the kitchen has, for ingredients made from other ones.
+  const stock = stockKeys([
+    ...(Array.isArray(inventoryItems) ? inventoryItems : []),
+    ...expiringItems,
+  ]);
+  const inStock = (key) => stock.has(key);
+  const expiringFor = (key) =>
+    expiringItems.filter((item) => ingredientMatchesItem(key, item.normalized ?? item.name));
 
   const matches = recipes.map((recipe) => {
     const ingredients = Array.isArray(recipe.ingredients) ? recipe.ingredients : [];
@@ -117,10 +131,29 @@ export const matchRecipesToItems = (recipes, expiringItems) => {
       )
     );
 
+    // An ingredient the cook can make uses up what it is made from: a recipe
+    // that wants buttermilk rescues the milk about to turn.
+    const makes = [];
+    ingredients.forEach((ingredient) => {
+      const names = ingredientNames(ingredient);
+      if (names.some((name) => stock.has(ingredientKey(name)))) return;
+      const made = names
+        .map((name) => makeFrom(name, inStock, (key) => expiringFor(key).length > 0))
+        .find(Boolean);
+      if (!made) return;
+      const rescued = made.uses.flatMap(expiringFor);
+      if (!rescued.length) return;
+      makes.push(made);
+      rescued.forEach((item) => {
+        if (!usesItems.includes(item)) usesItems.push(item);
+      });
+    });
+
     return {
       recipe,
       title: recipeTitle(recipe),
       usesItems,
+      makes,
       matchCount: usesItems.length,
       soonestExpiry: usesItems.slice().sort(byExpirySoonestFirst)[0]?.expiresAt ?? null,
     };
@@ -151,9 +184,11 @@ export const todayIsoDate = (now = new Date()) => toDayKey(now);
 /**
  * useRecipeSuggestions
  *
- * @param {Array} expiringItems - inventory documents to cook through
+ * @param {Array} expiringItems  - inventory documents to cook through
+ * @param {Array} inventoryItems - the whole inventory, for ingredients the cook
+ *                                 can make from what they have
  */
-const useRecipeSuggestions = (expiringItems = []) => {
+const useRecipeSuggestions = (expiringItems = [], inventoryItems = EMPTY) => {
   const { user } = useAuth();
   const [recipes, setRecipes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -193,8 +228,8 @@ const useRecipeSuggestions = (expiringItems = []) => {
   }, [user?.uid]);
 
   const suggestions = useMemo(
-    () => matchRecipesToItems(recipes, expiringItems),
-    [recipes, expiringItems]
+    () => matchRecipesToItems(recipes, expiringItems, inventoryItems),
+    [recipes, expiringItems, inventoryItems]
   );
 
   /**

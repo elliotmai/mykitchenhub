@@ -160,7 +160,11 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
     normalized: normalize(item.normalized || item.name),
     quantity: Number(item.quantity) || 0,
     unit: item.unit || '',
-    daysUntilExpiry: daysUntil(item.expiresAt, now),
+    // A staple carries no expiry date and covers any amount, and the names
+    // it also covers count as in the kitchen too.
+    alwaysHave: item.alwaysHave === true,
+    alsoCovers: Array.isArray(item.alsoCovers) ? item.alsoCovers : [],
+    daysUntilExpiry: item.alwaysHave === true ? null : daysUntil(item.expiresAt, now),
   }));
 
   const expiring = inventory
