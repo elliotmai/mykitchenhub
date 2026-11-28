@@ -66,7 +66,7 @@ describe('MealPlanView', () => {
 
   it('invites the cook to start when the week is empty', async () => {
     await renderBoard();
-    expect(screen.getByText(/Nothing on the calendar yet/)).toBeInTheDocument();
+    expect(screen.getByText(/Add a meal to any day, or tap Plan my week/)).toBeInTheDocument();
   });
 
   it('builds the shopping list from the week’s meals', async () => {
@@ -115,7 +115,7 @@ describe('scheduling a meal', () => {
 
     // One "Add meal" button per day; the first is Monday.
     await user.click(screen.getAllByRole('button', { name: /Add a meal on/ })[0]);
-    await screen.findByText('Add a meal');
+    await screen.findByRole('dialog');
 
     await user.type(screen.getByLabelText('What are you cooking?'), 'Leftover chilli');
     await user.click(screen.getByRole('button', { name: 'Add to plan' }));
@@ -144,7 +144,7 @@ describe('marking a meal cooked', () => {
       ],
     });
 
-    await user.click(screen.getByRole('button', { name: /Cooked/ }));
+    await user.click(screen.getByRole('button', { name: /^Mark .* cooked$/ }));
 
     await waitFor(() => {
       const call = fs.updateDoc.mock.calls.find(
@@ -160,7 +160,7 @@ describe('marking a meal cooked', () => {
     const { user } = await renderBoard({ entries: [entry] });
     fs.updateDoc.mockRejectedValueOnce(new Error('offline'));
 
-    await user.click(screen.getByRole('button', { name: /Cooked/ }));
+    await user.click(screen.getByRole('button', { name: /^Mark .* cooked$/ }));
 
     expect(await screen.findByText(/couldn.t tick that meal off/i)).toBeInTheDocument();
   });
@@ -252,7 +252,7 @@ describe('generating a plan', () => {
     });
 
     expect(await screen.findByText('Roast everything at once')).toBeInTheDocument();
-    expect(screen.getByText('Cook once, eat twice')).toBeInTheDocument();
+    expect(screen.getByText('Prep ahead')).toBeInTheDocument();
   });
 });
 
@@ -367,8 +367,9 @@ describe('rescheduling without a mouse', () => {
       entries: [makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Chilli' })],
     });
 
-    // HTML5 drag events never fire on a phone, so this select is the only way
-    // a mobile-first app can reschedule at all.
+    // HTML5 drag events never fire on a phone, so this select (in the meal's
+    // preview) is the only way a mobile-first app can reschedule at all.
+    await userEvent.click(screen.getByRole('button', { name: 'Open Chilli' }));
     const select = screen.getByRole('combobox', { name: 'Move Chilli to another day' });
     await userEvent.selectOptions(select, tomorrow);
 
@@ -392,7 +393,7 @@ describe('ticking off a meal that was already cooked', () => {
       inventory: [makeItem({ id: 'item-beans', normalized: 'beans', quantity: 3, unit: 'tin' })],
     });
 
-    await userEvent.click(screen.getByRole('button', { name: /Cooked/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^Mark .* cooked$/ }));
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
 
     // The listener now says cooked; a second click must not decrement again.
@@ -401,7 +402,7 @@ describe('ticking off a meal that was already cooked', () => {
     });
 
     const writesAfterFirstCook = fs.updateDoc.mock.calls.length;
-    const cookedAgain = screen.queryByRole('button', { name: /Cooked/ });
+    const cookedAgain = screen.queryByRole('button', { name: /^Mark .* cooked$/ });
     if (cookedAgain) await userEvent.click(cookedAgain);
 
     expect(fs.updateDoc.mock.calls).toHaveLength(writesAfterFirstCook);
@@ -412,8 +413,8 @@ describe('an empty kitchen', () => {
   it('still renders the board with nothing scheduled', async () => {
     await renderBoard({ entries: [], inventory: [] });
 
-    expect(screen.getByText(/Nothing on the calendar yet/)).toBeInTheDocument();
-    expect(screen.getAllByText('Nothing planned')).toHaveLength(7);
+    expect(screen.getByText(/Add a meal to any day, or tap Plan my week/)).toBeInTheDocument();
+    expect(screen.getAllByText('Add a meal')).toHaveLength(7);
     expect(screen.getByText(/Add meals to the week/)).toBeInTheDocument();
   });
 
@@ -432,6 +433,7 @@ describe('editing a meal already on the board', () => {
       ],
     });
 
+    await user.click(screen.getByRole('button', { name: 'Open Salmon' }));
     await user.click(screen.getByRole('button', { name: /edit salmon/i }));
     await user.clear(screen.getByLabelText(/servings/i));
     await user.type(screen.getByLabelText(/servings/i), '4');
@@ -458,6 +460,7 @@ describe('editing a meal already on the board', () => {
       Object.assign(new Error('nope'), { code: 'permission-denied' })
     );
 
+    await user.click(screen.getByRole('button', { name: 'Open Salmon' }));
     await user.click(screen.getByRole('button', { name: /edit salmon/i }));
     await user.click(screen.getByRole('button', { name: /^save$/i }));
 

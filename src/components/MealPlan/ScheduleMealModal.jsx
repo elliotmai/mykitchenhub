@@ -30,14 +30,16 @@ import {
   presentTags,
   searchRecipes,
 } from '../../utils/recipeSearch';
+import {
+  patchCachedRecipe,
+  recipeLabel,
+  resetRecipeLibrary,
+  sortByLabel,
+  useRecipeLibrary,
+} from './recipeLibrary';
 import './MealPlan.css';
 
-/** Recipes are written with `name`; older legacy imports use `title`. Accept both. */
-export const recipeLabel = (recipe) => recipe?.name || recipe?.title || 'Untitled recipe';
-
-/** Alphabetical by the label the cook actually reads. */
-export const sortByLabel = (recipes) =>
-  [...recipes].sort((a, b) => recipeLabel(a).localeCompare(recipeLabel(b)));
+export { recipeLabel, sortByLabel };
 
 /** The ingredient shape a meal plan entry stores, from a recipe document. */
 export const recipeIngredients = (recipe) =>
@@ -90,13 +92,8 @@ export const PAGE_SIZE = 40;
 /** How far back "Recently planned" looks. */
 const RECENT_DAYS = 60;
 
-// The library, kept for the page so the second open is instant.
-let libraryCache = null;
-
-/** Forget the cached library (tests, and after a recipe is added elsewhere). */
-export const resetRecipePickerCache = () => {
-  libraryCache = null;
-};
+/** Forget the cached library (tests). */
+export const resetRecipePickerCache = resetRecipeLibrary;
 
 /** Touch screens get no autofocus: the keyboard would hide favourites and recents. */
 const finePointer = () => {
@@ -115,9 +112,8 @@ const EMPTY_FILTERS = { meats: [], freeFrom: [], tags: [], favorites: false };
  * @param {string} [uid] - the signed-in cook, for "Recently planned".
  */
 const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
-  const [recipes, setRecipes] = useState(() => libraryCache?.recipes ?? []);
-  const [dishDocs, setDishDocs] = useState(() => libraryCache?.dishDocs ?? {});
-  const [loadingRecipes, setLoadingRecipes] = useState(false);
+  // The whole library: a cook with 600 recipes has to be able to find number 601.
+  const { recipes, dishDocs, loading: loadingRecipes } = useRecipeLibrary(show);
   const [recentEntries, setRecentEntries] = useState([]);
   const [recipeId, setRecipeId] = useState('');
   const [text, setText] = useState('');
@@ -145,42 +141,6 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
     setMealType('dinner');
     setServings(2);
   }, [show, date]);
-
-  // ── The library ─────────────────────────────────────────────────────────
-  useEffect(() => {
-    if (!show) return;
-    let cancelled = false;
-
-    const load = async () => {
-      if (!libraryCache) setLoadingRecipes(true);
-      try {
-        // The whole library: a cook with 600 recipes has to be able to find
-        // number 601. Deliberately no orderBy('name'): it would drop legacy
-        // recipes that only carry `title`. Sorting here costs nothing.
-        const [snapshot, dishSnap] = await Promise.all([
-          getDocs(collection(db, 'recipes')),
-          getDocs(collection(db, 'dishes')).catch(() => ({ docs: [] })),
-        ]);
-        const loaded = sortByLabel(snapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
-        const dishes = Object.fromEntries((dishSnap?.docs || []).map((d) => [d.id, d.data()]));
-        libraryCache = { recipes: loaded, dishDocs: dishes };
-        if (!cancelled) {
-          setRecipes(loaded);
-          setDishDocs(dishes);
-        }
-      } catch (err) {
-        console.error('Error loading recipes:', err);
-        if (!cancelled && !libraryCache) setRecipes([]);
-      } finally {
-        if (!cancelled) setLoadingRecipes(false);
-      }
-    };
-
-    load();
-    return () => {
-      cancelled = true;
-    };
-  }, [show]);
 
   // ── Recently planned ────────────────────────────────────────────────────
   useEffect(() => {
@@ -313,16 +273,12 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
 
   const toggleFavorite = async (recipe) => {
     const next = !recipe.favorite;
-    const apply = (value) => (list) =>
-      list.map((r) => (r.id === recipe.id ? { ...r, favorite: value } : r));
-    setRecipes(apply(next));
-    if (libraryCache) libraryCache.recipes = apply(next)(libraryCache.recipes);
+    patchCachedRecipe(recipe.id, { favorite: next });
     try {
       await updateDoc(doc(db, 'recipes', recipe.id), { favorite: next });
     } catch (err) {
       console.error('Error saving favourite:', err);
-      setRecipes(apply(!next));
-      if (libraryCache) libraryCache.recipes = apply(!next)(libraryCache.recipes);
+      patchCachedRecipe(recipe.id, { favorite: !next });
       setError('Could not save that favourite. Please try again.');
     }
   };

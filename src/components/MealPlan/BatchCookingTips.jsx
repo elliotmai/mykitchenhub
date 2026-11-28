@@ -1,8 +1,7 @@
 // src/components/MealPlan/BatchCookingTips.jsx
-// Meals worth cooking in one session — roadmap 7.3.
+// Prep worth doing ahead of the day: thawing, marinating, one pot of rice for two meals — roadmap 7.3.
 
 import React from 'react';
-import { Card } from 'react-bootstrap';
 import { Layers } from 'lucide-react';
 
 /**
@@ -14,40 +13,24 @@ const BatchCookingTips = ({ tips = [] }) => {
   if (tips.length === 0) return null;
 
   return (
-    <Card className="shadow-sm h-100" style={{ borderRadius: 'var(--mkh-radius-lg)' }}>
-      <Card.Body className="p-3">
-        <div className="d-flex align-items-center gap-2 mb-2">
-          <Layers size={18} />
-          <span className="fw-semibold">Cook once, eat twice</span>
-        </div>
+    <section className="meal-tips" aria-labelledby="meal-tips-title">
+      <h2 className="meal-tips__title" id="meal-tips-title">
+        <Layers size={18} aria-hidden="true" />
+        Prep ahead
+      </h2>
 
-        <ul className="list-unstyled mb-0 d-flex flex-column gap-3">
-          {tips.map((tip, index) => (
-            <li key={tip.key ?? tip.group ?? index}>
-              <div className="fw-semibold" style={{ fontSize: 'var(--mkh-font-size-small)' }}>
-                {tip.title}
-              </div>
-              <div
-                style={{
-                  fontSize: 'var(--mkh-font-size-tiny)',
-                  color: 'var(--mkh-text-secondary)',
-                }}
-              >
-                {tip.detail}
-              </div>
-              {tip.entryDates?.length > 0 && (
-                <div
-                  className="mt-1"
-                  style={{ fontSize: 'var(--mkh-font-size-tiny)', color: 'var(--mkh-text-muted)' }}
-                >
-                  {tip.entryDates.join(' · ')}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Card.Body>
-    </Card>
+      <ul className="meal-tips__list">
+        {tips.map((tip, index) => (
+          <li key={tip.key ?? tip.group ?? index} className="meal-tips__item">
+            <div className="meal-tips__item-title">{tip.title}</div>
+            <div className="meal-tips__detail">{tip.detail}</div>
+            {tip.entryDates?.length > 0 && (
+              <div className="meal-tips__days">{tip.entryDates.join(', ')}</div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 };
 

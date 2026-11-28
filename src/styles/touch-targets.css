@@ -101,6 +101,22 @@
     min-width: 44px;
     min-height: 44px;
     margin-top: 0;
+    /* A 44px target drawn as a 24px box: the transparent border is the
+       padding a thumb can land on, the inset shadow is the box. */
+    border: 10px solid transparent;
+    border-radius: 16px;
+    background-clip: padding-box;
+    box-shadow: inset 0 0 0 1.5px var(--mkh-text-muted);
+  }
+
+  .mkh-tickbox .form-check-input:checked {
+    box-shadow: none;
+  }
+
+  .mkh-tickbox .form-check-input:focus-visible {
+    box-shadow:
+      inset 0 0 0 1.5px var(--mkh-text-muted),
+      0 0 0 3px rgba(168, 213, 226, 0.6);
   }
 
   /* ------------------------------------------------------------------------

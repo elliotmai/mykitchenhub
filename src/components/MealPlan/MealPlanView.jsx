@@ -3,8 +3,8 @@
 // batch cooking tips (7.3) alongside it.
 
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert, Button, Col, Row, Spinner } from 'react-bootstrap';
-import { CalendarDays, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { Alert, Button, Spinner } from 'react-bootstrap';
+import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 
 import useMealPlan, { fromDayKey, startOfWeek, toDayKey } from '../../hooks/useMealPlan';
 import useShoppingList, { findDuplicateNames } from '../../hooks/useShoppingList';
@@ -13,6 +13,8 @@ import { useToast } from '../Common';
 import { useAuth } from '../../hooks/useAuth';
 import { PageLoader } from '../Common/LoadingSpinner';
 import DayCard from './DayCard';
+import MealPreviewSheet from './MealPreviewSheet';
+import { useRecipeLibrary } from './recipeLibrary';
 import ScheduleMealModal from './ScheduleMealModal';
 import EditMealModal from './EditMealModal';
 import ShoppingList from './ShoppingList';
@@ -116,6 +118,13 @@ const MealPlanView = () => {
   const [busyEntryId, setBusyEntryId] = useState(null);
   const [notice, setNotice] = useState(null);
   const [showPlanner, setShowPlanner] = useState(false);
+  const [openEntryId, setOpenEntryId] = useState(null);
+  // The recipe library, for photos, cooking times and the preview.
+  const library = useRecipeLibrary(true);
+  const openEntry = useMemo(
+    () => (openEntryId ? weekEntries.find((e) => e.id === openEntryId) || null : null),
+    [openEntryId, weekEntries]
+  );
   const { prefs: planPrefs } = useMealPlanPrefs();
 
   // Which typed items the week's meals also ask for. Not merged — see
@@ -215,25 +224,21 @@ const MealPlanView = () => {
   if (loading) return <PageLoader message="Loading your meal plan…" />;
 
   const hasPlannedMeals = weekEntries.length > 0;
+  const plannedCount = weekEntries.filter((e) => e.status !== 'skipped').length;
+  const cookedCount = weekEntries.filter((e) => e.status === 'cooked').length;
 
   return (
     <div className="meal-plan-page">
-      <div className="meal-plan-header mb-3">
+      <header className="meal-plan-header">
         <div className="meal-plan-header__title">
-          <CalendarDays size={22} />
-          <h1 className="h4 mb-0">Meal Plan</h1>
-          {/* Up here rather than beside the arrows, so the arrows never move
-              under a thumb that is tapping through the weeks. */}
-          {!isThisWeek && (
-            <Button
-              variant="light"
-              size="sm"
-              className="meal-plan-header__today"
-              onClick={goToThisWeek}
-            >
-              This week
-            </Button>
-          )}
+          <h1 className="meal-plan-header__h1">Meal Plan</h1>
+          <p className="meal-plan-header__summary">
+            {hasPlannedMeals
+              ? `${plannedCount} meal${plannedCount === 1 ? '' : 's'} planned${
+                  cookedCount ? `, ${cookedCount} cooked` : ''
+                }`
+              : 'Nothing planned yet'}
+          </p>
         </div>
 
         <div className="meal-week-nav" role="group" aria-label="Choose a week">
@@ -265,11 +270,18 @@ const MealPlanView = () => {
           >
             <ChevronRight size={20} />
           </Button>
+          {/* Beside the arrows but after them, so the arrows never move under a
+              thumb that is tapping through the weeks. */}
+          {!isThisWeek && (
+            <Button variant="link" className="meal-plan-header__today" onClick={goToThisWeek}>
+              This week
+            </Button>
+          )}
         </div>
 
         <Button
           variant="primary"
-          className="meal-plan-header__generate d-flex align-items-center justify-content-center gap-2"
+          className="meal-plan-header__generate"
           onClick={() => {
             setNotice(null);
             setShowPlanner(true);
@@ -279,7 +291,38 @@ const MealPlanView = () => {
           {generating ? <Spinner animation="border" size="sm" /> : <Sparkles size={18} />}
           {generating ? 'Planning…' : plan ? 'Plan again' : 'Plan my week'}
         </Button>
-      </div>
+      </header>
+
+      {/* The week at a glance: a dot for each meal. Tapping a day scrolls to it. */}
+      <nav className="meal-week-strip" aria-label="Days this week">
+        {weekDays.map((day) => {
+          const count = (entriesByDay[day.key] || []).length;
+          return (
+            <a
+              key={day.key}
+              href={`#day-${day.key}`}
+              onClick={(event) => {
+                event.preventDefault();
+                document
+                  .getElementById(`day-${day.key}`)
+                  ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+              }}
+              className={`meal-week-strip__day${day.isToday ? ' is-today' : ''}${
+                day.isPast ? ' is-past' : ''
+              }`}
+              aria-label={`${day.label} ${day.dayOfMonth}: ${count} meal${count === 1 ? '' : 's'}`}
+            >
+              <span className="meal-week-strip__label">{day.label}</span>
+              <span className="meal-week-strip__num">{day.dayOfMonth}</span>
+              <span className="meal-week-strip__dots" aria-hidden="true">
+                {Array.from({ length: Math.min(count, 3) }, (_, i) => (
+                  <i key={i} />
+                ))}
+              </span>
+            </a>
+          );
+        })}
+      </nav>
 
       {error && (
         <Alert variant="danger" className="mb-3">
@@ -293,47 +336,58 @@ const MealPlanView = () => {
         </Alert>
       )}
 
-      <Row className="g-3">
-        <Col xs={12} lg={9}>
-          <Row className="g-2">
-            {weekDays.map((day) => (
-              <Col key={day.key} xs={12} sm={6} md={4} xl>
-                <DayCard
-                  day={day}
-                  days={weekDays}
-                  entries={entriesByDay[day.key] || []}
-                  onAdd={setAddDay}
-                  onCook={handleCook}
-                  onRemove={handleRemove}
-                  onMove={handleMove}
-                  onDropMeal={moveEntryTo}
-                  onEdit={setEditingEntry}
-                  busyEntryId={busyEntryId}
-                />
-              </Col>
-            ))}
-          </Row>
-
+      <div className="meal-plan-layout">
+        <div className="meal-plan-week">
           {!hasPlannedMeals && (
-            <p className="text-muted mt-3 mb-0" style={{ fontSize: 'var(--mkh-font-size-small)' }}>
-              Nothing on the calendar yet. Add a meal to any day, or let the planner build the week
-              around what is about to go off in your fridge.
+            <p className="meal-plan-week__empty">
+              Add a meal to any day, or tap Plan my week to build the week around what is about to
+              go off in your fridge.
             </p>
           )}
-        </Col>
-
-        <Col xs={12} lg={3}>
-          <div className="d-flex flex-column gap-3">
-            <ShoppingList
-              items={shoppingList}
-              manualItems={manualItems}
-              duplicateNames={duplicateNames}
-              {...shoppingActions}
+          {weekDays.map((day) => (
+            <DayCard
+              key={day.key}
+              day={day}
+              entries={entriesByDay[day.key] || []}
+              recipesById={library.byId}
+              onAdd={setAddDay}
+              onOpen={(entry) => setOpenEntryId(entry.id)}
+              onCook={handleCook}
+              onDropMeal={moveEntryTo}
+              busyEntryId={busyEntryId}
             />
-            <BatchCookingTips tips={batchTips} />
-          </div>
-        </Col>
-      </Row>
+          ))}
+        </div>
+
+        <aside className="meal-plan-side">
+          <ShoppingList
+            items={shoppingList}
+            manualItems={manualItems}
+            duplicateNames={duplicateNames}
+            {...shoppingActions}
+          />
+          <BatchCookingTips tips={batchTips} />
+        </aside>
+      </div>
+
+      <MealPreviewSheet
+        entry={openEntry}
+        recipe={openEntry?.recipeId ? library.byId.get(openEntry.recipeId) : null}
+        loadingRecipe={library.loading}
+        days={weekDays}
+        busy={busyEntryId === openEntry?.id}
+        onHide={() => setOpenEntryId(null)}
+        onCook={handleCook}
+        onMove={handleMove}
+        onEdit={(entry) => {
+          setOpenEntryId(null);
+          setEditingEntry(entry);
+        }}
+        onRemove={(entry) => {
+          setOpenEntryId(null);
+          handleRemove(entry);
+        }}
+      />
 
       <GeneratePlanModal
         show={showPlanner}

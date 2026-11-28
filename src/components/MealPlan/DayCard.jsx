@@ -1,37 +1,45 @@
 // src/components/MealPlan/DayCard.jsx
-// One day of the 7-day timeline — roadmap 7.1.
+// One day of the week agenda — roadmap 7.1.
 //
-// Doubles as a drop target: dragging a meal card onto another day reschedules
-// it. The native HTML5 drag events are enough here and keep the bundle free of
-// a drag-and-drop dependency; the `Move to` select beside each meal is the
-// keyboard path to the same thing.
+// A date rail on the left (a line across the top on a phone) and the day's
+// meals as tiles beside it. A tile shows what the meal is and, where the
+// recipe has one, its photo; tapping it opens the recipe preview, which holds
+// everything else you can do with the meal (cook, move, edit, remove). The one
+// action on the tile itself is the tick for "cooked", because that is the one
+// you reach for with a spoon in the other hand.
+//
+// Doubles as a drop target: dragging a meal tile onto another day reschedules
+// it. The native HTML5 drag events are enough here; the Move control in the
+// preview is the keyboard and touch path to the same thing.
 
 import React, { useState } from 'react';
-import { Badge, Button, Card, Form } from 'react-bootstrap';
-import { Check, GripVertical, Plus, Pencil, Trash2, UtensilsCrossed } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 
-import DishPicker from '../../dishes/DishPicker';
+import { mealTypeLabel, MealTypeIcon, entrySourceNote } from './mealDisplay';
 
 export const DRAG_TYPE = 'application/x-mykitchenhub-meal';
 
-const MEAL_TYPE_ICONS = {
-  breakfast: '🍳',
-  lunch: '🥪',
-  dinner: '🍽️',
-  snack: '🍎',
+/** "4 h 15", "35 min", or null. */
+export const minutesLabel = (minutes) => {
+  const total = Math.round(Number(minutes) || 0);
+  if (total <= 0) return null;
+  if (total < 60) return `${total} min`;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return m ? `${h} h ${m}` : `${h} h`;
 };
 
-const STATUS_BADGES = {
-  cooked: { label: 'Cooked', variant: 'success' },
-  skipped: { label: 'Skipped', variant: 'secondary' },
-};
+const recipeMinutes = (recipe) => (Number(recipe?.prepTime) || 0) + (Number(recipe?.cookTime) || 0);
 
-const MealEntry = ({ entry, days, onCook, onRemove, onMove, onEdit, busy }) => {
+export const MealTile = ({ entry, recipe, onOpen, onCook, busy }) => {
   const cooked = entry.status === 'cooked';
+  const skipped = entry.status === 'skipped';
   // `skipped` is part of the shared entry contract, so it has to render as
   // something other than "still for dinner".
-  const settled = cooked || entry.status === 'skipped';
-  const badge = STATUS_BADGES[entry.status];
+  const settled = cooked || skipped;
+  const time = minutesLabel(recipeMinutes(recipe));
+  const image = recipe?.imageUrl;
+  const note = entrySourceNote(entry);
 
   const handleDragStart = (event) => {
     event.dataTransfer?.setData?.(DRAG_TYPE, entry.id);
@@ -39,118 +47,61 @@ const MealEntry = ({ entry, days, onCook, onRemove, onMove, onEdit, busy }) => {
     if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
   };
 
+  const meta = [
+    mealTypeLabel(entry.mealType),
+    `${entry.servings} serving${entry.servings === 1 ? '' : 's'}`,
+    time,
+  ].filter(Boolean);
+
   return (
     <div
       draggable={!settled}
       onDragStart={handleDragStart}
       data-testid={`meal-entry-${entry.id}`}
-      className="d-flex flex-column gap-1 p-2"
-      style={{
-        borderRadius: 'var(--mkh-radius-md)',
-        border: '1px solid var(--mkh-border)',
-        background: cooked ? 'var(--mkh-expiring-safe)' : 'var(--mkh-surface, #fff)',
-        opacity: settled ? 0.75 : 1,
-        cursor: settled ? 'default' : 'grab',
-      }}
+      className={`meal-tile meal-tile--${entry.mealType || 'dinner'}${settled ? ' is-settled' : ''}`}
     >
-      <div className="d-flex align-items-start gap-1">
-        {!settled && (
-          <GripVertical size={14} className="text-muted flex-shrink-0 mt-1" aria-hidden="true" />
-        )}
-        <div className="flex-grow-1 min-width-0">
-          <div
-            className="fw-semibold text-truncate"
-            style={{ fontSize: 'var(--mkh-font-size-small)' }}
-            title={entry.recipeName}
-          >
-            {entry.recipeName}
-          </div>
-          <div
-            className="d-flex align-items-center gap-2"
-            style={{ fontSize: 'var(--mkh-font-size-tiny)', color: 'var(--mkh-text-secondary)' }}
-          >
-            <span>
-              {MEAL_TYPE_ICONS[entry.mealType] ?? '🍽️'} {entry.mealType}
-            </span>
-            <span>
-              · {entry.servings} serving{entry.servings === 1 ? '' : 's'}
-            </span>
-          </div>
-        </div>
-        {badge && (
-          <Badge bg={badge.variant} style={{ fontSize: 'var(--mkh-font-size-tiny)' }}>
-            {badge.label}
-          </Badge>
-        )}
-      </div>
+      <button
+        type="button"
+        className="meal-tile__open"
+        onClick={() => onOpen?.(entry)}
+        aria-label={`Open ${entry.recipeName}`}
+      >
+        <span className="meal-tile__thumb" aria-hidden="true">
+          {image ? (
+            <img src={image} alt="" loading="lazy" />
+          ) : (
+            <MealTypeIcon type={entry.mealType} size={20} />
+          )}
+        </span>
+        <span className="meal-tile__text">
+          <span className="meal-tile__name">{entry.recipeName}</span>
+          <span className="meal-tile__meta">{meta.join(', ')}</span>
+          {note && <span className="meal-tile__note">{note}</span>}
+        </span>
+      </button>
 
-      {entry.source !== 'manual' && (
-        <div style={{ fontSize: 'var(--mkh-font-size-tiny)', color: 'var(--mkh-text-muted)' }}>
-          {entry.source === 'ai' && 'Suggested by the planner'}
-          {entry.source === 'hellofresh' && 'From your HelloFresh box'}
-          {entry.source === 'waste-prevention' && 'Uses something about to expire'}
-          {entry.source === 'lets-eat' &&
-            `From Let's Eat${entry.letsEat?.dayName ? `: ${entry.letsEat.dayName}` : ''}`}
-        </div>
-      )}
-
-      {!settled && entry.dishId && !entry.recipeId && <DishPicker entry={entry} />}
-
-      {/* A cooked or skipped meal keeps its remove button: logging the wrong
-          meal, or scheduling a recipe that has since been deleted, otherwise
-          leaves a card with no way off the board. */}
-      <div className="d-flex gap-1 align-items-center">
-        {!settled && (
-          <>
-            <Button
-              size="sm"
-              variant="outline-success"
-              className="d-flex align-items-center gap-1 py-0"
-              style={{ fontSize: 'var(--mkh-font-size-tiny)' }}
-              disabled={busy}
-              onClick={() => onCook(entry)}
-            >
-              <Check size={12} aria-hidden="true" />
-              Cooked
-            </Button>
-            <Form.Select
-              size="sm"
-              aria-label={`Move ${entry.recipeName} to another day`}
-              value={entry.date}
-              onChange={(event) => onMove(entry, event.target.value)}
-              style={{ fontSize: 'var(--mkh-font-size-tiny)', maxWidth: '6.5rem' }}
-            >
-              {days.map((day) => (
-                <option key={day.key} value={day.key}>
-                  {day.label} {day.dayOfMonth}
-                </option>
-              ))}
-            </Form.Select>
-          </>
-        )}
-        {onEdit && (
-          <Button
-            size="sm"
-            variant="link"
-            className="p-0 ms-auto text-muted"
-            aria-label={`Edit ${entry.recipeName}`}
-            disabled={busy}
-            onClick={() => onEdit(entry)}
-          >
-            <Pencil size={13} aria-hidden="true" />
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="link"
-          className={onEdit ? 'p-0' : 'p-0 ms-auto'}
-          aria-label={`Remove ${entry.recipeName}`}
-          style={{ color: 'var(--mkh-danger-text)' }}
-          onClick={() => onRemove(entry)}
+      {settled ? (
+        <span className={`meal-tile__status${cooked ? ' is-cooked' : ''}`}>
+          {cooked ? (
+            <>
+              <Check size={14} aria-hidden="true" /> Cooked
+            </>
+          ) : (
+            'Skipped'
+          )}
+        </span>
+      ) : (
+        <button
+          type="button"
+          className="meal-tile__tick"
+          aria-label={`Mark ${entry.recipeName} cooked`}
+          title="Mark cooked"
+          disabled={busy}
+          onClick={() => onCook(entry)}
         >
-          <Trash2 size={13} aria-hidden="true" />
-        </Button>
-      </div>
+          <Check size={18} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 };
@@ -158,25 +109,22 @@ const MealEntry = ({ entry, days, onCook, onRemove, onMove, onEdit, busy }) => {
 /**
  * DayCard
  *
- * @param {object}   day      - one entry from buildWeekDays()
- * @param {array}    entries  - meals scheduled on this day, already sorted
- * @param {array}    days     - all seven days, for the "move to" select
- * @param {function} onAdd    - (dayKey) => void
- * @param {function} onCook   - (entry) => void
- * @param {function} onRemove - (entry) => void
- * @param {function} onMove   - (entry, dayKey) => void
+ * @param {object}   day        - one entry from buildWeekDays()
+ * @param {array}    entries    - meals scheduled on this day, already sorted
+ * @param {Map}      recipesById - the library, for photos and cooking times
+ * @param {function} onAdd      - (dayKey) => void
+ * @param {function} onOpen     - (entry) => void, shows the recipe preview
+ * @param {function} onCook     - (entry) => void
  * @param {function} onDropMeal - (entryId, dayKey) => void
  * @param {string}   busyEntryId - the one meal whose "Cooked" write is in flight
  */
 const DayCard = ({
   day,
   entries = [],
-  days = [],
+  recipesById,
   onAdd,
+  onOpen,
   onCook,
-  onRemove,
-  onEdit,
-  onMove,
   onDropMeal,
   busyEntryId = null,
 }) => {
@@ -203,76 +151,56 @@ const DayCard = ({
     if (entryId) onDropMeal?.(entryId, day.key);
   };
 
+  const empty = entries.length === 0;
+
   return (
-    <Card
+    <section
+      id={`day-${day.key}`}
       data-testid={`day-card-${day.key}`}
+      aria-label={`${day.fullLabel || day.label} ${day.dayOfMonth}`}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
-      className="h-100 shadow-sm"
-      style={{
-        borderRadius: 'var(--mkh-radius-lg)',
-        border: dragOver
-          ? '2px dashed var(--mkh-primary, #3498db)'
-          : `1px solid ${day.isToday ? 'var(--mkh-primary, #3498db)' : 'var(--mkh-border)'}`,
-        background: day.isPast ? 'var(--mkh-surface-muted, #f8f9fa)' : undefined,
-      }}
+      className={[
+        'meal-day',
+        day.isToday && 'is-today',
+        day.isPast && 'is-past',
+        empty && 'is-empty',
+        dragOver && 'is-drop-target',
+      ]
+        .filter(Boolean)
+        .join(' ')}
     >
-      <Card.Body className="p-2 d-flex flex-column gap-2">
-        <div className="d-flex justify-content-between align-items-baseline">
-          <span className="fw-semibold" style={{ fontSize: 'var(--mkh-font-size-small)' }}>
-            {day.label}
-            {day.isToday && (
-              <Badge bg="primary" className="ms-1" style={{ fontSize: '0.6rem' }}>
-                Today
-              </Badge>
-            )}
-          </span>
-          <span
-            style={{ fontSize: 'var(--mkh-font-size-tiny)', color: 'var(--mkh-text-secondary)' }}
-          >
-            {day.monthLabel} {day.dayOfMonth}
-          </span>
-        </div>
+      <header className="meal-day__date">
+        <span className="meal-day__weekday">{day.label}</span>
+        <span className="meal-day__num">{day.dayOfMonth}</span>
+        <span className="meal-day__month">{day.monthLabel}</span>
+        {day.isToday && <span className="meal-day__today">Today</span>}
+      </header>
 
-        {entries.length === 0 ? (
-          <div
-            className="text-center py-3 d-flex flex-column align-items-center gap-1"
-            style={{ color: 'var(--mkh-text-muted)', fontSize: 'var(--mkh-font-size-tiny)' }}
-          >
-            <UtensilsCrossed size={18} className="opacity-50" />
-            Nothing planned
-          </div>
-        ) : (
-          <div className="d-flex flex-column gap-2">
-            {entries.map((entry) => (
-              <MealEntry
-                key={entry.id}
-                entry={entry}
-                days={days}
-                onCook={onCook}
-                onRemove={onRemove}
-                onMove={onMove}
-                onEdit={onEdit}
-                busy={busyEntryId === entry.id}
-              />
-            ))}
-          </div>
-        )}
+      <div className="meal-day__meals">
+        {entries.map((entry) => (
+          <MealTile
+            key={entry.id}
+            entry={entry}
+            recipe={entry.recipeId ? recipesById?.get?.(entry.recipeId) : null}
+            onOpen={onOpen}
+            onCook={onCook}
+            busy={busyEntryId === entry.id}
+          />
+        ))}
 
-        <Button
-          size="sm"
-          variant="light"
-          className="mt-auto d-flex align-items-center justify-content-center gap-1"
-          style={{ fontSize: 'var(--mkh-font-size-tiny)' }}
+        <button
+          type="button"
+          className="meal-day__add"
           onClick={() => onAdd(day.key)}
           aria-label={`Add a meal on ${day.label} ${day.dayOfMonth}`}
         >
-          <Plus size={13} />
-          Add meal
-        </Button>
-      </Card.Body>
-    </Card>
+          <Plus size={16} aria-hidden="true" />
+          <span>{empty ? 'Add a meal' : 'Add'}</span>
+        </button>
+      </div>
+    </section>
   );
 };
 
