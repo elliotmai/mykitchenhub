@@ -26,6 +26,51 @@ const dayBefore = (key) => {
   return WEEKDAYS[(new Date(y, (m || 1) - 1, d || 1).getDay() + 6) % 7];
 };
 
+/** The weekday `n` days before a YYYY-MM-DD local day. */
+const daysBeforeName = (key, n) => {
+  const [y, m, d] = String(key).split('-').map(Number);
+  return WEEKDAYS[(((new Date(y, (m || 1) - 1, d || 1).getDay() - n) % 7) + 7) % 7];
+};
+
+const POUNDS_PER = {
+  lb: 1,
+  lbs: 1,
+  pound: 1,
+  pounds: 1,
+  oz: 1 / 16,
+  ounce: 1 / 16,
+  ounces: 1 / 16,
+  kg: 2.2,
+  g: 0.0022,
+  gram: 0.0022,
+  grams: 0.0022,
+};
+
+/** An ingredient's weight in pounds, or null when it is not given by weight. */
+const poundsOf = (ingredient) => {
+  const per =
+    POUNDS_PER[
+      String(ingredient?.unit || '')
+        .toLowerCase()
+        .trim()
+    ];
+  const quantity = Number(ingredient?.quantity) || 0;
+  return per && quantity > 0 ? quantity * per : null;
+};
+
+/**
+ * Thawing in the fridge (USDA): a day per 4 to 5 pounds for a big piece, a
+ * night for anything smaller. Then it keeps 1 to 2 days (poultry, ground
+ * meat, fish, sausage) or 3 to 5 (roasts, chops, steaks) before cooking.
+ */
+const SHORT_LIFE =
+  /\b(chicken|turkey|duck|ground|sausage|bratwurst|brat|shrimp|prawns?|scallops?|fish|salmon|cod|tilapia|halibut|tuna|mahi)\b/;
+const thawPlan = (key, ingredient) => {
+  const pounds = poundsOf(ingredient);
+  const days = pounds && pounds > 5 ? Math.ceil(pounds / 4.5) : 1;
+  return { days, pounds, keeps: SHORT_LIFE.test(key) ? '1 to 2 days' : '3 to 5 days' };
+};
+
 /** Raw meat and fish: the things that sit in a freezer and need a night to thaw. */
 const PROTEIN =
   /\b(beef|steak|chuck|brisket|sirloin|ribeye|roast|chicken|turkey|pork|ham|sausage|bratwurst|brat|bacon|lamb|veal|ribs?|chops?|cutlets?|tenderloin|shrimp|prawns?|scallops?|fish|salmon|cod|tilapia|halibut|tuna|mahi)\b/;
@@ -137,11 +182,19 @@ const prepAheadTips = (entries = [], { inventory = [], recipesById = {}, limit =
       const key = keyOf(ingredient);
       if (!key || !PROTEIN.test(key) || NOT_RAW.test(key)) return;
       if (!isFrozen(key, ingredient.name)) return;
+      const thaw = thawPlan(key, ingredient);
+      const start =
+        thaw.days === 1 ? `${night} night` : `${daysBeforeName(meal.date, thaw.days)} morning`;
+      const size =
+        thaw.days > 1
+          ? ` At ${Math.round(thaw.pounds)} lb it needs ${thaw.days} days in the fridge.`
+          : '';
       add({
         ...base,
         group: `thaw:${key}:${meal.date}`,
         title: `Thaw the ${cleanIngredientName(ingredient.name) || key} for ${meal.recipeName}`,
-        detail: `Move it from the freezer to the fridge on ${night} night, so it is ready to cook on ${when}.`,
+        detail: `Move it from the freezer to the fridge on ${start}, so it is ready to cook on ${when}.${size} Once thawed it keeps ${thaw.keeps}. Short on time: a sealed bag in cold water, changed every 30 minutes, takes about 30 minutes a pound, then cook it straight away.`,
+        ...(thaw.days > 1 ? { leadDays: thaw.days } : {}),
       });
     });
 
