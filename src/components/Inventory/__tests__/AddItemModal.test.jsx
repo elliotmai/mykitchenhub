@@ -249,6 +249,11 @@ describe('AddItemModal on a phone', () => {
     expect(screen.getByRole('option', { name: 'bushels' })).toBeInTheDocument();
   });
 
+  it('offers gallons as a unit', () => {
+    renderModal();
+    expect(screen.getByRole('option', { name: 'gallons' })).toBeInTheDocument();
+  });
+
   it('asks for a number pad, not a full keyboard, and never autofills', () => {
     renderModal();
     const quantity = screen.getByLabelText(/Quantity/);

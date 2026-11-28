@@ -92,6 +92,24 @@ describe('chunk', () => {
 });
 
 describe('buildInventoryDoc', () => {
+  it('imports an always-have row as a staple with no expiry date', () => {
+    const doc = buildInventoryDoc(
+      validRow({ alwaysHave: true, alsoCovers: ['salt', 'table salt'] }).data
+    );
+
+    expect(doc.alwaysHave).toBe(true);
+    expect(doc.alsoCovers).toEqual(['salt', 'table salt']);
+    expect(doc.expiresAt).toBeNull();
+  });
+
+  it('imports an ordinary row as not a staple', () => {
+    const doc = buildInventoryDoc(validRow().data);
+
+    expect(doc.alwaysHave).toBe(false);
+    expect(doc.alsoCovers).toEqual([]);
+    expect(doc.expiresAt).not.toBeNull();
+  });
+
   it('tags every imported item with source csv-import, not addedBy', () => {
     const doc = buildInventoryDoc(validRow().data);
 
