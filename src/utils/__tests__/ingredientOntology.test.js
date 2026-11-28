@@ -85,6 +85,22 @@ describe('stand-ins', () => {
     );
   });
 
+  it('judged strictly, swaps nothing that holds a bake up', () => {
+    expect(standInFor('bread flour', kitchen('all-purpose flour'))).toMatchObject({
+      uses: ['all-purpose flour'],
+    });
+    expect(
+      standInFor('bread flour', kitchen('all-purpose flour'), { strict: true, minimum: 'B' })
+    ).toBeNull();
+    expect(
+      standInFor('baking powder', kitchen('baking soda', 'cream of tartar'), { strict: true })
+    ).toBeNull();
+    expect(standInFor('brown sugar', kitchen('sugar'), { strict: true })).toBeNull();
+    expect(
+      standInFor('heavy cream', kitchen('half-and-half'), { strict: true, minimum: 'B' })
+    ).toMatchObject({ uses: ['half-and-half'] });
+  });
+
   it('says a swap changes the dish when the dish is named after it', () => {
     const role = ingredientRole('salmon', { dishName: 'Honey Garlic Salmon' });
     expect(role).toBe('primary');

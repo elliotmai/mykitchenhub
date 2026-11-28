@@ -514,7 +514,8 @@ export const ingredientRole = (name, { baking = false, dishName = '' } = {}) => 
  * @param {function} has  - (key) => boolean, as for makeFrom
  * @param {object}   [options]
  * @param {boolean}  [options.baking]   - the recipe bakes
- * @param {boolean}  [options.strict]   - the recipe is unknown: judge as if it bakes
+ * @param {boolean}  [options.strict]   - the recipe is unknown: judge as if it bakes,
+ *                                        so nothing structural in a bake is swapped
  * @param {string}   [options.role]     - from ingredientRole
  * @param {string}   [options.minimum]  - the weakest confidence to offer ('B')
  * @returns {{ uses: string[], ratio: string, confidence: string, badge: string, note: string } | null}
@@ -526,6 +527,10 @@ export const standInFor = (
 ) => {
   if (typeof has !== 'function' || role === 'structural') return null;
   const key = canonicalKey(want);
+  // Judged as a bake, what holds one up has no stand-in, as on the recipe page.
+  if (strict && (STRUCTURAL_IN_BAKING.has(key) || STRUCTURAL_IN_BAKING.has(ingredientCore(key)))) {
+    return null;
+  }
   const options = STAND_INS[key] || STAND_INS[ingredientCore(key)] || [];
   const found = options
     .map((option) => {

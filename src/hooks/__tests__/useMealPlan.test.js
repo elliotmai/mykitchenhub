@@ -411,6 +411,30 @@ describe('buildShoppingList', () => {
 
     expect(list.map((i) => i.name)).toEqual(['Aubergine', 'Rice']);
   });
+
+  it('offers no stand-in for what holds a bake up, as the recipe page does', () => {
+    const list = buildShoppingList(
+      [
+        makeMealPlanEntry({
+          usesIngredients: [
+            { name: 'bread flour', normalized: 'bread flour', quantity: 3, unit: 'cup' },
+            { name: 'brown sugar', normalized: 'brown sugar', quantity: 0.5, unit: 'cup' },
+            { name: 'heavy cream', normalized: 'heavy cream', quantity: 1, unit: 'cup' },
+          ],
+        }),
+      ],
+      [
+        { name: 'All-Purpose Flour', normalized: 'all-purpose flour', quantity: 5, unit: 'lb' },
+        { name: 'Sugar', normalized: 'sugar', quantity: 2, unit: 'lb' },
+        { name: 'Half-and-Half', normalized: 'half-and-half', quantity: 1, unit: 'pint' },
+      ]
+    );
+    const row = (name) => list.find((i) => i.normalized === name);
+
+    expect(row('bread flour').standIn).toBeFalsy();
+    expect(row('brown sugar').standIn).toBeFalsy();
+    expect(row('heavy cream').standIn).toMatchObject({ uses: ['half-and-half'] });
+  });
 });
 
 // ---------------------------------------------------------------------------

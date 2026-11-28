@@ -300,6 +300,25 @@ const CASES = [
     ],
     manualItems: [],
   },
+  {
+    name: 'stand-ins: none for what holds a bake up, one for cream',
+    entries: [
+      meal('2026-11-18', 'dinner', [
+        uses('bread flour', 3, 'cup'),
+        uses('brown sugar', 0.5, 'cup'),
+        uses('baking powder', 2, 'tsp'),
+        uses('heavy cream', 1, 'cup'),
+      ]),
+    ],
+    inventory: [
+      stock('All-Purpose Flour', 5, 'lb'),
+      stock('Sugar', 2, 'lb'),
+      stock('Baking Soda', 1),
+      stock('Cream of Tartar', 1),
+      stock('Half-and-Half', 1, 'pint'),
+    ],
+    manualItems: [],
+  },
 ];
 
 /** Meals for the prep-ahead tips, which both copies must agree on. */
