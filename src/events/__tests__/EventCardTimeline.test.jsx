@@ -42,3 +42,23 @@ it('opens the cooking timeline for a day', () => {
   expect(screen.getByText('Roast at 425°F for 1 hour.')).toBeInTheDocument();
   expect(screen.getByText('Heat the oven to 425°F')).toBeInTheDocument();
 });
+
+it('asks for a date before planning an undated day, rather than using today', () => {
+  const undated = { ...event, days: [{ ...event.days[0], date: '' }] };
+  render(
+    <EventCard
+      event={undated}
+      dishes={[]}
+      recipesById={{ roast }}
+      onSave={jest.fn()}
+      onDelete={jest.fn()}
+      onShop={jest.fn()}
+    />
+  );
+  expect(
+    screen.queryByRole('button', { name: /Plan the cooking for Christmas Day/ })
+  ).not.toBeInTheDocument();
+  expect(screen.getByTestId('timeline-needs-date')).toHaveTextContent(
+    'Give Christmas Day a date to plan its cooking.'
+  );
+});

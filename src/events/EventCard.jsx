@@ -10,7 +10,6 @@ import { CalendarDays, Clock, Plus, ShoppingCart, Trash2, Users, X } from 'lucid
 
 import { recipeLabel } from '../components/MealPlan/ScheduleMealModal';
 import CookingTimeline from '../components/MealPlan/CookingTimeline';
-import { toDayKey } from '../hooks/useMealPlan';
 import ShareControls from '../sharing/ShareControls';
 import {
   EVENT_STATUSES,
@@ -422,23 +421,34 @@ const EventCard = ({
                 </Button>
               )}
 
-              {menu.some((m) => m.recipe?.instructions?.length) && (
-                <Button
-                  size="sm"
-                  variant="outline-secondary"
-                  className="align-self-start d-flex align-items-center gap-1"
-                  onClick={() => setTimelineDayId(day.id)}
-                >
-                  <Clock size={14} aria-hidden="true" /> Plan the cooking for {day.name}
-                </Button>
-              )}
-              <CookingTimeline
-                show={timelineDayId === day.id}
-                onHide={() => setTimelineDayId(null)}
-                dayKey={day.date || toDayKey(new Date())}
-                dayLabel={day.name}
-                recipes={menu.map((m) => m.recipe).filter((recipe) => recipe?.instructions?.length)}
-              />
+              {/* A timeline counts back from a serving time on a day, so an
+                  undated day has nothing to count back from. */}
+              {menu.some((m) => m.recipe?.instructions?.length) &&
+                (day.date ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline-secondary"
+                      className="align-self-start d-flex align-items-center gap-1"
+                      onClick={() => setTimelineDayId(day.id)}
+                    >
+                      <Clock size={14} aria-hidden="true" /> Plan the cooking for {day.name}
+                    </Button>
+                    <CookingTimeline
+                      show={timelineDayId === day.id}
+                      onHide={() => setTimelineDayId(null)}
+                      dayKey={day.date}
+                      dayLabel={day.name}
+                      recipes={menu
+                        .map((m) => m.recipe)
+                        .filter((recipe) => recipe?.instructions?.length)}
+                    />
+                  </>
+                ) : (
+                  <p className="text-muted small mb-0" data-testid="timeline-needs-date">
+                    Give {day.name} a date to plan its cooking.
+                  </p>
+                ))}
             </section>
           );
         })}
