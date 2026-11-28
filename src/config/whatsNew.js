@@ -25,6 +25,14 @@ export const WHATS_NEW = [
     ],
   },
   {
+    version: '2026.11.28.7',
+    date: 'November 2026',
+    items: [
+      '\u{1F504} Rename something in your kitchen and the shopping list keeps up. Renaming Whole milk to Milk used to leave the list asking for milk you already had.',
+      '\u{1F95B} Buy more of something you already have and it is added to that item instead of making a second one. Each purchase keeps its own expiry date, the card lists them, Waste Alerts warns about the oldest, and cooking uses the oldest first. Works from the shopping list cart and from Add Item in your kitchen.',
+    ],
+  },
+  {
     version: '2026.11.28.6',
     date: 'November 2026',
     items: [

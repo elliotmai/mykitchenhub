@@ -173,3 +173,35 @@ describe('ItemCard eggs from the farm', () => {
     expect(screen.queryByTestId('farm-source')).not.toBeInTheDocument();
   });
 });
+
+describe('ItemCard purchases', () => {
+  it('lists each purchase and when it goes off, soonest first', () => {
+    const soon = new Date(2026, 11, 1, 12);
+    const later = new Date(2026, 11, 8, 12);
+    render(
+      <ItemCard
+        item={makeItem({
+          name: 'Milk',
+          quantity: 3,
+          unit: 'gal',
+          expiresAt: soon,
+          batches: [
+            { quantity: 2, addedAt: later, expiresAt: later },
+            { quantity: 1, addedAt: soon, expiresAt: soon },
+          ],
+        })}
+      />
+    );
+
+    const lines = screen.getByRole('list', { name: 'Milk purchases' }).querySelectorAll('li');
+    expect([...lines].map((li) => li.textContent)).toEqual([
+      `1 gal, use by ${soon.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
+      `2 gal, use by ${later.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`,
+    ]);
+  });
+
+  it('shows no list for an item bought once', () => {
+    render(<ItemCard item={makeItem({ name: 'Milk' })} />);
+    expect(screen.queryByTestId('item-batches')).not.toBeInTheDocument();
+  });
+});

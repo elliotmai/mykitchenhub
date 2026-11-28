@@ -609,6 +609,29 @@ describe('planInventoryDecrements', () => {
 // ---------------------------------------------------------------------------
 
 describe('useMealPlan subscription', () => {
+  it('updates the shopping list as soon as the kitchen is edited', async () => {
+    const rice = { name: 'Rice', normalized: 'rice', quantity: 5, unit: 'cup' };
+    const { result } = await renderMealPlan({
+      entries: [makeMealPlanEntry({ usesIngredients: [rice] })],
+      inventory: [
+        makeItem({ id: 'rice', name: 'Rice', normalized: 'rice', quantity: 2, unit: 'cup' }),
+      ],
+    });
+    expect(result.current.shoppingList[0]).toMatchObject({ onHand: 2, haveInInventory: false });
+
+    // An edit on the Inventory page, or on another device, arrives as a new
+    // inventory snapshot. Nothing else has to happen for the list to follow.
+    await act(async () => {
+      fs.__emit(
+        INVENTORY_PATH,
+        asDocs([
+          makeItem({ id: 'rice', name: 'Rice', normalized: 'rice', quantity: 6, unit: 'cup' }),
+        ])
+      );
+    });
+    expect(result.current.shoppingList[0]).toMatchObject({ haveInInventory: true });
+  });
+
   it('subscribes to the signed-in user’s meal plan entries', async () => {
     await renderMealPlan();
 
