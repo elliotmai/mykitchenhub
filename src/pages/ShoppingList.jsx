@@ -15,6 +15,7 @@ import useMealPlan from '../hooks/useMealPlan';
 import useShoppingList, { findDuplicateNames } from '../hooks/useShoppingList';
 import { ShoppingList as ShoppingListPanel } from '../components/MealPlan';
 import { useShoppingListActions } from '../components/MealPlan/useShoppingListActions';
+import { usePutAway } from '../components/MealPlan/usePutAway';
 import useStores from '../stores/useStores';
 import { useToast } from '../components/Common';
 
@@ -25,6 +26,7 @@ const ShoppingListPage = () => {
   const { shoppingList, setDerivedBought } = useMealPlan();
   const { items: manualItems } = useShoppingList();
   const actions = useShoppingListActions({ setDerivedBought });
+  const putAway = usePutAway();
   const storesApi = useStores();
   const { showError } = useToast();
   const report = (result) => {
@@ -36,8 +38,9 @@ const ShoppingListPage = () => {
 
   return (
     <Container fluid className="px-0">
-      <h1 className="h4 mb-3">Shopping List</h1>
       <ShoppingListPanel
+        headingLevel={1}
+        putAway={putAway}
         items={shoppingList}
         manualItems={manualItems}
         duplicateNames={duplicateNames}

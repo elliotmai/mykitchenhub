@@ -14,6 +14,14 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.28.6',
+    date: 'November 2026',
+    items: [
+      '\u{1F6D2} The shopping list has a cart. Tick something off and it moves to the Cart. Back home, tap Add all to kitchen, or Add on one line, and it goes straight into your inventory: milk and chicken to the fridge, frozen peas to the freezer, pasta to the cabinets, or added to what you already have. Tap Change on a line to pick a different amount or place first.',
+      '\u{2728} The shopping list is easier to use in the shop: bigger rows to tap, a bar showing how much is in the cart, and \u201cAlready in your kitchen\u201d folded away until you want it.',
+    ],
+  },
+  {
     version: '2026.11.28.5',
     date: 'November 2026',
     items: [

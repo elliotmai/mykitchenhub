@@ -7,7 +7,13 @@
 // in the database, through real row-level security, not just on screen.
 
 const { test, expect, fillUntilEnabled } = require('./fixtures');
-const { shoppingItem, shoppingItems, seedMealPlanEntry, mealPlanWeeks } = require('./kitchen-db');
+const {
+  shoppingItem,
+  shoppingItems,
+  seedMealPlanEntry,
+  mealPlanWeeks,
+  inventoryItem,
+} = require('./kitchen-db');
 
 /** `YYYY-MM-DD` in local time — the format meal plan entries use. */
 const toDayKey = (date) => {
@@ -144,7 +150,7 @@ test.describe('manual shopping list items', () => {
     expect(bought).toBeTruthy();
     expect(bought.boughtAt).toBeTruthy();
     expect(bought.createdAt).toBeTruthy();
-    await expect(page.getByText('In the trolley')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /^Cart/ })).toBeVisible();
 
     await page.getByRole('checkbox', { name: `Put ${name} back on the list` }).click();
 
@@ -193,6 +199,28 @@ test.describe('manual shopping list items', () => {
     // The one still to buy is untouched — "clear" means the trolley, not the list.
     expect(await shoppingItem(keptName)).toBeTruthy();
     await expect(page.getByText(keptName)).toBeVisible();
+  });
+
+  test('adds a bought item to the kitchen from the cart, and takes it off the list', async ({
+    authedPage: page,
+  }) => {
+    const name = `E2E Sponges ${Date.now()}`;
+    await addItem(page, { name, quantity: 3 });
+
+    await page.getByRole('checkbox', { name: `Tick ${name} off` }).click();
+    await expect
+      .poll(async () => (await shoppingItem(name))?.status, { timeout: 10_000 })
+      .toBe('bought');
+
+    await page.getByRole('button', { name: `Add ${name} to kitchen` }).click();
+
+    await expect
+      .poll(async () => Boolean(await inventoryItem(name)), { timeout: 10_000 })
+      .toBe(true);
+    expect(await inventoryItem(name)).toMatchObject({ quantity: 3, locationType: 'pantry' });
+    await expect
+      .poll(async () => Boolean(await shoppingItem(name)), { timeout: 10_000 })
+      .toBe(false);
   });
 
   test('removes an item outright', async ({ authedPage: page }) => {

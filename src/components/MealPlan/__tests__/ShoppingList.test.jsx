@@ -39,7 +39,7 @@ describe('ShoppingList', () => {
       />
     );
 
-    expect(screen.getByText('1')).toBeInTheDocument();
+    expect(screen.getByText('1', { selector: '.sl-head__count' })).toBeInTheDocument();
   });
 
   it('says what a covered ingredient can be made from', () => {
@@ -85,9 +85,9 @@ describe('ShoppingList — ticking off what the week needs', () => {
       />
     );
 
-    expect(screen.getByText('In the trolley')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Cart/ })).toBeInTheDocument();
     // Only rice is still outstanding.
-    expect(screen.getByText('1')).toBeInTheDocument();
+    expect(screen.getByText('1', { selector: '.sl-head__count' })).toBeInTheDocument();
     // No Clear button: there are no typed items to clear.
     expect(screen.queryByRole('button', { name: 'Clear' })).not.toBeInTheDocument();
 
@@ -260,7 +260,7 @@ describe('manual items', () => {
     expect(screen.getByText('Salmon')).toBeInTheDocument();
     expect(screen.getByText('Batteries')).toBeInTheDocument();
     // Both count as still to buy.
-    expect(screen.getByText('2')).toBeInTheDocument();
+    expect(screen.getByText('2', { selector: '.sl-head__count' })).toBeInTheDocument();
   });
 
   it('gives only the manual rows something to tick when no derived handler is passed', () => {
@@ -342,7 +342,7 @@ describe('manual items', () => {
     const roll = makeShoppingItem({ id: 'shop-2', name: 'Kitchen roll', status: 'bought' });
     render(<ShoppingList manualItems={[roll]} {...props} />);
 
-    expect(screen.getByText('In the trolley')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Cart/ })).toBeInTheDocument();
     const box = screen.getByRole('checkbox', { name: 'Put Kitchen roll back on the list' });
     expect(box).toBeChecked();
 
@@ -361,7 +361,7 @@ describe('manual items', () => {
       />
     );
 
-    expect(screen.getByText('1')).toBeInTheDocument();
+    expect(screen.getByText('1', { selector: '.sl-head__count' })).toBeInTheDocument();
   });
 
   it('clears the trolley on request', async () => {
@@ -621,5 +621,97 @@ describe('amountLabel', () => {
 
       expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
     });
+  });
+});
+
+describe('ShoppingList — the cart', () => {
+  const LOCATIONS = [
+    { id: 'fridge', type: 'fridge', label: 'Inside Fridge' },
+    { id: 'pantry', type: 'pantry', label: 'Kitchen Cabinets' },
+  ];
+  const putAwayApi = (overrides = {}) => ({
+    locations: LOCATIONS,
+    defaultsFor: (row) => ({
+      name: row.name,
+      quantity: row.quantity || 1,
+      unit: row.unit || '',
+      locationType: 'fridge',
+      locationId: 'fridge',
+      topUp: null,
+    }),
+    putAway: jest.fn().mockResolvedValue({ success: true }),
+    puttingAway: false,
+    ...overrides,
+  });
+  const celery = item({
+    key: 'celery|volume',
+    name: 'Celery',
+    quantity: 1,
+    unit: 'cup',
+    bought: true,
+  });
+  const roll = makeShoppingItem({ id: 'shop-2', name: 'Kitchen roll', status: 'bought' });
+  const props = () => ({
+    onAddItem: jest.fn().mockResolvedValue({ success: true }),
+    onToggleBought: jest.fn().mockResolvedValue({ success: true }),
+    onRemoveItem: jest.fn().mockResolvedValue({ success: true }),
+    onClearBought: jest.fn().mockResolvedValue({ success: true }),
+    onToggleDerived: jest.fn().mockResolvedValue({ success: true }),
+  });
+
+  it('shows ticked lines in the cart, with where each will go', () => {
+    render(
+      <ShoppingList items={[celery]} manualItems={[roll]} putAway={putAwayApi()} {...props()} />
+    );
+    const cart = screen.getByRole('region', { name: /^Cart/ });
+    expect(within(cart).getByText('Celery')).toBeInTheDocument();
+    expect(within(cart).getByText('Kitchen roll')).toBeInTheDocument();
+    expect(within(cart).getAllByText(/Goes to Inside Fridge/)).toHaveLength(2);
+    expect(screen.getByText('2 of 2 in the cart')).toBeInTheDocument();
+  });
+
+  it('adds everything in the cart to the kitchen at once', async () => {
+    const api = putAwayApi();
+    render(<ShoppingList items={[celery]} manualItems={[roll]} putAway={api} {...props()} />);
+    await userEvent.click(screen.getByRole('button', { name: /Add all to kitchen/ }));
+    expect(api.putAway).toHaveBeenCalledWith([
+      { row: roll, manual: true },
+      { row: celery, manual: false },
+    ]);
+  });
+
+  it('adds one line, with the amount and place the cook changed', async () => {
+    const user = userEvent.setup();
+    const api = putAwayApi();
+    render(<ShoppingList items={[celery]} putAway={api} {...props()} />);
+
+    await user.click(
+      screen.getByRole('button', { name: 'Change how Celery goes in your kitchen' })
+    );
+    const amount = screen.getByLabelText('How much Celery to add');
+    await user.clear(amount);
+    await user.type(amount, '2');
+    await user.selectOptions(screen.getByLabelText('Where Celery goes'), 'pantry');
+    await user.click(screen.getByRole('button', { name: 'Add Celery to kitchen' }));
+
+    expect(api.putAway).toHaveBeenCalledWith([
+      {
+        row: celery,
+        manual: false,
+        draft: { quantity: '2', unit: 'cup', locationId: 'pantry' },
+      },
+    ]);
+  });
+
+  it('puts a line back on the list from the cart', async () => {
+    const p = props();
+    render(<ShoppingList items={[celery]} putAway={putAwayApi()} {...p} />);
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Put Celery back on the list' }));
+    expect(p.onToggleDerived).toHaveBeenCalledWith(celery, false);
+  });
+
+  it('has no Add buttons where the surface cannot write to the kitchen', () => {
+    render(<ShoppingList items={[celery]} {...props()} />);
+    expect(screen.queryByRole('button', { name: /to kitchen/ })).not.toBeInTheDocument();
   });
 });

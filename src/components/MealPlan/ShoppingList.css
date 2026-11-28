@@ -1,0 +1,432 @@
+/* src/components/MealPlan/ShoppingList.css
+   The shopping list: one card you hold in the shop.
+
+   Rows are the thing. Each is a full 44px+ line with the box on the left, the
+   name and amount on one line, and notes in small type under the name, so a
+   thumb never lands on the wrong item. Aisles are quiet sentence-case labels.
+   The cart is the one tinted panel on the card: what is picked up, waiting to
+   go into the kitchen. */
+
+.sl {
+  --sl-line: var(--mkh-border-light, #eceae5);
+  --sl-cart-bg: rgba(184, 212, 184, 0.22);
+  --sl-cart-edge: rgba(39, 174, 96, 0.35);
+
+  background: var(--mkh-bg-card, #fff);
+  border: 1px solid var(--mkh-border, #e0ded9);
+  border-radius: var(--mkh-radius-lg, 0.75rem);
+  padding: var(--mkh-spacing-md, 1rem);
+  height: 100%;
+  min-width: 0;
+}
+
+/* Header ----------------------------------------------------------------- */
+
+.sl-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.sl-head__icon {
+  color: var(--mkh-text-secondary);
+  flex-shrink: 0;
+}
+
+.sl-head__title {
+  font-size: var(--mkh-font-size-lg, 1.125rem);
+  font-weight: var(--mkh-font-weight-semibold, 600);
+  margin: 0;
+}
+
+.sl-head__count {
+  margin-left: auto;
+  min-width: 2rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--mkh-radius-full);
+  background: var(--mkh-primary, #a8d5e2);
+  color: var(--mkh-text-primary);
+  font-weight: var(--mkh-font-weight-semibold, 600);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Progress: how much of the list is already in the cart ------------------ */
+
+.sl-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.875rem;
+}
+
+.sl-progress__bar {
+  flex: 1;
+  height: 6px;
+  border-radius: var(--mkh-radius-full);
+  background: var(--sl-line);
+  overflow: hidden;
+}
+
+.sl-progress__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--mkh-success-text, #27ae60);
+  transition: width var(--mkh-transition-base, 200ms ease);
+}
+
+.sl-progress__text {
+  font-size: var(--mkh-font-size-tiny);
+  color: var(--mkh-text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Add form: one line on a wide screen, two on a phone -------------------- */
+
+.sl-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.5rem 5.5rem auto;
+  gap: 0.375rem;
+  margin-bottom: 1rem;
+}
+
+.sl-add:has(.sl-add__store) {
+  grid-template-columns: minmax(0, 1fr) 4.5rem 5.5rem 8rem auto;
+}
+
+.sl-add__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+@media (max-width: 575.98px) {
+  .sl-add,
+  .sl-add:has(.sl-add__store) {
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  }
+  .sl-add__name {
+    grid-column: 1 / -1;
+  }
+  .sl-add__store {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+/* Aisles and rows -------------------------------------------------------- */
+
+.sl-aisles {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+}
+
+.sl-aisle__title {
+  font-size: var(--mkh-font-size-small);
+  font-weight: var(--mkh-font-weight-semibold, 600);
+  color: var(--mkh-text-secondary);
+  margin: 0 0 0.125rem;
+}
+
+.sl-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sl-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-height: 44px;
+  border-bottom: 1px solid var(--sl-line);
+  font-size: var(--mkh-font-size-base);
+}
+
+.sl-rows > .sl-row:last-child {
+  border-bottom: 0;
+}
+
+.sl-tick {
+  margin: 0;
+  padding: 0;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+}
+
+.sl-tick .form-check-input {
+  margin-left: -10px;
+  border-radius: 50%;
+}
+
+.sl-tick-spacer {
+  display: inline-block;
+  width: 34px;
+  flex-shrink: 0;
+}
+
+.sl-row__body {
+  flex: 1;
+  min-width: 0;
+  padding: 0.625rem 0;
+}
+
+.sl-row__line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.sl-row__name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sl-row__name::first-letter {
+  text-transform: uppercase;
+}
+
+.sl-row__amount {
+  color: var(--mkh-text-secondary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-row__note {
+  font-size: var(--mkh-font-size-tiny);
+  color: var(--mkh-text-muted);
+  margin-top: 0.125rem;
+}
+
+.sl-row__tools {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+
+.sl-icon-btn.btn {
+  color: var(--mkh-text-muted);
+  padding: 0;
+  min-width: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--mkh-radius-md);
+}
+
+.sl-icon-btn.btn:hover,
+.sl-icon-btn.btn:focus-visible {
+  color: var(--mkh-text-primary);
+  background: var(--mkh-bg-hover, #f5f3ee);
+}
+
+.sl-row--editing {
+  padding: 0.5rem 0;
+}
+
+.sl-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  width: 100%;
+}
+
+.sl-edit__line {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.sl-qty {
+  max-width: 4.5rem;
+}
+
+.sl-unit {
+  max-width: 6rem;
+}
+
+.sl-link {
+  /* An inline text link inside a note: exempt from the 44px floor as inline
+     text, and kept inline so it does not open a gap in the line. */
+  min-height: 0;
+  min-width: 0;
+  line-height: inherit;
+  vertical-align: baseline;
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--mkh-text-primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-size: inherit;
+}
+
+.sl-link.btn {
+  font-size: var(--mkh-font-size-small);
+}
+
+.sl-empty {
+  color: var(--mkh-text-secondary);
+  font-size: var(--mkh-font-size-small);
+  margin: 0.25rem 0 0;
+}
+
+/* Cart ------------------------------------------------------------------- */
+
+.sl-cart {
+  margin-top: 1rem;
+  padding: 0.75rem 0.75rem 0.25rem;
+  border-radius: var(--mkh-radius-md, 0.5rem);
+  background: var(--sl-cart-bg);
+  border: 1px solid var(--sl-cart-edge);
+}
+
+.sl-cart__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.sl-cart__title {
+  font-size: var(--mkh-font-size-base);
+  font-weight: var(--mkh-font-weight-semibold, 600);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.sl-cart__count {
+  font-size: var(--mkh-font-size-tiny);
+  font-weight: var(--mkh-font-weight-semibold, 600);
+  padding: 0 0.5rem;
+  border-radius: var(--mkh-radius-full);
+  background: var(--mkh-bg-card, #fff);
+  font-variant-numeric: tabular-nums;
+}
+
+.sl-cart__all.btn {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 40px;
+}
+
+.sl-cart__hint {
+  font-size: var(--mkh-font-size-tiny);
+  color: var(--mkh-text-secondary);
+  margin: 0.25rem 0 0.25rem;
+}
+
+.sl-row--cart {
+  border-bottom-color: var(--sl-cart-edge);
+}
+
+.sl-row--cart .sl-row__name {
+  color: var(--mkh-text-secondary);
+}
+
+.sl-cart-edit {
+  margin-top: 0.375rem;
+  flex-wrap: wrap;
+}
+
+.sl-cart-edit .form-select {
+  flex: 1;
+  min-width: 8rem;
+}
+
+.sl-add-btn.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 36px;
+  background: var(--mkh-bg-card, #fff);
+}
+
+@media (max-width: 380px) {
+  .sl-add-btn__text {
+    display: none;
+  }
+}
+
+/* Already in your kitchen: folded away, it answers a question nobody asks
+   in the shop. */
+
+.sl-have {
+  margin-top: 1rem;
+  border-top: 1px solid var(--sl-line);
+  padding-top: 0.5rem;
+}
+
+.sl-have__summary {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--mkh-text-secondary);
+  font-size: var(--mkh-font-size-small);
+  font-weight: var(--mkh-font-weight-medium, 500);
+}
+
+.sl-have__summary::-webkit-details-marker {
+  display: none;
+}
+
+.sl-have__chevron {
+  transition: transform var(--mkh-transition-fast, 150ms ease);
+  transform: rotate(-90deg);
+}
+
+.sl-have[open] .sl-have__chevron {
+  transform: none;
+}
+
+.sl-have__count {
+  font-variant-numeric: tabular-nums;
+  color: var(--mkh-text-muted);
+}
+
+.sl-have__list {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.25rem 1.375rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: 0.25rem 1rem;
+}
+
+.sl-have__item {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: var(--mkh-font-size-small);
+  color: var(--mkh-text-muted);
+  min-width: 0;
+}
+
+.sl-have__item span:first-of-type::first-letter {
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sl-progress__bar span,
+  .sl-have__chevron {
+    transition: none;
+  }
+}

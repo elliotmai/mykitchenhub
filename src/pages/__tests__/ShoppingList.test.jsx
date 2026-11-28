@@ -57,7 +57,7 @@ const renderPage = async ({ manual = [], entries = [], items = [] } = {}) => {
 describe('Shopping List page', () => {
   it('has its own heading, so the tab lands somewhere named', async () => {
     await renderPage();
-    expect(screen.getByRole('heading', { name: 'Shopping List', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Shopping list', level: 1 })).toBeInTheDocument();
   });
 
   it('shows what the cook typed in', async () => {
@@ -73,7 +73,7 @@ describe('Shopping List page', () => {
 
     await screen.findByText('Milk');
     const headings = screen
-      .getAllByRole('heading', { level: 4 })
+      .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent)
       .filter((t) => ['Produce', 'Dairy & Eggs', 'Frozen'].includes(t));
 
