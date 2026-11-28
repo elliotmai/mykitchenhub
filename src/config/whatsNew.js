@@ -14,6 +14,17 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.28.8',
+    date: 'November 2026',
+    items: [
+      '\u{1F37D}\u{FE0F} Make a recipe bigger or smaller. On a recipe or in cook mode, change the servings or tap \u00bd\u00d7, 2\u00d7 or 3\u00d7, and every amount changes in kitchen measures: \u201c\u00bd cup\u201d, not \u201c8 tbsp\u201d. Salt and spices go up a little less than the rest, eggs stay whole, and a cake warns you before you triple it. Your saved recipe never changes.',
+      '\u{1F4C5} A meal planned for more people than the recipe makes shows the amounts for your table, opens cook mode at that size, and puts the right amounts on the shopping list.',
+      '\u{1F504} Out of something? A recipe and the shopping list now suggest what you have that will do, like half-and-half for heavy cream in a sauce, and say how good a swap it is. Heavy cream also counts as cream, and red onions as onions.',
+      '\u{23F0} Tap Timeline on a day in the meal plan, or on an event day, and say when you want to eat. You get every step with a start time, worked back from dinner, with the marinade or the long simmer flagged first.',
+      '\u{1F9CA} Thaw reminders know a big turkey needs days in the fridge, not one night, and say how long it keeps once thawed.',
+    ],
+  },
+  {
     version: '2026.11.28.6',
     date: 'November 2026',
     items: [
