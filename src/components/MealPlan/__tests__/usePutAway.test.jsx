@@ -5,7 +5,7 @@ import { act, renderHook } from '@testing-library/react';
 
 import { usePutAway } from '../usePutAway';
 
-const mockInventory = { items: [], addItem: jest.fn(), updateItem: jest.fn() };
+const mockInventory = { items: [], addItem: jest.fn(), restockItem: jest.fn() };
 const mockShopping = { removeItem: jest.fn() };
 const mockLocations = {
   locations: [
@@ -40,7 +40,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockInventory.items = [];
   mockInventory.addItem.mockResolvedValue(OK);
-  mockInventory.updateItem.mockResolvedValue(OK);
+  mockInventory.restockItem.mockResolvedValue(OK);
   mockShopping.removeItem.mockResolvedValue(OK);
 });
 
@@ -88,7 +88,8 @@ it('tops up what the kitchen already keeps instead of adding a second one', asyn
     },
   ];
   await run([{ row: { name: 'Baby spinach', quantity: 1, unit: 'bags' }, manual: false }]);
-  expect(mockInventory.updateItem).toHaveBeenCalledWith('sp', { quantity: 1.25 });
+  // As its own purchase, so the spinach already there keeps its earlier date.
+  expect(mockInventory.restockItem).toHaveBeenCalledWith('sp', { quantity: 1, unit: 'bags' });
   expect(mockInventory.addItem).not.toHaveBeenCalled();
 });
 

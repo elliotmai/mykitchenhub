@@ -179,9 +179,23 @@ rather than guessing a day.
     price: 12.99,
     store: "Costco"
   }],
-  totalTimesPurchased: 12                 // Count of purchases
+  totalTimesPurchased: 12,                // Count of purchases
+
+  // Bought more than once: one entry per purchase, in the item's unit
+  batches: [{                             // optional; absent = one batch of quantity/expiresAt
+    quantity: 1,
+    addedAt: Timestamp,
+    expiresAt: Timestamp                  // null for a staple
+  }]
 }
 ```
+
+`batches` (src/utils/stockBatches.js) is written when a purchase is added to an
+item the kitchen already keeps in the same place: from the shopping list cart
+(`usePutAway`) and from Add Item on the Kitchen page (`useInventory.restockItem`).
+`quantity` is always their sum and `expiresAt` the soonest batch, so readers of
+those two fields need nothing new. Lowering `quantity` takes from the soonest
+batch first; moving the item shifts every batch's date by the same amount.
 
 **Shelf Life Defaults by Location Type:**
 - Freezer: 180-365 days (varies by ingredient)

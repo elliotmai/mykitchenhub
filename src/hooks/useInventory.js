@@ -10,6 +10,7 @@ import {
   updateDoc,
   deleteDoc,
   doc,
+  getDoc,
   query,
   orderBy,
   serverTimestamp,
@@ -18,6 +19,13 @@ import { db } from '../services/firebase';
 import { useAuth } from './useAuth';
 import { lookupShelfLife } from './useIngredientMetadata';
 import { friendlyError } from '../utils/firebaseErrors';
+import {
+  addBatch,
+  batchSummary,
+  fitBatchesTo,
+  itemBatches,
+  shiftBatchesTo,
+} from '../utils/stockBatches';
 
 // ---------------------------------------------------------------------------
 // Shelf life defaults (days) by location type
@@ -560,6 +568,21 @@ const useInventory = () => {
           patch.expiresAt = calcExpiresAt(nextLocationType, days);
         }
 
+        // An item bought more than once keeps its purchases apart
+        // (src/utils/stockBatches.js): using some takes it from the batch that
+        // goes off first, and a move shifts every batch's date together.
+        if (existing && Array.isArray(existing.batches)) {
+          let batches = itemBatches(existing);
+          if ('quantity' in updates) batches = fitBatchesTo(batches, Number(updates.quantity));
+          if ('expiresAt' in patch) {
+            batches = shiftBatchesTo(batches, patch.expiresAt);
+          } else if (!staple) {
+            const soonest = batchSummary(batches).expiresAt;
+            if (soonest) patch.expiresAt = soonest;
+          }
+          patch.batches = batches;
+        }
+
         // The edit form sends `shelfLifeDays: undefined` when the cook left it
         // alone; Firestore refuses undefined values outright.
         Object.keys(patch).forEach((key) => patch[key] === undefined && delete patch[key]);
@@ -569,6 +592,78 @@ const useInventory = () => {
       } catch (err) {
         console.error('Error updating inventory item:', err);
         return { success: false, error: friendlyError(err, { action: 'save that item' }) };
+      }
+    },
+    [user?.uid, items]
+  );
+
+  // ---------------------------------------------------------------------------
+  // Restock: a new purchase of something already in the kitchen
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Add a purchase to an existing item instead of making a second card.
+   *
+   * The amount (in the item's unit) joins the item as its own batch, with an
+   * expiry worked out from today, so the older food keeps its earlier date
+   * and is the one Waste Alerts warns about and cooking uses first.
+   *
+   * @param {string} itemId
+   * @param {{ quantity: number, shelfLifeDays?: number, price?: number, store?: string, unit?: string }} purchase
+   */
+  const restockItem = useCallback(
+    async (itemId, { quantity, shelfLifeDays, price, store, unit } = {}) => {
+      if (!user?.uid) return { success: false, error: 'Not authenticated' };
+      const amount = Number(quantity);
+      if (!(amount > 0)) return { success: false, error: 'Quantity must be greater than 0.' };
+
+      try {
+        const itemRef = doc(db, 'users', user.uid, 'inventory', itemId);
+        // Read it fresh: putting away a cart restocks one line after another,
+        // and the snapshot this hook holds has not caught up with the last one.
+        const snap = await getDoc(itemRef).catch(() => null);
+        const existing = snap?.exists?.()
+          ? { id: itemId, ...snap.data() }
+          : items.find((i) => i.id === itemId);
+        if (!existing) return { success: false, error: 'That item is no longer in your kitchen.' };
+
+        const now = new Date();
+        const staple = isStaple(existing);
+        const days = hasExplicitShelfLife(shelfLifeDays)
+          ? Number(shelfLifeDays)
+          : Number(existing.shelfLifeDays) ||
+            resolveShelfLifeDays(existing.name, existing.locationType);
+        const batches = addBatch(itemBatches(existing), {
+          quantity: amount,
+          addedAt: now,
+          expiresAt: staple ? null : calcExpiresAt(existing.locationType, days),
+        });
+        const summary = batchSummary(batches);
+
+        const patch = {
+          ...missingRequiredFields(existing, {}),
+          quantity: summary.quantity,
+          expiresAt: staple ? null : summary.expiresAt,
+          batches,
+          purchaseHistory: [
+            ...(Array.isArray(existing.purchaseHistory) ? existing.purchaseHistory : []),
+            {
+              addedAt: now,
+              quantity: amount,
+              unit: unit ?? existing.unit ?? '',
+              price: price ? Number(price) : null,
+              store: store || '',
+            },
+          ],
+          totalTimesPurchased: (Number(existing.totalTimesPurchased) || 1) + 1,
+          updatedAt: serverTimestamp(),
+        };
+
+        await updateDoc(itemRef, patch);
+        return { success: true, restocked: true, item: existing };
+      } catch (err) {
+        console.error('Error restocking inventory item:', err);
+        return { success: false, error: friendlyError(err, { action: 'add to that item' }) };
       }
     },
     [user?.uid, items]
@@ -619,6 +714,7 @@ const useInventory = () => {
     error,
     addItem,
     updateItem,
+    restockItem,
     deleteItem,
     getItemById,
     getItemsByLocation,

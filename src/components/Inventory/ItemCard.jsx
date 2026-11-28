@@ -11,6 +11,9 @@ import {
   getExpirationBadgeStyle,
 } from '../../hooks/useInventory';
 import { farmLine } from '../../utils/farmEggs';
+import { itemBatches } from '../../utils/stockBatches';
+
+const shortDate = (date) => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
 const LOCATION_TYPE_ICONS = {
   fridge: '🧊',
@@ -38,6 +41,8 @@ const ItemCard = ({ item, location, onEdit, onDelete }) => {
   const showWarning = level.status === 'expired' || level.status === 'critical';
   // Eggs the farm keeps in step: say so, and how many came in today.
   const fromFarm = farmLine(item);
+  // Bought more than once: each purchase and when it goes off, soonest first.
+  const batches = staple ? [] : itemBatches(item);
 
   return (
     <Card
@@ -129,6 +134,23 @@ const ItemCard = ({ item, location, onEdit, onDelete }) => {
             <span>{getExpirationLabel(item.expiresAt)}</span>
           </div>
         )}
+
+        {batches.length > 1 ? (
+          <ul
+            className="list-unstyled mb-0"
+            data-testid="item-batches"
+            aria-label={`${item.name} purchases`}
+            style={{ fontSize: 'var(--mkh-font-size-tiny)', color: 'var(--mkh-text-secondary)' }}
+          >
+            {batches.map((batch, index) => (
+              <li key={index}>
+                {batch.quantity}
+                {item.unit ? ` ${item.unit}` : ''}
+                {batch.expiresAt ? `, use by ${shortDate(batch.expiresAt)}` : ', no date'}
+              </li>
+            ))}
+          </ul>
+        ) : null}
 
         {/* Expiration warning — what to do about it, not just that it's red */}
         {showWarning && level.warning ? (
