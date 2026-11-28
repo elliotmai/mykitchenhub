@@ -1,0 +1,187 @@
+/* Settings: grouped navigation (a sidebar on wide screens, a scrolling row of
+   pills on phones) and one card per section. */
+
+.settings-page__intro {
+  color: var(--mkh-text-secondary);
+  margin: -0.75rem 0 var(--mkh-spacing-lg);
+}
+
+.settings-nav {
+  position: sticky;
+  top: var(--mkh-spacing-md);
+}
+
+.settings-nav__group + .settings-nav__group {
+  margin-top: var(--mkh-spacing-md);
+}
+
+.settings-nav__heading {
+  font-size: var(--mkh-font-size-tiny);
+  font-weight: var(--mkh-font-weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--mkh-text-muted);
+  padding: 0 var(--mkh-spacing-sm);
+  margin-bottom: var(--mkh-spacing-xs);
+}
+
+.settings-nav__item {
+  display: flex;
+  align-items: center;
+  gap: var(--mkh-spacing-sm);
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--mkh-spacing-sm) var(--mkh-spacing-sm);
+  border: 0;
+  border-radius: var(--mkh-radius-md);
+  background: transparent;
+  color: var(--mkh-text-primary);
+  text-align: left;
+  font-size: var(--mkh-font-size-small);
+}
+
+.settings-nav__item:hover {
+  background: var(--mkh-bg-hover);
+}
+
+.settings-nav__item:focus-visible {
+  outline: 2px solid var(--mkh-primary-active);
+  outline-offset: 1px;
+}
+
+.settings-nav__item[aria-current='true'] {
+  background: var(--mkh-primary);
+  font-weight: var(--mkh-font-weight-semibold);
+}
+
+.settings-nav__badge {
+  margin-left: auto;
+  font-size: var(--mkh-font-size-tiny);
+  color: var(--mkh-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-card {
+  border-color: var(--mkh-border-light);
+  border-radius: var(--mkh-radius-lg);
+}
+
+.settings-card__header {
+  background: var(--mkh-bg-card);
+  border-bottom: 1px solid var(--mkh-border-light);
+  padding: var(--mkh-spacing-lg) var(--mkh-spacing-lg) var(--mkh-spacing-md);
+}
+
+.settings-card__title {
+  display: flex;
+  align-items: center;
+  gap: var(--mkh-spacing-sm);
+  font-size: var(--mkh-font-size-lg);
+  font-weight: var(--mkh-font-weight-semibold);
+  margin: 0;
+}
+
+.settings-card__description {
+  margin: var(--mkh-spacing-xs) 0 0;
+  color: var(--mkh-text-secondary);
+  font-size: var(--mkh-font-size-small);
+}
+
+.settings-card__body {
+  padding: var(--mkh-spacing-md) var(--mkh-spacing-lg) var(--mkh-spacing-lg);
+}
+
+.settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--mkh-spacing-sm) var(--mkh-spacing-lg);
+  padding: var(--mkh-spacing-md) 0;
+}
+
+.settings-row + .settings-row {
+  border-top: 1px solid var(--mkh-border-light);
+}
+
+.settings-row--stacked {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.settings-row__title {
+  font-weight: var(--mkh-font-weight-semibold);
+}
+
+.settings-row__hint {
+  color: var(--mkh-text-secondary);
+  font-size: var(--mkh-font-size-small);
+  max-width: 38rem;
+}
+
+.settings-row__body {
+  margin-top: var(--mkh-spacing-xs);
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mkh-spacing-sm);
+  padding-top: var(--mkh-spacing-md);
+  margin-top: var(--mkh-spacing-sm);
+  border-top: 1px solid var(--mkh-border-light);
+}
+
+/* Phones: the groups become one scrolling row of pills above the card. */
+@media (max-width: 767.98px) {
+  .settings-nav {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    gap: var(--mkh-spacing-xs);
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--mkh-spacing-md));
+    padding: var(--mkh-spacing-sm) var(--mkh-spacing-md);
+    background: var(--mkh-bg-primary);
+    scrollbar-width: none;
+  }
+
+  .settings-nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .settings-nav__group {
+    display: contents;
+  }
+
+  .settings-nav__heading {
+    display: none;
+  }
+
+  .settings-nav__item {
+    flex: 0 0 auto;
+    width: auto;
+    border: 1px solid var(--mkh-border);
+    border-radius: var(--mkh-radius-full);
+    padding: var(--mkh-spacing-xs) var(--mkh-spacing-md);
+    background: var(--mkh-bg-card);
+    white-space: nowrap;
+  }
+
+  .settings-nav__badge {
+    margin-left: var(--mkh-spacing-xs);
+  }
+
+  .settings-card__header,
+  .settings-card__body {
+    padding-left: var(--mkh-spacing-md);
+    padding-right: var(--mkh-spacing-md);
+  }
+
+  .settings-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .settings-row__control {
+    justify-self: start;
+  }
+}

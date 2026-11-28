@@ -1,14 +1,137 @@
 // functions/src/mealPlan/fallbackPlan.js
-// The plan a cook still gets when Claude is unreachable — roadmap 7.2.
+// The library planner: a week of dinners picked from the household's own
+// recipes, with no AI involved.
 //
-// No API key configured, or the call failed: rather than an error page, this
-// builds a week from the same priority the AI is asked to follow — cook what is
-// about to go off, in the order it goes off — using only the recipe library.
+// This is the default "Plan my week". It reads every recipe, keeps the ones
+// that fit the cook's restrictions and the kinds of food they asked for, and
+// ranks them by how much of each recipe the kitchen already holds (Always
+// Have staples count as always in stock) and how much of what is about to go
+// off it would use. It is also what the cook gets when the AI is asked for and
+// cannot be reached.
 
-const { normalize } = require('./planContext');
+const { normalize, namesMatch } = require('./planContext');
 const { deriveShoppingList } = require('./parsePlan');
+const { makeFrom, stockKeys } = require('../board/homemade');
+const { ingredientKey } = require('../board/ingredientMeasure');
+const {
+  isDinner,
+  meetsRestrictions,
+  avoidsIngredients,
+  matchesKinds,
+  kindLabels,
+} = require('./options');
 
-/** Does this recipe break a restriction, allergy, or dislike? */
+/** Ingredients nobody keeps on an inventory list. */
+const ALWAYS_AVAILABLE = new Set([
+  'water',
+  'ice',
+  'ice cubes',
+  'boiling water',
+  'warm water',
+  'cold water',
+]);
+
+/**
+ * Index the kitchen once so each recipe can ask "do we have this, and is it
+ * about to go off?" A staple answers for its own name and every name it also
+ * covers.
+ */
+function makeStockLookup(inventory = []) {
+  const items = inventory.map((item) => ({
+    names: [item.normalized || normalize(item.name), ...(item.alsoCovers || [])].filter(Boolean),
+    inStock: item.alwaysHave === true || (Number(item.quantity) || 0) > 0,
+    daysUntilExpiry: item.alwaysHave === true ? null : (item.daysUntilExpiry ?? null),
+  }));
+  // What can be made from the kitchen (buttermilk from milk and a lemon)
+  // counts as on hand too — functions/src/board/homemade.js.
+  const keys = stockKeys(
+    inventory.filter((item) => item.alwaysHave === true || (Number(item.quantity) || 0) > 0)
+  );
+  const inStock = (key) => keys.has(key);
+  return (ingredient) => {
+    const name = ingredient.normalized || normalize(ingredient.name);
+    if (ALWAYS_AVAILABLE.has(name)) return { have: true, daysUntilExpiry: null };
+    const found = findItem(name);
+    if (found) return found;
+    const key = ingredientKey(name);
+    if (key && (keys.has(key) || makeFrom(key, inStock)))
+      return { have: true, daysUntilExpiry: null };
+    return { have: false };
+  };
+
+  function findItem(name) {
+    let best = null;
+    items.forEach((item) => {
+      if (!item.inStock || !item.names.some((n) => namesMatch(name, n))) return;
+      if (
+        !best ||
+        (item.daysUntilExpiry !== null &&
+          (best.daysUntilExpiry === null || item.daysUntilExpiry < best.daysUntilExpiry))
+      ) {
+        best = item;
+      }
+    });
+    return best ? { have: true, daysUntilExpiry: best.daysUntilExpiry } : null;
+  }
+}
+
+/** How much of this recipe the kitchen already holds, 0 to 1. */
+function coverage(recipe, lookup) {
+  const ingredients = recipe.ingredients || [];
+  if (!ingredients.length) return 0;
+  return ingredients.filter((i) => lookup(i).have).length / ingredients.length;
+}
+
+/**
+ * How useful is this recipe this week?
+ *
+ * Ingredients expiring sooner are worth the most; anything already in the
+ * kitchen counts too, since it saves a shop. Kept with its old signature for
+ * the callers that pass `expiring` and `inventory` separately.
+ */
+function scoreRecipe(recipe, expiring, inventory) {
+  const urgency = new Map(
+    expiring.map((item) => [item.normalized, Math.max(1, 8 - (item.daysUntilExpiry ?? 7))])
+  );
+  const urgencyByKey = new Map();
+  urgency.forEach((value, name) => {
+    const key = ingredientKey(name);
+    if (key) urgencyByKey.set(key, Math.max(value, urgencyByKey.get(key) ?? 0));
+  });
+  const stocked = new Set(inventory.map((item) => item.normalized));
+  const stock = stockKeys(inventory);
+  const inStock = (key) => stock.has(key);
+
+  return recipe.ingredients.reduce((score, ingredient) => {
+    if (urgency.has(ingredient.normalized)) return score + urgency.get(ingredient.normalized);
+    if (stocked.has(ingredient.normalized)) return score + 0.5;
+    if (stock.has(ingredientKey(ingredient.normalized))) return score + 0.5;
+    const made = makeFrom(ingredient.normalized, inStock, (key) => urgencyByKey.has(key));
+    if (!made) return score;
+    const rescue = Math.max(0, ...made.uses.map((key) => urgencyByKey.get(key) ?? 0));
+    return score + (rescue || 0.5);
+  }, 0);
+}
+
+/**
+ * The library planner's score: share of the recipe already in the kitchen
+ * (out of 10), plus what it rescues from going off, plus a nudge for family
+ * favourites, plus a little noise so planning twice gives a different week.
+ */
+function scoreForPlan(recipe, lookup, random = Math.random) {
+  const ingredients = recipe.ingredients || [];
+  let rescue = 0;
+  ingredients.forEach((ingredient) => {
+    const found = lookup(ingredient);
+    if (found.have && found.daysUntilExpiry !== null && found.daysUntilExpiry <= 7) {
+      rescue += Math.max(1, 8 - Math.max(found.daysUntilExpiry, 0));
+    }
+  });
+  const favourite = Math.min(Number(recipe.timesCooked) || 0, 5) * 0.3;
+  return coverage(recipe, lookup) * 10 + rescue + favourite + random() * 1.5;
+}
+
+/** Does this recipe break a restriction, allergy, or dislike written as free text? */
 function isExcluded(recipe, preferences) {
   const banned = [
     ...(preferences.dietaryRestrictions || []),
@@ -27,25 +150,6 @@ function isExcluded(recipe, preferences) {
   ];
 
   return banned.some((term) => haystack.some((value) => value.includes(term)));
-}
-
-/**
- * How useful is this recipe this week?
- *
- * Ingredients expiring sooner are worth more; anything already in the kitchen
- * counts for a little, since it saves a shop.
- */
-function scoreRecipe(recipe, expiring, inventory) {
-  const urgency = new Map(
-    expiring.map((item) => [item.normalized, Math.max(1, 8 - (item.daysUntilExpiry ?? 7))])
-  );
-  const stocked = new Set(inventory.map((item) => item.normalized));
-
-  return recipe.ingredients.reduce((score, ingredient) => {
-    if (urgency.has(ingredient.normalized)) return score + urgency.get(ingredient.normalized);
-    if (stocked.has(ingredient.normalized)) return score + 0.5;
-    return score;
-  }, 0);
 }
 
 /** Suggest cooking sessions for meals on different days sharing an ingredient. */
@@ -72,7 +176,9 @@ function deriveBatchCooking(entries) {
       title: `Prep ${name} once`,
       detail: `${name} is used in ${members
         .map((m) => m.recipeName)
-        .join(' and ')}. Do all the chopping on ${dates[0]} and the later meal comes together fast.`,
+        .join(
+          ' and '
+        )}. Do all the chopping on ${dates[0]} and the later meal comes together fast.`,
       entryDates: dates,
     });
   });
@@ -80,27 +186,74 @@ function deriveBatchCooking(entries) {
   return tips.slice(0, 3);
 }
 
+/** A recipe's ingredients scaled from what it serves to what the day needs. */
+function scaledIngredients(recipe, servings) {
+  const base = Number(recipe.servings) > 0 ? Number(recipe.servings) : servings;
+  const factor = servings / base;
+  return (recipe.ingredients || []).map((ingredient) => ({
+    ...ingredient,
+    quantity: Math.round((Number(ingredient.quantity) || 0) * factor * 100) / 100,
+  }));
+}
+
+const MAIN_PROTEINS = ['beef', 'pork', 'poultry', 'fish', 'shellfish', 'lamb', 'no meat'];
+const proteinOf = (recipe) =>
+  MAIN_PROTEINS.find((tag) => (recipe.tags || []).map(normalize).includes(tag)) || null;
+
 /**
- * Build a week without calling the API.
- *
- * @param {object} context - from collectPlanContext()
- * @returns {{ entries, shoppingList, batchCooking, notes }|null}
+ * The recipes the cook could be served this week, best first, and whether
+ * the kinds of food asked for had to be loosened to find any.
  */
-function buildFallbackPlan(context) {
-  const { openDays, expiring, inventory, preferences, recipes } = context;
-  if (!openDays.length) return null;
+function rankCandidates(context, random = Math.random) {
+  const { recipes, inventory, preferences } = context;
+  const { kinds = [], restrictions = [], avoid = [] } = context.options || {};
+  const lookup = makeStockLookup(inventory);
 
-  const servings = preferences.defaultServings || 2;
+  const allowed = recipes.filter(
+    (recipe) =>
+      isDinner(recipe) &&
+      meetsRestrictions(recipe, restrictions) &&
+      avoidsIngredients(recipe, avoid) &&
+      !isExcluded(recipe, preferences)
+  );
+  let pool = allowed.filter((recipe) => matchesKinds(recipe, kinds));
+  const loosenedKinds = kinds.length > 0 && pool.length === 0 && allowed.length > 0;
+  if (loosenedKinds) pool = allowed;
 
-  const candidates = recipes
-    .filter((recipe) => !isExcluded(recipe, preferences))
-    .map((recipe) => ({ recipe, score: scoreRecipe(recipe, expiring, inventory) }))
+  const ranked = pool
+    .map((recipe) => ({
+      recipe,
+      score: scoreForPlan(recipe, lookup, random),
+      coverage: coverage(recipe, lookup),
+    }))
     .sort((a, b) => b.score - a.score || a.recipe.name.localeCompare(b.recipe.name));
 
-  const entries = openDays.map((date, index) => {
-    const candidate = candidates[index % Math.max(candidates.length, 1)];
+  return { ranked, loosenedKinds, lookup };
+}
 
-    if (!candidate) {
+/**
+ * Build a week from the library.
+ *
+ * @param {object} context - from collectPlanContext()
+ * @param {object} [deps]
+ * @param {Function} [deps.random] - injected in tests
+ * @returns {{ entries, shoppingList, batchCooking, notes }|null}
+ */
+function buildFallbackPlan(context, { random = Math.random } = {}) {
+  const { openDays, expiring = [], inventory } = context;
+  if (!openDays.length) return null;
+
+  const servingsFor = (date) =>
+    context.servingsByDay?.[date] || context.preferences.defaultServings || 2;
+
+  const { ranked, loosenedKinds } = rankCandidates(context, random);
+
+  const used = new Set();
+  let previousProtein = null;
+  const entries = openDays.map((date, index) => {
+    const servings = servingsFor(date);
+
+    if (!ranked.length) {
       // No usable recipes at all — still give the cook a nudge toward the
       // ingredient that is about to be thrown away.
       const urgent = expiring[index % Math.max(expiring.length, 1)];
@@ -121,28 +274,64 @@ function buildFallbackPlan(context) {
             ]
           : [],
         batchGroup: null,
-        notes: 'Added without the AI planner.',
+        notes: 'No recipe in your library fits these choices.',
       };
     }
 
+    // Best recipe not used yet this week, nudged away from serving the same
+    // protein two nights running. Once the library runs out, repeats are fine.
+    if (used.size >= ranked.length) used.clear();
+    const fresh = ranked.filter(({ recipe }) => !used.has(recipe.id));
+    const pick =
+      fresh
+        .map((c) => ({
+          c,
+          s: c.score - (previousProtein && proteinOf(c.recipe) === previousProtein ? 2 : 0),
+        }))
+        .sort((a, b) => b.s - a.s)[0]?.c || fresh[0];
+    used.add(pick.recipe.id);
+    previousProtein = proteinOf(pick.recipe);
+
+    const percent = Math.round(pick.coverage * 100);
     return {
       date,
       mealType: 'dinner',
-      recipeId: candidate.recipe.id,
-      recipeName: candidate.recipe.name,
+      recipeId: pick.recipe.id,
+      recipeName: pick.recipe.name,
       servings,
-      usesIngredients: candidate.recipe.ingredients,
+      usesIngredients: scaledIngredients(pick.recipe, servings),
       batchGroup: null,
-      notes: '',
+      notes: percent > 0 ? `You have ${percent}% of the ingredients.` : '',
     };
   });
+
+  const notes = [
+    'Picked from your recipes, favouring what is already in your kitchen.',
+    loosenedKinds
+      ? `None of your recipes matched ${kindLabels(context.options.kinds).join(', ')}, so any kind of dinner was allowed.`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
   return {
     entries,
     shoppingList: deriveShoppingList(entries, inventory),
     batchCooking: deriveBatchCooking(entries),
-    notes: 'Built from what is expiring in your kitchen.',
+    notes,
   };
 }
 
-module.exports = { buildFallbackPlan, scoreRecipe, isExcluded, deriveBatchCooking };
+module.exports = {
+  buildFallbackPlan,
+  buildLibraryPlan: buildFallbackPlan,
+  rankCandidates,
+  makeStockLookup,
+  namesMatch,
+  coverage,
+  scoreRecipe,
+  scoreForPlan,
+  isExcluded,
+  deriveBatchCooking,
+  scaledIngredients,
+};

@@ -5,7 +5,6 @@
 // preferences, dietary restrictions, the HelloFresh schedule, and the recipes
 // available to cook.
 
-const RECIPE_LIMIT = 60;
 const EXPIRING_WITHIN_DAYS = 7;
 
 /** `YYYY-MM-DD` for a Date, in local time — the format meal plans use. */
@@ -44,6 +43,32 @@ const normalize = (value) =>
     .trim()
     .toLowerCase();
 
+const MIN_CONTAINMENT_LENGTH = 4;
+
+/** Crude singular, matching src/hooks/useRecipeSuggestions.js. */
+const singularize = (word) => {
+  if (word.length < 3) return word;
+  if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
+  if (/(ch|sh|ss|x|z)es$/.test(word)) return word.slice(0, -2);
+  if (word.endsWith('s') && !word.endsWith('ss')) return word.slice(0, -1);
+  return word;
+};
+
+/**
+ * Does a recipe ingredient refer to this kitchen item? The same three rules
+ * as ingredientMatchesItem in src/hooks/useRecipeSuggestions.js: equal, equal
+ * but for plural, or one contains the other (four letters or more, so "egg"
+ * never matches "eggplant").
+ */
+function namesMatch(ingredientName, itemName) {
+  const a = normalize(ingredientName);
+  const b = normalize(itemName);
+  if (!a || !b) return false;
+  if (a === b || singularize(a) === singularize(b)) return true;
+  if (a.length < MIN_CONTAINMENT_LENGTH || b.length < MIN_CONTAINMENT_LENGTH) return false;
+  return a.includes(b) || b.includes(a);
+}
+
 /** Firestore Timestamp, ISO string, or Date — all become a Date, or null. */
 const toDate = (value) => {
   if (!value) return null;
@@ -65,11 +90,13 @@ const docsOf = (snapshot) => (snapshot?.docs || []).map((d) => ({ id: d.id, ...d
 const readPreferences = (profile = {}) => {
   const prefs = profile.preferences || {};
   const dietary = prefs.dietary || {};
+  const mealPlan = prefs.mealPlan || {};
+  const servings = Number(mealPlan.defaultServings) || Number(prefs.defaultServings);
   return {
     dietaryRestrictions: prefs.dietaryRestrictions || dietary.restrictions || [],
     allergies: dietary.allergies || [],
     dislikedIngredients: prefs.dislikedIngredients || dietary.dislikes || [],
-    defaultServings: Number(prefs.defaultServings) > 0 ? Number(prefs.defaultServings) : 2,
+    defaultServings: servings > 0 ? servings : 2,
   };
 };
 
@@ -138,19 +165,25 @@ const readHelloFresh = (profile = {}, dayKeys = []) => {
 /**
  * Gather one user's planning context.
  *
+ * Every recipe in the library is read: the planner filters them by the
+ * cook's restrictions and kinds of food before anything is scored or sent to
+ * the AI, so a cap here would only hide recipes that fit.
+ *
  * @param {object} db      - firestore instance
  * @param {string} uid
  * @param {string} weekStart - `YYYY-MM-DD`
  * @param {number} days
+ * @param {Date}   [now]
+ * @param {object} [options] - from readOptions() (./options.js)
  */
-async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()) {
+async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date(), options = {}) {
   const dayKeys = weekDayKeys(weekStart, days);
   const userRef = db.collection('users').doc(uid);
 
   const [profileSnap, inventorySnap, recipesSnap, entriesSnap] = await Promise.all([
     userRef.get(),
     userRef.collection('inventory').get(),
-    db.collection('recipes').limit(RECIPE_LIMIT).get(),
+    db.collection('recipes').get(),
     userRef.collection('mealPlanEntries').get(),
   ]);
 
@@ -160,7 +193,10 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
     normalized: normalize(item.normalized || item.name),
     quantity: Number(item.quantity) || 0,
     unit: item.unit || '',
-    daysUntilExpiry: daysUntil(item.expiresAt, now),
+    // A staple ("Always Have") covers any amount and never expires.
+    alwaysHave: item.alwaysHave === true,
+    alsoCovers: Array.isArray(item.alsoCovers) ? item.alsoCovers.map(normalize) : [],
+    daysUntilExpiry: item.alwaysHave === true ? null : daysUntil(item.expiresAt, now),
   }));
 
   const expiring = inventory
@@ -173,6 +209,7 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
     servings: Number(recipe.servings) || 2,
     difficulty: recipe.difficulty || 'medium',
     tags: recipe.tags || [],
+    timesCooked: Number(recipe.timesCooked) || 0,
     prepTime: recipe.prepTime ?? null,
     cookTime: recipe.cookTime ?? null,
     ingredients: (recipe.ingredients || []).map((ingredient) => ({
@@ -209,12 +246,28 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
     ),
   ];
 
+  const preferences = readPreferences(profile);
+  const dayOptions = options.days || {};
+  const skippedDays = dayKeys.filter((key) => dayOptions[key]?.skip);
+  const openDays = dayKeys.filter((key) => !takenDays.includes(key) && !skippedDays.includes(key));
+  const fallbackServings = options.defaultServings || preferences.defaultServings;
+  const servingsByDay = Object.fromEntries(
+    dayKeys.map((key) => [key, dayOptions[key]?.servings || fallbackServings])
+  );
+
   return {
     weekStart,
     dayKeys,
-    openDays: dayKeys.filter((key) => !takenDays.includes(key)),
+    openDays,
     takenDays,
-    preferences: readPreferences(profile),
+    skippedDays,
+    servingsByDay,
+    options: {
+      kinds: options.kinds || [],
+      restrictions: options.restrictions || [],
+      avoid: options.avoid || [],
+    },
+    preferences: { ...preferences, defaultServings: fallbackServings },
     helloFresh,
     inventory,
     expiring,
@@ -236,10 +289,11 @@ module.exports = {
   startOfWeek,
   weekDayKeys,
   normalize,
+  namesMatch,
+  singularize,
   daysUntil,
   readPreferences,
   readHelloFresh,
   toWeekday,
-  RECIPE_LIMIT,
   EXPIRING_WITHIN_DAYS,
 };

@@ -13,7 +13,7 @@ import { CalendarPlus, ChefHat } from 'lucide-react';
 /**
  * RecipeSuggestions
  *
- * @param {Array}    suggestions   - [{ recipe, title, usesItems, matchCount }]
+ * @param {Array}    suggestions   - [{ recipe, title, usesItems, makes, matchCount }]
  * @param {boolean}  loading
  * @param {function} onAddToMealPlan - async (match) => { success, error }
  */
@@ -68,6 +68,11 @@ const RecipeSuggestions = ({ suggestions = [], loading = false, onAddToMealPlan 
                     <div className="text-muted small text-capitalize">
                       Uses {match.usesItems.map((item) => item.name).join(', ')}
                     </div>
+                    {(match.makes ?? []).map((made) => (
+                      <div key={made.makes} className="text-muted small" data-testid="make-from">
+                        Make {made.makes} from {made.uses.join(' + ')}
+                      </div>
+                    ))}
                     <Badge bg="secondary" className="mt-1">
                       {match.matchCount} expiring item{match.matchCount === 1 ? '' : 's'}
                     </Badge>

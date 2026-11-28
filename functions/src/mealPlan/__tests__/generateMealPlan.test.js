@@ -118,15 +118,25 @@ const modelPlan = (overrides = {}) => ({
 });
 
 /** An Anthropic client fake. Never talks to the network. */
-const fakeClient = (payload, options = {}) => ({
-  messages: {
-    create: jest.fn(async () => ({
-      model: options.model || MODEL,
-      stop_reason: options.stopReason || 'end_turn',
-      content: [{ type: 'text', text: typeof payload === 'string' ? payload : JSON.stringify(payload) }],
-    })),
-  },
-});
+const fakeClient = (payload, options = {}) => {
+  const respond = async () => ({
+    model: options.model || MODEL,
+    stop_reason: options.stopReason || 'end_turn',
+    content: [{ type: 'text', text: typeof payload === 'string' ? payload : JSON.stringify(payload) }],
+  });
+  const stream = jest.fn(() => ({ finalMessage: respond }));
+  return { beta: { messages: { stream } }, messages: { create: stream } };
+};
+
+/** A client whose call fails with `error`. */
+const failingClient = (error) => {
+  const stream = jest.fn(() => ({
+    finalMessage: async () => {
+      throw error;
+    },
+  }));
+  return { beta: { messages: { stream } }, messages: { create: stream } };
+};
 
 const run = (dbData, client, options = {}) =>
   generatePlanForUser({
@@ -134,6 +144,8 @@ const run = (dbData, client, options = {}) =>
     weekStart: WEEK_START,
     db: makeDb(dbData),
     client,
+    useAI: true,
+    random: () => 0,
     ...options,
   });
 
@@ -274,15 +286,18 @@ describe('buildPrompt', () => {
 
   it('states the priority order in the system prompt', () => {
     expect(SYSTEM_PROMPT).toMatch(/expire soonest/);
-    expect(SYSTEM_PROMPT).toMatch(/dietary restriction/i);
+    expect(SYSTEM_PROMPT).toMatch(/restriction and allergy without exception/i);
     expect(SYSTEM_PROMPT).toMatch(/batchGroup/);
+    expect(SYSTEM_PROMPT).toMatch(/new recipe/i);
   });
 
-  it('names the days to fill and the days to leave alone', () => {
-    const { user } = buildPrompt(context);
+  it('names the days to fill, with each day’s servings, and nothing else', () => {
+    const { user } = buildPrompt({ ...context, servingsByDay: { [DAYS[1]]: 4 } });
 
-    expect(user).toContain(DAYS.slice(1).join(', '));
-    expect(user).toMatch(new RegExp(`DAYS ALREADY TAKEN[^\\n]*${DAYS[0]}`));
+    expect(user).toContain(`${DAYS[1]} (4 servings)`);
+    expect(user).toContain(`${DAYS[2]} (3 servings)`);
+    expect(user).not.toContain(`${DAYS[0]} (`);
+    expect(user).toMatch(/Do not plan anything on any other day/);
   });
 
   it('leads with what is about to expire, and by when', () => {
@@ -290,18 +305,30 @@ describe('buildPrompt', () => {
     expect(user).toMatch(/Spinach \(2 bag, expires in 1 days\)/);
   });
 
-  it('passes the dietary restrictions, allergies and dislikes through', () => {
-    const { user } = buildPrompt(context);
+  it('passes the restrictions, allergies, dislikes and kinds of food through', () => {
+    const { user } = buildPrompt({
+      ...context,
+      options: { restrictions: ['no-pork', 'gluten-free'], kinds: ['italian'], avoid: ['olives'] },
+    });
 
-    expect(user).toMatch(/Dietary restrictions: vegetarian/);
+    expect(user).toMatch(/Restrictions: No pork, Gluten-free, vegetarian \(no pork, gluten-free\)/);
     expect(user).toMatch(/Allergies: peanuts/);
-    expect(user).toMatch(/Dislikes: cilantro/);
-    expect(user).toMatch(/Servings per meal: 3/);
+    expect(user).toMatch(/Leave out these ingredients: olives, cilantro/);
+    expect(user).toMatch(/Kinds of food wanted: Italian/);
   });
 
-  it('describes the HelloFresh schedule', () => {
-    const { user } = buildPrompt(context);
-    expect(user).toMatch(/HelloFresh is active with 3 meals per week/);
+  it('asks for about a third of the week as new recipes', () => {
+    const { user, newCount } = buildPrompt(context);
+    expect(newCount).toBe(2);
+    expect(user).toMatch(/include 2 new recipes/);
+  });
+
+  it('lists staples apart from the rest of the kitchen', () => {
+    const { user } = buildPrompt({
+      ...context,
+      inventory: [...context.inventory, { name: 'Olive oil', quantity: 1, unit: '', alwaysHave: true }],
+    });
+    expect(user).toMatch(/ALWAYS HAVE[^\n]*\n- Olive oil: always stocked/);
   });
 
   it('lists the recipe library with ids the model can copy back', () => {
@@ -310,11 +337,11 @@ describe('buildPrompt', () => {
   });
 
   it('says plainly when there is nothing expiring and no library', () => {
-    const { user } = buildPrompt({ ...context, expiring: [], recipes: [], inventory: [] });
+    const { user, newCount } = buildPrompt({ ...context, expiring: [], recipes: [], inventory: [] });
 
     expect(user).toMatch(/Nothing is close to expiring/);
-    expect(user).toMatch(/no saved recipes/);
-    expect(user).toMatch(/The kitchen is empty/);
+    expect(user).toMatch(/every dinner must be a new recipe/);
+    expect(newCount).toBe(context.openDays.length);
   });
 
   it('says "none" rather than leaving a restriction line blank', () => {
@@ -323,7 +350,7 @@ describe('buildPrompt', () => {
       preferences: { ...context.preferences, dietaryRestrictions: [], allergies: [] },
     });
 
-    expect(user).toMatch(/Dietary restrictions: none/);
+    expect(user).toMatch(/Restrictions: none/);
     expect(user).toMatch(/Allergies: none/);
   });
 });
@@ -635,13 +662,14 @@ describe('generatePlanForUser', () => {
 
     expect(client.messages.create).toHaveBeenCalledTimes(1);
     const request = client.messages.create.mock.calls[0][0];
-    expect(request.model).toBe('claude-opus-5');
+    expect(request.model).toBe('claude-opus-5-5');
+    expect(request.fallbacks).toBe('default');
     expect(request.output_config.format).toEqual({ type: 'json_schema', schema: PLAN_SCHEMA });
     expect(request.messages[0].content).toMatch(/Spinach/);
 
     expect(result.warning).toBeNull();
     expect(result.plan.degraded).toBe(false);
-    expect(result.plan.model).toBe('claude-opus-5');
+    expect(result.plan.model).toBe('claude-opus-5-5');
     expect(result.plan.entries).toHaveLength(7);
   });
 
@@ -682,9 +710,7 @@ describe('generatePlanForUser', () => {
   });
 
   it('falls back when the API call fails, without leaking the error to the caller', async () => {
-    const client = {
-      messages: { create: jest.fn(async () => { throw new Error('401 x-api-key sk-live-secret'); }) },
-    };
+    const client = failingClient(new Error('401 x-api-key sk-live-secret'));
     const result = await run(stocked, client);
 
     expect(result.warning).toBe(FAILED_WARNING);
@@ -827,10 +853,10 @@ describe('a response the model could not finish', () => {
 });
 
 describe('the API call is bounded by the function’s own deadline', () => {
-  it('gives up well inside the 120s the callable runs with', () => {
+  it('gives up well inside the 15 minutes a background function runs for', () => {
     // Left at the SDK default (10 minutes, two retries) a slow call outlives
-    // the function and the cook gets an error instead of the fallback plan.
-    expect(REQUEST_TIMEOUT_MS * (MAX_RETRIES + 1)).toBeLessThan(120000);
+    // the function and the cook is left waiting on a job that never finishes.
+    expect(REQUEST_TIMEOUT_MS * (MAX_RETRIES + 1)).toBeLessThan(14 * 60 * 1000);
   });
 
   it('hands those bounds to the client it builds', () => {

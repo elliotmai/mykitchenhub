@@ -198,13 +198,13 @@ describe('generating a plan', () => {
     fns.__callable('generateMealPlan').mockResolvedValue({ data: generated });
     const { user } = await renderBoard();
 
-    await user.click(screen.getByRole('button', { name: /Generate plan/ }));
+    await user.click(screen.getByRole('button', { name: /Plan my week/ }));
+    await user.click(await screen.findByRole('button', { name: /^Plan \d+ dinners?$/ }));
 
     await waitFor(() =>
-      expect(fns.__callable('generateMealPlan')).toHaveBeenCalledWith({
-        weekStart: WEEK_START,
-        days: 7,
-      })
+      expect(fns.__callable('generateMealPlan')).toHaveBeenCalledWith(
+        expect.objectContaining({ weekStart: WEEK_START, days: 7 })
+      )
     );
     expect(await screen.findByText('Your week is planned.')).toBeInTheDocument();
   });
@@ -218,7 +218,8 @@ describe('generating a plan', () => {
     });
     const { user } = await renderBoard();
 
-    await user.click(screen.getByRole('button', { name: /Generate plan/ }));
+    await user.click(screen.getByRole('button', { name: /Plan my week/ }));
+    await user.click(await screen.findByRole('button', { name: /^Plan \d+ dinners?$/ }));
 
     expect(await screen.findByText(/AI planner unavailable/)).toBeInTheDocument();
   });
@@ -227,12 +228,13 @@ describe('generating a plan', () => {
     fns.__failCallable('generateMealPlan', new Error('functions/unavailable'));
     const { user } = await renderBoard();
 
-    await user.click(screen.getByRole('button', { name: /Generate plan/ }));
+    await user.click(screen.getByRole('button', { name: /Plan my week/ }));
+    await user.click(await screen.findByRole('button', { name: /^Plan \d+ dinners?$/ }));
 
-    // The message shows in the page banner and in a toast.
+    // The message shows in the dialog and in the page banner.
     expect((await screen.findAllByText('functions/unavailable')).length).toBeGreaterThan(0);
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Generate plan/ })).not.toBeDisabled()
+      expect(screen.getByRole('button', { name: /^Plan \d+ dinners?$/ })).not.toBeDisabled()
     );
   });
 
@@ -417,7 +419,7 @@ describe('an empty kitchen', () => {
 
   it('offers to plan the week anyway', async () => {
     await renderBoard({ entries: [], inventory: [] });
-    expect(screen.getByRole('button', { name: /Generate plan/ })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /Plan my week/ })).toBeEnabled();
   });
 });
 

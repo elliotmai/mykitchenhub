@@ -110,3 +110,347 @@
     width: 100%;
   }
 }
+
+/* ── "Add a meal": the recipe picker ───────────────────────────────────────
+   Full screen on a phone, a large dialog on the fridge tablet. The day, meal,
+   search and chips sit at the top; the list scrolls; the footer always shows
+   what is about to be added, with servings and the Add button under a thumb. */
+
+.meal-pick-modal .modal-content {
+  overflow: hidden;
+}
+
+.meal-pick {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.meal-pick__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding-top: 0.75rem;
+}
+
+.meal-pick__body > * {
+  /* The body scrolls as a whole; nothing in it should be squeezed to fit. */
+  flex-shrink: 0;
+}
+
+.meal-pick__when {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  align-items: flex-start;
+}
+
+.meal-pick__day {
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.meal-pick__day input {
+  min-height: 44px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.meal-pick__meals {
+  display: flex;
+  flex: 1 1 18rem;
+  border: 1px solid var(--mkh-border);
+  border-radius: var(--mkh-radius-md, 0.5rem);
+  overflow: hidden;
+}
+
+.meal-pick__meal {
+  flex: 1 1 0;
+  min-height: 44px;
+  padding: 0 0.25rem;
+  border: 0;
+  border-left: 1px solid var(--mkh-border);
+  background: var(--mkh-bg-card);
+  color: var(--mkh-text-primary);
+  font-size: var(--mkh-font-size-small);
+}
+
+.meal-pick__meal:first-child {
+  border-left: 0;
+}
+
+.meal-pick__meal.is-on {
+  background: var(--mkh-primary);
+  font-weight: var(--mkh-font-weight-semibold, 600);
+}
+
+.meal-pick__search {
+  position: relative;
+}
+
+.meal-pick__search input {
+  min-height: 48px;
+  padding-left: 2.5rem;
+  padding-right: 2.75rem;
+  /* 16px or more, or iOS zooms the page when the box is tapped. */
+  font-size: 1rem;
+}
+
+.meal-pick__search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.meal-pick__search-icon {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--mkh-text-muted);
+  pointer-events: none;
+}
+
+.meal-pick__clear {
+  position: absolute;
+  right: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--mkh-text-secondary);
+}
+
+/* One row of chips per kind. On a phone a row scrolls sideways rather than
+   wrapping into a wall that pushes the recipes off the screen. */
+.meal-pick__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.meal-pick__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: 0 0 auto;
+  min-height: 34px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--mkh-border);
+  border-radius: 999px;
+  background: var(--mkh-bg-card);
+  color: var(--mkh-text-primary);
+  font-size: var(--mkh-font-size-small);
+  white-space: nowrap;
+}
+
+.meal-pick__chip.is-on {
+  background: var(--mkh-primary);
+  border-color: var(--mkh-primary-active);
+  font-weight: var(--mkh-font-weight-semibold, 600);
+}
+
+.meal-pick__chip--more {
+  border-style: dashed;
+  color: var(--mkh-text-secondary);
+}
+
+.meal-pick__results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.meal-pick__heading {
+  margin: 0 0 0.25rem;
+  font-size: var(--mkh-font-size-tiny, 0.75rem);
+  font-weight: var(--mkh-font-weight-semibold, 600);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mkh-text-secondary);
+}
+
+.meal-pick__link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--mkh-info-text);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: var(--mkh-font-size-small);
+}
+
+.meal-pick__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.meal-pick__row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--mkh-border-light);
+}
+
+.meal-pick__row.is-selected {
+  background: rgba(168, 213, 226, 0.35);
+  box-shadow: inset 3px 0 0 var(--mkh-primary-active);
+}
+
+.meal-pick__row--nested .meal-pick__main {
+  padding-left: 1.5rem;
+}
+
+.meal-pick__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.1rem;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--mkh-text-primary);
+}
+
+.meal-pick__name {
+  font-weight: var(--mkh-font-weight-medium, 500);
+  line-height: 1.25;
+}
+
+.meal-pick__meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: var(--mkh-font-size-tiny, 0.75rem);
+  color: var(--mkh-text-secondary);
+}
+
+.meal-pick__star {
+  flex: 0 0 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--mkh-text-muted);
+}
+
+.meal-pick__star.is-on {
+  color: var(--mkh-warning-text);
+}
+
+.meal-pick__footer {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.meal-pick__summary {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.25;
+  font-size: var(--mkh-font-size-small);
+}
+
+.meal-pick__summary-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meal-pick__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 0 0 auto;
+}
+
+.meal-pick__servings {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--mkh-border);
+  border-radius: var(--mkh-radius-md, 0.5rem);
+}
+
+.meal-pick__servings button {
+  width: 40px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  font-size: 1.25rem;
+  color: var(--mkh-text-primary);
+}
+
+.meal-pick__servings input {
+  width: 2.75rem;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  text-align: center;
+  font-size: 1rem;
+  -moz-appearance: textfield;
+}
+
+.meal-pick__servings input::-webkit-outer-spin-button,
+.meal-pick__servings input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.meal-pick__add {
+  min-height: 44px;
+  white-space: nowrap;
+}
+
+@media (max-width: 575.98px) {
+  .meal-pick__chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -1rem;
+    padding: 0 1rem 0.125rem;
+    scrollbar-width: none;
+  }
+
+  .meal-pick__chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .meal-pick__footer {
+    flex-wrap: wrap;
+  }
+
+  /* The footer already says "Tue 1 Dec · Dinner"; save the line. */
+  .meal-pick__day .form-text {
+    display: none;
+  }
+
+  .meal-pick__summary {
+    flex-basis: 100%;
+  }
+
+  .meal-pick__actions {
+    width: 100%;
+  }
+
+  .meal-pick__add {
+    flex: 1 1 auto;
+  }
+}
+
+/* The fridge tablet: a tall dialog, so the list has room. */
+@media (min-width: 576px) {
+  .meal-pick-modal .modal-dialog-scrollable .modal-content {
+    height: min(52rem, calc(100vh - 3.5rem));
+  }
+}

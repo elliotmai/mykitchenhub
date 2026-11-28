@@ -7,7 +7,8 @@
 // rule at write time.
 
 const { MEAL_TYPES } = require('./planSchema');
-const { isDayKey, normalize } = require('./planContext');
+const { meetsRestrictions, avoidsIngredients, clampServings } = require('./options');
+const { isDayKey, normalize, namesMatch } = require('./planContext');
 
 /** Pull JSON out of a response, tolerating a code fence or surrounding prose. */
 function extractJson(raw) {
@@ -84,7 +85,13 @@ function indexStock(inventory) {
 
 /** Recompute the shopping list rather than trusting the model's arithmetic. */
 function deriveShoppingList(entries, inventory = []) {
-  const onHandFor = indexStock(inventory);
+  const onHandFor = indexStock(inventory.filter((item) => item.alwaysHave !== true));
+  // Always Have staples cover any amount, so they never land on the list.
+  const stapleNames = inventory
+    .filter((item) => item.alwaysHave === true)
+    .flatMap((item) => [item.normalized || normalize(item.name), ...(item.alsoCovers || [])])
+    .filter(Boolean);
+  const isStaple = (name) => stapleNames.some((staple) => namesMatch(name, staple));
 
   const needed = new Map();
   entries.forEach((entry) => {
@@ -104,6 +111,15 @@ function deriveShoppingList(entries, inventory = []) {
 
   return [...needed.values()]
     .map((item) => {
+      if (isStaple(item.normalized)) {
+        return {
+          ...item,
+          quantity: Math.round(item.quantity * 100) / 100,
+          onHand: item.quantity,
+          haveInInventory: true,
+          staple: true,
+        };
+      }
       const onHand = onHandFor(item.normalized, item.unit);
       return {
         ...item,
@@ -113,6 +129,37 @@ function deriveShoppingList(entries, inventory = []) {
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name) || a.unit.localeCompare(b.unit));
+}
+
+/**
+ * A new recipe the model wrote out, tidied for saving to the library, or null
+ * when it is not complete enough to cook from.
+ */
+function cleanNewRecipe(entry) {
+  if (entry?.isNewRecipe === false) return null;
+  const raw = entry?.newRecipe;
+  if (!raw || typeof raw !== 'object') return null;
+  const ingredients = cleanIngredients(raw.ingredients);
+  const instructions = (Array.isArray(raw.instructions) ? raw.instructions : [])
+    .map((step) => String(step ?? '').trim())
+    .filter(Boolean);
+  if (!ingredients.length || !instructions.length) return null;
+  const minutes = (value) => Math.max(0, Math.min(Math.round(Number(value) || 0), 24 * 60));
+  return {
+    name: String(entry.recipeName ?? '').trim(),
+    description: String(raw.description ?? '').trim(),
+    ingredients,
+    instructions,
+    prepTime: minutes(raw.prepTime),
+    cookTime: minutes(raw.cookTime),
+    tags: [
+      ...new Set(
+        (Array.isArray(raw.tags) ? raw.tags : [])
+          .map((tag) => normalize(tag))
+          .filter((tag) => tag && tag.length <= 30)
+      ),
+    ].slice(0, 8),
+  };
 }
 
 /**
@@ -127,6 +174,7 @@ function parsePlan(raw, context) {
   if (!parsed || !Array.isArray(parsed.entries)) return null;
 
   const allowedDays = new Set(context.openDays);
+  const options = context.options || {};
   const knownRecipes = new Map(context.recipes.map((recipe) => [recipe.id, recipe]));
   const usedDays = new Set();
 
@@ -147,15 +195,32 @@ function parsePlan(raw, context) {
       // A named recipe the library does not have is the model inventing an id;
       // keep the meal, drop the dangling reference.
       const recipeId = knownRecipes.has(entry?.recipeId) ? entry.recipeId : null;
+      // The shortlist was already filtered, but the model could still name a
+      // library id it was never shown. Hold it to the same restrictions.
+      if (recipeId) {
+        const known = knownRecipes.get(recipeId);
+        if (
+          !meetsRestrictions(known, options.restrictions) ||
+          !avoidsIngredients(known, options.avoid)
+        ) {
+          return null;
+        }
+      }
+      const newRecipe = recipeId ? null : cleanNewRecipe(entry);
       const ingredients = cleanIngredients(entry?.usesIngredients);
       // A library recipe with no ingredient list yields undefined here, which
       // Firestore rejects on write — always hand back an array.
-      const fallbackIngredients = (recipeId ? knownRecipes.get(recipeId).ingredients : null) || [];
+      const fallbackIngredients =
+        (recipeId ? knownRecipes.get(recipeId).ingredients : newRecipe?.ingredients) || [];
 
-      const servings = Math.max(
-        1,
-        Math.round(Number(entry?.servings) || context.preferences.defaultServings || 2)
-      );
+      // The cook chose the servings for each day; the model does not get a say.
+      const chosen = context.servingsByDay?.[date];
+      const servings = chosen
+        ? clampServings(chosen)
+        : Math.max(
+            1,
+            Math.round(Number(entry?.servings) || context.preferences.defaultServings || 2)
+          );
 
       const batchGroup = String(entry?.batchGroup ?? '').trim();
 
@@ -168,6 +233,7 @@ function parsePlan(raw, context) {
         usesIngredients: ingredients.length ? ingredients : fallbackIngredients,
         batchGroup: batchGroup || null,
         notes: String(entry?.notes ?? '').trim(),
+        ...(newRecipe ? { newRecipe } : {}),
       };
     })
     .filter(Boolean)
@@ -195,4 +261,4 @@ function parsePlan(raw, context) {
   };
 }
 
-module.exports = { parsePlan, extractJson, deriveShoppingList, cleanIngredients };
+module.exports = { parsePlan, extractJson, deriveShoppingList, cleanIngredients, cleanNewRecipe };

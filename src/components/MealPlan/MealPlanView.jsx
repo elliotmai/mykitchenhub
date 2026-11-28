@@ -10,12 +10,15 @@ import useMealPlan, { fromDayKey, startOfWeek, toDayKey } from '../../hooks/useM
 import useShoppingList, { findDuplicateNames } from '../../hooks/useShoppingList';
 import { useShoppingListActions } from './useShoppingListActions';
 import { useToast } from '../Common';
+import { useAuth } from '../../hooks/useAuth';
 import { PageLoader } from '../Common/LoadingSpinner';
 import DayCard from './DayCard';
 import ScheduleMealModal from './ScheduleMealModal';
 import EditMealModal from './EditMealModal';
 import ShoppingList from './ShoppingList';
 import BatchCookingTips from './BatchCookingTips';
+import GeneratePlanModal from './GeneratePlanModal';
+import useMealPlanPrefs from '../../hooks/useMealPlanPrefs';
 import './MealPlan.css';
 
 /** "11 – 17 Aug" for the week header. */
@@ -71,6 +74,7 @@ const MealPlanView = () => {
     goToDate,
   } = useMealPlan();
 
+  const { user } = useAuth();
   const isThisWeek = weekStart === toDayKey(startOfWeek());
 
   // A meal added for a day in another week would vanish from the board, which
@@ -111,6 +115,8 @@ const MealPlanView = () => {
   const [editingEntry, setEditingEntry] = useState(null);
   const [busyEntryId, setBusyEntryId] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [showPlanner, setShowPlanner] = useState(false);
+  const { prefs: planPrefs } = useMealPlanPrefs();
 
   // Which typed items the week's meals also ask for. Not merged — see
   // findDuplicateNames and SCHEMA_DOCUMENTATION.md §8.
@@ -191,23 +197,20 @@ const MealPlanView = () => {
 
   const handleMove = useCallback((entry, dayKey) => moveEntryTo(entry.id, dayKey), [moveEntryTo]);
 
-  const handleGenerate = useCallback(async () => {
-    setNotice(null);
-    const result = await generatePlan();
-
-    if (!result.success) {
-      showError(result.error || 'Could not build a plan right now.');
-      return;
-    }
-
-    if (result.degraded || result.warning) {
-      setNotice(
-        result.warning ||
-          'Built this plan from what is in your kitchen — the AI planner is unavailable right now.'
-      );
-    }
-    showSuccess('Your week is planned.');
-  }, [generatePlan, showError, showSuccess]);
+  // "Plan my week" opens a dialog of choices; the dialog runs generatePlan
+  // and closes with its result.
+  const handlePlanned = useCallback(
+    (result) => {
+      setShowPlanner(false);
+      if (!result) return;
+      setNotice(result.degraded || result.warning ? result.warning || null : null);
+      const added = result.newRecipes
+        ? ` ${result.newRecipes} new ${result.newRecipes === 1 ? 'recipe was' : 'recipes were'} added to your recipes.`
+        : '';
+      showSuccess(`Your week is planned.${added}`);
+    },
+    [showSuccess]
+  );
 
   if (loading) return <PageLoader message="Loading your meal plan…" />;
 
@@ -267,11 +270,14 @@ const MealPlanView = () => {
         <Button
           variant="primary"
           className="meal-plan-header__generate d-flex align-items-center justify-content-center gap-2"
-          onClick={handleGenerate}
+          onClick={() => {
+            setNotice(null);
+            setShowPlanner(true);
+          }}
           disabled={generating}
         >
           {generating ? <Spinner animation="border" size="sm" /> : <Sparkles size={18} />}
-          {generating ? 'Planning…' : plan ? 'Regenerate plan' : 'Generate plan'}
+          {generating ? 'Planning…' : plan ? 'Plan again' : 'Plan my week'}
         </Button>
       </div>
 
@@ -329,6 +335,15 @@ const MealPlanView = () => {
         </Col>
       </Row>
 
+      <GeneratePlanModal
+        show={showPlanner}
+        onHide={handlePlanned}
+        onGenerate={generatePlan}
+        weekDays={weekDays}
+        entriesByDay={entriesByDay}
+        prefs={planPrefs}
+      />
+
       <EditMealModal
         show={Boolean(editingEntry)}
         onHide={() => setEditingEntry(null)}
@@ -341,7 +356,7 @@ const MealPlanView = () => {
         onHide={() => setAddDay(null)}
         onSave={handleScheduleMeal}
         date={addDay}
-        days={weekDays}
+        uid={user?.uid}
       />
     </div>
   );

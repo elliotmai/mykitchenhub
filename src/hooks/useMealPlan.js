@@ -17,6 +17,7 @@ import {
   updateDoc,
   deleteDoc,
   setDoc,
+  getDoc,
   query,
   where,
   orderBy,
@@ -31,6 +32,9 @@ import useInventory from './useInventory';
 import { friendlyError } from '../utils/firebaseErrors';
 import { isFarmSupplied } from '../utils/farmEggs';
 import { withRetry } from '../utils/retry';
+import { buildRecipeDocument } from './useRecipes';
+import { autoId } from '../backend/docModel';
+import { makeFrom } from '../utils/homemade';
 import {
   canonicalUnit,
   cleanIngredientName,
@@ -223,6 +227,10 @@ const foldAlternatives = (needed) => {
  */
 export const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys = []) => {
   const onHandFor = indexStock(inventoryItems);
+  const inStock = (key) => {
+    const held = onHandFor(key, '');
+    return held.alwaysHave === true || held.onHand > 0;
+  };
   const bought = new Set(boughtKeys);
 
   const needed = new Map();
@@ -262,13 +270,18 @@ export const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys 
     .map((item) => {
       const quantity = Math.round(item.quantity * 100) / 100;
       const { onHand, otherUnits, alwaysHave = false } = onHandFor(item.normalized, item.unit);
+      const covered = alwaysHave || (onHand >= quantity && quantity > 0);
+      // Not in the kitchen, but makeable from what is: buttermilk from milk
+      // and a lemon needs nothing bought (src/utils/homemade.js).
+      const made = covered || onHand > 0 ? null : makeFrom(item.normalized, inStock);
       return {
         ...item,
         quantity,
         onHand: alwaysHave ? quantity : onHand,
         otherUnits,
         alwaysHave,
-        haveInInventory: alwaysHave || (onHand >= quantity && quantity > 0),
+        haveInInventory: covered || Boolean(made),
+        ...(made ? { makeFrom: made.uses } : {}),
         bought: bought.has(item.key),
       };
     })
@@ -418,6 +431,77 @@ export const isWritableEntry = (entry) =>
  *     goToWeek, loading, error, generating,
  *   } = useMealPlan();
  */
+// ---------------------------------------------------------------------------
+// AI planning runs in the background
+// ---------------------------------------------------------------------------
+
+export const AI_JOB_POLL_MS = 4000;
+export const AI_JOB_TIMEOUT_MS = 8 * 60 * 1000;
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * Start /api/generateMealPlanAI and wait for the answer it writes to
+ * users/{uid}/mealPlanJobs/{jobId}. Resolves to { plan, warning } like the
+ * ordinary callable; throws when the job fails or never finishes.
+ */
+export async function runAIJob(
+  uid,
+  request,
+  { pollMs = AI_JOB_POLL_MS, timeoutMs = AI_JOB_TIMEOUT_MS } = {}
+) {
+  const jobId = autoId();
+  const jobRef = doc(db, 'users', uid, 'mealPlanJobs', jobId);
+  await httpsCallable(functions, 'generateMealPlanAI')({ ...request, jobId });
+
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    await wait(pollMs);
+    let snap = null;
+    try {
+      snap = await getDoc(jobRef);
+    } catch (err) {
+      // A dropped connection while waiting is not a failed plan; look again.
+      continue;
+    }
+    const job = snap?.exists?.() ? snap.data() : null;
+    if (job?.status === 'done') {
+      deleteDoc(jobRef).catch(() => {});
+      return job.result || {};
+    }
+    if (job?.status === 'failed') {
+      deleteDoc(jobRef).catch(() => {});
+      throw new Error(job.error || 'The AI could not plan the week. Try again.');
+    }
+  }
+  throw new Error('The AI is taking too long. Try again, or plan without new recipes.');
+}
+
+/** Save a recipe the AI wrote into the library. Resolves to its id. */
+export async function saveNewRecipe(uid, entry) {
+  const recipe = entry.newRecipe || {};
+  const payload = {
+    ...buildRecipeDocument(
+      {
+        name: recipe.name || entry.recipeName,
+        ingredients: recipe.ingredients,
+        instructions: recipe.instructions,
+        tags: [...(recipe.tags || []), 'ai suggested'],
+        servings: entry.servings,
+        prepTime: recipe.prepTime || null,
+        cookTime: recipe.cookTime || null,
+        difficulty: 'easy',
+      },
+      'ai-generated'
+    ),
+    description: recipe.description || '',
+    createdAt: serverTimestamp(),
+    createdBy: uid,
+  };
+  const ref = await addDoc(collection(db, 'recipes'), payload);
+  return ref?.id ?? null;
+}
+
 const useMealPlan = () => {
   const { user } = useAuth();
   const { items: inventoryItems, updateItem } = useInventory();
@@ -730,103 +814,142 @@ const useMealPlan = () => {
   );
 
   /**
-   * Ask the AI for a week (7.2), then persist it through the normal rules.
+   * Plan the week ("Plan my week"), then persist it through the normal rules.
    *
-   * The Cloud Function only generates — the client writes — so a plan is
-   * subject to exactly the same validation as one built by hand, and a
-   * regeneration replaces only the meals the AI put there.
+   * `choices` is what the cook picked in the dialog: { days: { 'YYYY-MM-DD':
+   * { servings, skip } }, kinds, restrictions, avoid, defaultServings, useAI }.
+   *
+   * Without useAI the plan comes straight back from /api/generateMealPlan,
+   * picked from the household's recipes. With it, /api/generateMealPlanAI runs
+   * in the background (a Claude call outlasts an ordinary function) and its
+   * answer is collected from users/{uid}/mealPlanJobs/{jobId}.
+   *
+   * The functions only generate — the client writes — so a plan is subject to
+   * exactly the same validation as one built by hand, and a regeneration
+   * replaces only the meals a previous generation put on the days it plans.
    */
-  const generatePlan = useCallback(async () => {
-    if (!user?.uid) return { success: false, error: 'Not authenticated' };
+  const generatePlan = useCallback(
+    async (choices = {}, { onProgress, pollMs } = {}) => {
+      if (!user?.uid) return { success: false, error: 'Not authenticated' };
 
-    setGenerating(true);
-    setError(null);
+      setGenerating(true);
+      setError(null);
+      const progress = (message) => onProgress?.(message);
 
-    try {
-      const callable = httpsCallable(functions, 'generateMealPlan');
-      // Retried on a transient failure — roadmap 9.3. Generating a week costs
-      // a Claude call and the cook is watching a spinner for it; giving up on
-      // a dropped connection means paying for it twice, by hand.
-      //
-      // Safe because the callable only *returns* a plan. Everything that
-      // writes — deleting the previous generation, adding the new entries —
-      // happens below, after this has settled, so a second attempt cannot
-      // double up anything.
-      const response = await withRetry(() => callable({ weekStart, days: 7 }));
-      const result = response?.data || {};
-      const generated = result.plan;
-      // The function validates its own output, but this client is what actually
-      // writes — so anything the rules would reject is dropped here rather than
-      // failing the whole batch on one bad meal.
-      const writable = (generated?.entries || []).filter(isWritableEntry);
+      try {
+        const request = { weekStart, days: 7, choices };
+        let result;
+        if (choices.useAI) {
+          progress('Asking the AI for new recipes. This usually takes a minute or two.');
+          result = await runAIJob(user.uid, request, pollMs ? { pollMs } : undefined);
+        } else {
+          progress('Picking from your recipes…');
+          const callable = httpsCallable(functions, 'generateMealPlan');
+          // Retried on a transient failure — roadmap 9.3. Safe because the
+          // callable only *returns* a plan; everything that writes happens
+          // below, after this has settled.
+          const response = await withRetry(() => callable(request));
+          result = response?.data || {};
+        }
 
-      if (!writable.length) {
+        const generated = result.plan;
+        // The function validates its own output, but this client is what actually
+        // writes — so anything the rules would reject is dropped here rather than
+        // failing the whole batch on one bad meal.
+        const writable = (generated?.entries || []).filter(isWritableEntry);
+
+        if (!writable.length) {
+          setGenerating(false);
+          const message = result?.warning || 'The planner did not return any meals. Try again.';
+          setError(message);
+          return { success: false, error: message };
+        }
+
+        // New recipes the AI wrote go into the library first, so each meal
+        // links to a recipe the cook can open, cook from and keep.
+        const newRecipes = writable.filter((entry) => entry.newRecipe && !entry.recipeId);
+        if (newRecipes.length) progress('Saving the new recipes…');
+        const savedIds = await Promise.all(
+          newRecipes.map((entry) => saveNewRecipe(user.uid, entry).catch(() => null))
+        );
+        newRecipes.forEach((entry, i) => {
+          entry.recipeId = savedIds[i];
+        });
+
+        // Replace only what a previous generation put on the days planned now.
+        const plannedDays = new Set(writable.map((entry) => entry.date));
+        const previous = entries.filter(
+          (entry) =>
+            entry.source === 'ai' &&
+            entry.planId === weekStart &&
+            entry.status !== 'cooked' &&
+            plannedDays.has(entry.date)
+        );
+        await Promise.all(
+          previous.map((entry) =>
+            deleteDoc(doc(db, 'users', user.uid, 'mealPlanEntries', entry.id))
+          )
+        );
+
+        await Promise.all(
+          writable.map((entry) =>
+            addDoc(collection(db, 'users', user.uid, 'mealPlanEntries'), {
+              date: entry.date,
+              mealType: MEAL_TYPES.includes(entry.mealType) ? entry.mealType : 'dinner',
+              recipeId: entry.recipeId ?? null,
+              recipeName: String(entry.recipeName).trim(),
+              servings: Math.max(1, Math.round(Number(entry.servings) || 2)),
+              status: 'planned',
+              source: 'ai',
+              createdAt: serverTimestamp(),
+              cookedAt: null,
+              usesIngredients: entry.usesIngredients || [],
+              batchGroup: entry.batchGroup ?? null,
+              notes: entry.notes || '',
+              planId: weekStart,
+            })
+          )
+        );
+
+        // `createdAt` is immutable once the week exists — the rules compare it
+        // against the stored value on every update, so re-stamping it here would
+        // make regenerating a plan fail. Only a brand new week carries one.
+        const planPatch = {
+          weekStart,
+          source: 'ai',
+          status: 'active',
+          generatedAt: serverTimestamp(),
+          model: generated.model ?? null,
+          degraded: Boolean(generated.degraded),
+          shoppingList: generated.shoppingList || [],
+          batchCooking: generated.batchCooking || [],
+          notes: generated.notes || '',
+        };
+        if (!plan) planPatch.createdAt = serverTimestamp();
+
+        await setDoc(doc(db, 'users', user.uid, 'mealPlans', weekStart), planPatch, {
+          merge: true,
+        });
+
         setGenerating(false);
-        const message = result?.warning || 'The planner did not return any meals. Try again.';
+        return {
+          success: true,
+          warning: result?.warning || null,
+          degraded: Boolean(generated.degraded),
+          planned: writable.length,
+          newRecipes: newRecipes.filter((entry) => entry.recipeId).length,
+          notes: generated.notes || '',
+        };
+      } catch (err) {
+        console.error('Error generating meal plan:', err);
+        setGenerating(false);
+        const message = err?.message || 'Could not generate a plan right now.';
         setError(message);
         return { success: false, error: message };
       }
-
-      // Replace only what a previous generation put on the board.
-      const previous = entries.filter(
-        (entry) => entry.source === 'ai' && entry.planId === weekStart && entry.status !== 'cooked'
-      );
-      await Promise.all(
-        previous.map((entry) => deleteDoc(doc(db, 'users', user.uid, 'mealPlanEntries', entry.id)))
-      );
-
-      await Promise.all(
-        writable.map((entry) =>
-          addDoc(collection(db, 'users', user.uid, 'mealPlanEntries'), {
-            date: entry.date,
-            mealType: MEAL_TYPES.includes(entry.mealType) ? entry.mealType : 'dinner',
-            recipeId: entry.recipeId ?? null,
-            recipeName: String(entry.recipeName).trim(),
-            servings: Math.max(1, Math.round(Number(entry.servings) || 2)),
-            status: 'planned',
-            source: 'ai',
-            createdAt: serverTimestamp(),
-            cookedAt: null,
-            usesIngredients: entry.usesIngredients || [],
-            batchGroup: entry.batchGroup ?? null,
-            notes: entry.notes || '',
-            planId: weekStart,
-          })
-        )
-      );
-
-      // `createdAt` is immutable once the week exists — the rules compare it
-      // against the stored value on every update, so re-stamping it here would
-      // make regenerating a plan fail. Only a brand new week carries one.
-      const planPatch = {
-        weekStart,
-        source: 'ai',
-        status: 'active',
-        generatedAt: serverTimestamp(),
-        model: generated.model ?? null,
-        degraded: Boolean(generated.degraded),
-        shoppingList: generated.shoppingList || [],
-        batchCooking: generated.batchCooking || [],
-        notes: generated.notes || '',
-      };
-      if (!plan) planPatch.createdAt = serverTimestamp();
-
-      await setDoc(doc(db, 'users', user.uid, 'mealPlans', weekStart), planPatch, { merge: true });
-
-      setGenerating(false);
-      return {
-        success: true,
-        warning: result?.warning || null,
-        degraded: Boolean(generated.degraded),
-      };
-    } catch (err) {
-      console.error('Error generating meal plan:', err);
-      setGenerating(false);
-      const message = err?.message || 'Could not generate a plan right now.';
-      setError(message);
-      return { success: false, error: message };
-    }
-  }, [user?.uid, weekStart, entries, plan]);
+    },
+    [user?.uid, weekStart, entries, plan]
+  );
 
   /**
    * Tick a line the week's meals produced off the list, or put it back.
