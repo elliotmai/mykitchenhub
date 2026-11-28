@@ -155,6 +155,19 @@ describe('building the timeline', () => {
     ]);
   });
 
+  it('dresses the salad just before it goes out, not before the other plates', () => {
+    const salad = {
+      id: 'salad',
+      name: 'Green Salad',
+      instructions: ['Whisk the dressing.', 'Toss the salad with the dressing.'],
+    };
+    const plan = buildTimeline([stew, potatoes, salad], SERVE);
+    const toss = plan.tasks.find((t) => t.text.startsWith('Toss the salad'));
+    const plate = plan.tasks.find((t) => t.text === 'Plate the green salad');
+    expect(plate.start - toss.end).toBe(0);
+    expect(plan.warnings).toEqual([]);
+  });
+
   it('copes with nothing to cook', () => {
     expect(buildTimeline([], SERVE)).toMatchObject({ tasks: [], startAt: null, firstWait: null });
     expect(buildTimeline([{ name: 'Takeout' }], SERVE).tasks).toEqual([]);

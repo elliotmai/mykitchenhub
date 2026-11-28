@@ -89,7 +89,6 @@
 .cook-timeline__step time {
   font-variant-numeric: tabular-nums;
   font-weight: var(--mkh-font-weight-semibold);
-  white-space: nowrap;
 }
 
 .cook-timeline__what {

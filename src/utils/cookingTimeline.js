@@ -286,8 +286,12 @@ export const buildTimeline = (recipes = [], serveAt, { cooks = 1, burners = 4 } 
 
   while (cursor.some((c) => c.next >= 0)) {
     const open = cursor.filter((c) => c.next >= 0);
-    // Latest finish first; ties to the dish that holds worst.
-    open.sort((a, b) => b.latest - a.latest || a.dish.hold - b.dish.hold);
+    // Latest finish first; ties to the dish that holds worst. A dish that
+    // cannot wait gets its last cooking step ahead of other dishes' plating,
+    // so the salad is dressed just before it goes out, not twenty minutes early.
+    const urgency = (c) =>
+      c.latest + (c.next === c.dish.tasks.length - 2 ? Math.max(0, 20 - c.dish.hold) : 0);
+    open.sort((a, b) => urgency(b) - urgency(a) || a.dish.hold - b.dish.hold);
     const c = open[0];
     const task = { ...c.dish.tasks[c.next], recipeKey: c.dish.key, recipeName: c.dish.name };
     // "Overnight" is done by the morning of the meal, not just before it.
