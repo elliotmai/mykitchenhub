@@ -30,6 +30,7 @@ Rules:
 - Use the day keys exactly as given, in YYYY-MM-DD form, and the servings given for that day.
 - A day marked "this day also" has extra restrictions (a guest, say) that apply to that day's dinner on top of the household's. The shortlist was not filtered for them, so check its tags: a recipe tagged beef, pork, poultry, fish, shellfish or lamb has that meat, and a "-free" tag shown means the recipe is free of it.
 - For a library pick, set isNewRecipe to false, copy its id into recipeId, and leave newRecipe's lists empty and its times 0.
+- Every dinner is a complete meal: a main with its protein or substance, plus whatever it needs to be a plate (pasta, rice, bread, a vegetable). Never a sauce, dressing, dip, spice blend, bread or side on its own. If a sauce is worth using, make it part of a full dish, such as chicken alfredo with broccoli rather than "Alfredo".
 - For a new recipe, set isNewRecipe to true and recipeId to "", and fill newRecipe: a one-sentence description, every ingredient with a quantity and unit for the day's servings, numbered-step instructions (one step per string, no numbers), prep and cook minutes, and a few lowercase tags such as the cuisine and "main".
 - usesIngredients lists what the meal uses, scaled to the day's servings, so the kitchen's inventory can be updated when it is cooked.
 - batchGroup is a short lowercase slug shared by meals on different days that can be prepped in one session, or "".

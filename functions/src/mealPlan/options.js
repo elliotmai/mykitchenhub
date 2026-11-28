@@ -83,6 +83,34 @@ const NOT_A_DINNER = [
 ];
 const MEAL_TAGS = ['main', 'soup', 'salad', 'pasta', 'casserole', 'pizza', 'slow cooker'];
 
+/**
+ * Parts of a meal rather than a meal: never a dinner on their own, whatever
+ * else they are tagged. "Alfredo" is tagged pasta as well as sauce, and a
+ * plan that serves a bowl of sauce is no plan.
+ */
+const COMPONENT_TAGS = [
+  'sauce',
+  'dressing',
+  'condiment',
+  'spread',
+  'dip',
+  'marinade',
+  'seasoning',
+  'frosting',
+  'relish',
+  'pickles',
+  'baking mix',
+  'canning',
+  'drink',
+  'cocktail',
+  'alcohol',
+  'non-food',
+  'dog treat',
+];
+/** The same, read from the name, for recipes nobody has tagged. */
+const COMPONENT_NAME =
+  /\b(sauce|dressing|vinaigrette|gravy|glaze|marinade|rub|seasoning|spice blend|spice mix|frosting|icing|syrup|aioli|relish|stock|broth)$/i;
+
 const MAX_SERVINGS = 20;
 const DEFAULT_SERVINGS = 2;
 
@@ -144,6 +172,12 @@ const tagsOf = (recipe) => new Set((recipe.tags || []).map(clean));
 /** Is this recipe something you'd serve as dinner? */
 function isDinner(recipe) {
   const tags = tagsOf(recipe);
+  // Someone said it is a main ("Flank Steak Marinade", meant as the steak).
+  if (tags.has('main')) return true;
+  if (COMPONENT_TAGS.some((tag) => tags.has(tag))) return false;
+  // "Pork Chops with Mustard Sauce" is a meal; "Mustard Sauce" is not.
+  const name = String(recipe.name || '').trim();
+  if (COMPONENT_NAME.test(name) && !/\b(with|and|&|over|in)\b/i.test(name)) return false;
   if (MEAL_TAGS.some((tag) => tags.has(tag))) return true;
   return !NOT_A_DINNER.some((tag) => tags.has(tag));
 }

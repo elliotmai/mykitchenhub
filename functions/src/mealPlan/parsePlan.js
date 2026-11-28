@@ -7,7 +7,7 @@
 // rule at write time.
 
 const { MEAL_TYPES } = require('./planSchema');
-const { meetsRestrictions, avoidsIngredients, clampServings } = require('./options');
+const { meetsRestrictions, avoidsIngredients, clampServings, isDinner } = require('./options');
 const { isDayKey, normalize, namesMatch } = require('./planContext');
 
 /** Pull JSON out of a response, tolerating a code fence or surrounding prose. */
@@ -200,6 +200,7 @@ function parsePlan(raw, context) {
       if (recipeId) {
         const known = knownRecipes.get(recipeId);
         if (
+          !isDinner(known) ||
           !meetsRestrictions(known, [
             ...(options.restrictions || []),
             ...(context.restrictionsByDay?.[date] || []),

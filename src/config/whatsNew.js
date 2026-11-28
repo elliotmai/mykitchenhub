@@ -14,6 +14,14 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.28.3',
+    date: 'November 2026',
+    items: [
+      '\u{1F37D}\uFE0F Having a guest one night? In Plan my week, tap Restriction under that day to add something like no beef just for that dinner, on top of the week\u2019s restrictions.',
+      '\u{1F35D} Planned dinners are always whole meals now. Sauces, dressings, seasonings and the like are no longer picked as a dinner on their own.',
+    ],
+  },
+  {
     version: '2026.11.28.2',
     date: 'November 2026',
     items: [
