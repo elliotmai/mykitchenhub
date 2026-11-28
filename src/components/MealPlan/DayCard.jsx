@@ -13,7 +13,7 @@
 // preview is the keyboard and touch path to the same thing.
 
 import React, { useState } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { Check, Clock, Plus } from 'lucide-react';
 
 import { mealTypeLabel, MealTypeIcon, entrySourceNote } from './mealDisplay';
 
@@ -117,6 +117,8 @@ export const MealTile = ({ entry, recipe, onOpen, onCook, busy }) => {
  * @param {function} onCook     - (entry) => void
  * @param {function} onDropMeal - (entryId, dayKey) => void
  * @param {string}   busyEntryId - the one meal whose "Cooked" write is in flight
+ * @param {function} [onTimeline] - (day, recipes) => void, opens the cooking
+ *                                 timeline; shown when a meal still to cook has steps
  */
 const DayCard = ({
   day,
@@ -127,6 +129,7 @@ const DayCard = ({
   onCook,
   onDropMeal,
   busyEntryId = null,
+  onTimeline,
 }) => {
   const [dragOver, setDragOver] = useState(false);
 
@@ -152,6 +155,11 @@ const DayCard = ({
   };
 
   const empty = entries.length === 0;
+  // The recipes still to cook today that have steps to plan.
+  const toCook = entries
+    .filter((entry) => entry.status !== 'cooked' && entry.status !== 'skipped' && entry.recipeId)
+    .map((entry) => recipesById?.get?.(entry.recipeId))
+    .filter((recipe) => recipe && recipe.instructions && recipe.instructions.length);
 
   return (
     <section
@@ -199,6 +207,17 @@ const DayCard = ({
           <Plus size={16} aria-hidden="true" />
           <span>{empty ? 'Add a meal' : 'Add'}</span>
         </button>
+        {onTimeline && toCook.length > 0 && (
+          <button
+            type="button"
+            className="meal-day__timeline"
+            onClick={() => onTimeline(day, toCook)}
+            aria-label={`Plan the cooking for ${day.label} ${day.dayOfMonth}`}
+          >
+            <Clock size={16} aria-hidden="true" />
+            <span>Timeline</span>
+          </button>
+        )}
       </div>
     </section>
   );

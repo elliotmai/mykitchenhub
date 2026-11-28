@@ -17,6 +17,7 @@ import DayCard from './DayCard';
 import MealPreviewSheet from './MealPreviewSheet';
 import { useRecipeLibrary } from './recipeLibrary';
 import ScheduleMealModal, { ingredientsForServings } from './ScheduleMealModal';
+import CookingTimeline from './CookingTimeline';
 import EditMealModal from './EditMealModal';
 import ShoppingList from './ShoppingList';
 import BatchCookingTips from './BatchCookingTips';
@@ -121,6 +122,8 @@ const MealPlanView = () => {
   const [notice, setNotice] = useState(null);
   const [showPlanner, setShowPlanner] = useState(false);
   const [openEntryId, setOpenEntryId] = useState(null);
+  // The day whose cooking timeline is open: { day, recipes }.
+  const [timeline, setTimeline] = useState(null);
   // The recipe library, for photos, cooking times and the preview.
   const library = useRecipeLibrary(true);
   const openEntry = useMemo(
@@ -363,6 +366,7 @@ const MealPlanView = () => {
               onCook={handleCook}
               onDropMeal={moveEntryTo}
               busyEntryId={busyEntryId}
+              onTimeline={(day, recipes) => setTimeline({ day, recipes })}
             />
           ))}
         </div>
@@ -378,6 +382,22 @@ const MealPlanView = () => {
           <BatchCookingTips tips={batchTips} />
         </aside>
       </div>
+
+      <CookingTimeline
+        show={Boolean(timeline)}
+        onHide={() => setTimeline(null)}
+        dayKey={timeline?.day.key}
+        dayLabel={
+          timeline
+            ? fromDayKey(timeline.day.key).toLocaleDateString(undefined, {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+              })
+            : ''
+        }
+        recipes={timeline?.recipes || []}
+      />
 
       <MealPreviewSheet
         entry={openEntry}
