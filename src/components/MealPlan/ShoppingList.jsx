@@ -1,6 +1,7 @@
 // src/components/MealPlan/ShoppingList.jsx
 // What the week's meals still need from the shop — roadmap 7.1 — plus the
-// things a cook asked for that no recipe did.
+// things a cook asked for that no recipe did, and a cart for what is already
+// picked up.
 //
 // Two kinds of row, from two different places, deliberately not merged:
 //
@@ -13,17 +14,21 @@
 //             Survives a reload and the week rolling over, and can be ticked
 //             off.
 //
-// Both kinds have a checkbox and both land in "In the trolley" once ticked.
+// Ticking either kind moves it to the Cart. From the cart, one tap (or "Add
+// all to kitchen") writes it to the inventory with a sensible location and
+// amount (src/utils/putAway.js), and the line leaves the list for good.
 
 import React, { useMemo, useState } from 'react';
-import { Badge, Button, Card, Form, Spinner } from 'react-bootstrap';
-import { Check, Pencil, Plus, ShoppingCart, X } from 'lucide-react';
+import { Button, Form, Spinner } from 'react-bootstrap';
+import { Check, ChevronDown, PackagePlus, Pencil, Plus, ShoppingCart, X } from 'lucide-react';
 
 import { amountLabel } from '../../hooks/useShoppingList';
 import { groupByStoreSection } from '../../config/storeSections';
 import { ingredientKey } from '../../utils/ingredientMeasure';
+import { locationName } from '../../utils/putAway';
 import { NO_STORE, groupByStore } from '../../stores/storeLogic';
 import StoreBar, { StoreSelect } from '../../stores/StoreBar';
+import './ShoppingList.css';
 
 // Re-exported because the fridge board renders the same rows from the same
 // helper: one definition, two surfaces.
@@ -53,14 +58,21 @@ export const stockNote = (item) => {
   return notes.length ? notes.join(' · ') : null;
 };
 
-const SMALL = { fontSize: 'var(--mkh-font-size-small)' };
-const TINY = { fontSize: 'var(--mkh-font-size-tiny)', color: 'var(--mkh-text-muted)' };
-const NOTE_INDENT = { ...TINY, marginLeft: '1.65rem' };
+const TickBox = ({ checked, disabled, onChange, label }) => (
+  <Form.Check
+    type="checkbox"
+    // mkh-tickbox: this box has no <label> bound to it — the item name beside
+    // it is a span — so the box itself has to meet the 44px floor.
+    className="flex-shrink-0 mkh-tickbox sl-tick"
+    checked={checked}
+    disabled={disabled}
+    onChange={onChange}
+    aria-label={label}
+  />
+);
 
 /** Keeps a row's text lined up with the checkboxes when it cannot be ticked. */
-const TickSpacer = () => (
-  <span aria-hidden="true" style={{ display: 'inline-block', width: '1.15rem', flexShrink: 0 }} />
-);
+const TickSpacer = () => <span aria-hidden="true" className="sl-tick-spacer" />;
 
 /**
  * One thing a cook typed in themselves.
@@ -68,16 +80,11 @@ const TickSpacer = () => (
  * Bucketed by its own `status`, never by `haveInInventory` — a manual item has
  * no needed-versus-on-hand comparison behind it, so it does not carry that
  * field at all.
- */
-/**
- * Editing happens in place rather than in a modal.
  *
- * The edit is nearly always a small correction — a typo, a wrong number — made
- * while looking at the row next to it. A dialog would cover the rest of the
- * list to change one word, and on a phone it would cover all of it.
+ * Editing happens in place rather than in a modal: the edit is nearly always a
+ * small correction made while looking at the row next to it.
  */
 const ManualRow = ({ item, duplicate, busy, onToggleBought, onRemove, onEdit, storeControl }) => {
-  const bought = item.status === 'bought';
   const amount = amountLabel(item);
 
   const [editing, setEditing] = useState(false);
@@ -87,8 +94,8 @@ const ManualRow = ({ item, duplicate, busy, onToggleBought, onRemove, onEdit, st
   const [saving, setSaving] = useState(false);
 
   const startEditing = () => {
-    // Seeded from the item each time it opens, not held across closes: the row
-    // may have changed underneath from another device since the last edit.
+    // Seeded from the item each time it opens: the row may have changed
+    // underneath from another device since the last edit.
     setDraftName(item.name);
     setDraftQuantity(String(item.quantity ?? ''));
     setDraftUnit(item.unit ?? '');
@@ -105,15 +112,14 @@ const ManualRow = ({ item, duplicate, busy, onToggleBought, onRemove, onEdit, st
       unit: draftUnit,
     });
     setSaving(false);
-    // Left open on failure so the correction is not lost — the toast says what
-    // went wrong and the words are still there to fix.
+    // Left open on failure so the correction is not lost.
     if (result?.success) setEditing(false);
   };
 
   if (editing) {
     return (
-      <li style={SMALL}>
-        <Form onSubmit={save} className="d-flex flex-column gap-1">
+      <li className="sl-row sl-row--editing">
+        <Form onSubmit={save} className="sl-edit">
           <Form.Control
             size="sm"
             value={draftName}
@@ -121,7 +127,7 @@ const ManualRow = ({ item, duplicate, busy, onToggleBought, onRemove, onEdit, st
             onChange={(event) => setDraftName(event.target.value)}
             aria-label={`Name for ${item.name}`}
           />
-          <div className="d-flex gap-1">
+          <div className="sl-edit__line">
             <Form.Control
               size="sm"
               type="number"
@@ -130,7 +136,7 @@ const ManualRow = ({ item, duplicate, busy, onToggleBought, onRemove, onEdit, st
               value={draftQuantity}
               onChange={(event) => setDraftQuantity(event.target.value)}
               aria-label={`How many ${item.name}`}
-              style={{ maxWidth: '4.5rem' }}
+              className="sl-qty"
             />
             <Form.Control
               size="sm"
@@ -165,60 +171,51 @@ const ManualRow = ({ item, duplicate, busy, onToggleBought, onRemove, onEdit, st
   }
 
   return (
-    <li style={SMALL}>
-      <div className="d-flex align-items-baseline gap-2">
-        <Form.Check
-          type="checkbox"
-          // mkh-tickbox: this box has no <label> bound to it — the item name
-          // beside it is a span — so unlike the settings toggles there is
-          // nothing else to tap and the box itself has to meet the 44px floor.
-          className="flex-shrink-0 mkh-tickbox"
-          checked={bought}
-          disabled={busy}
-          onChange={() => onToggleBought(item, !bought)}
-          aria-label={bought ? `Put ${item.name} back on the list` : `Tick ${item.name} off`}
-        />
-        <span
-          className={`text-capitalize flex-grow-1${bought ? ' text-muted' : ''}`}
-          style={bought ? { textDecoration: 'line-through' } : undefined}
-        >
-          {item.name}
-        </span>
-        {amount && <span className="text-muted text-nowrap">{amount}</span>}
+    <li className="sl-row">
+      <TickBox
+        checked={false}
+        disabled={busy}
+        onChange={() => onToggleBought(item, true)}
+        label={`Tick ${item.name} off`}
+      />
+      <div className="sl-row__body">
+        <div className="sl-row__line">
+          <span className="sl-row__name">{item.name}</span>
+          {amount && <span className="sl-row__amount">{amount}</span>}
+        </div>
+        {item.notes && <div className="sl-row__note">{item.notes}</div>}
+        {item.recipeName && <div className="sl-row__note">for {item.recipeName}</div>}
+        {duplicate && (
+          // Shown, not merged. The two quantities come from different places
+          // and one of them is a guess, so the cook decides which they meant.
+          <div className="sl-row__note">this week&rsquo;s meals need it too</div>
+        )}
+      </div>
+      <div className="sl-row__tools">
         {storeControl}
         {onEdit && (
           <Button
             variant="link"
             size="sm"
-            className="p-0 text-muted flex-shrink-0 d-flex align-items-center"
+            className="sl-icon-btn"
             disabled={busy}
             onClick={startEditing}
             aria-label={`Edit ${item.name}`}
           >
-            <Pencil size={13} />
+            <Pencil size={14} />
           </Button>
         )}
         <Button
           variant="link"
           size="sm"
-          className="p-0 text-muted flex-shrink-0 d-flex align-items-center"
+          className="sl-icon-btn"
           disabled={busy}
           onClick={() => onRemove(item)}
           aria-label={`Remove ${item.name}`}
         >
-          <X size={13} />
+          <X size={14} />
         </Button>
       </div>
-
-      {item.notes && <div style={NOTE_INDENT}>{item.notes}</div>}
-      {item.recipeName && <div style={NOTE_INDENT}>for {item.recipeName}</div>}
-
-      {duplicate && !bought && (
-        // Shown, not merged. The two quantities come from different places and
-        // one of them is a guess, so summing them would produce a number that is
-        // wrong in both units — the cook decides which one they meant.
-        <div style={NOTE_INDENT}>this week&rsquo;s meals need it too</div>
-      )}
     </li>
   );
 };
@@ -228,35 +225,133 @@ const ManualRow = ({ item, duplicate, busy, onToggleBought, onRemove, onEdit, st
  * (`onToggle`); the tick is stored on the week, not on a document of its own.
  */
 const DerivedRow = ({ item, busy, onToggle, storeControl }) => {
-  const bought = item.bought === true;
-  const note = bought ? null : stockNote(item);
+  const note = stockNote(item);
   const amount = amountLabel(item);
 
   return (
-    <li style={SMALL}>
-      <div className="d-flex align-items-baseline gap-2">
-        {onToggle ? (
-          <Form.Check
-            type="checkbox"
-            className="flex-shrink-0 mkh-tickbox"
-            checked={bought}
-            disabled={busy}
-            onChange={() => onToggle(item, !bought)}
-            aria-label={bought ? `Put ${item.name} back on the list` : `Tick ${item.name} off`}
-          />
-        ) : (
-          <TickSpacer />
-        )}
-        <span
-          className={`text-capitalize flex-grow-1${bought ? ' text-muted' : ''}`}
-          style={bought ? { textDecoration: 'line-through' } : undefined}
-        >
-          {item.name}
-        </span>
-        {amount && <span className="text-muted text-nowrap">{amount}</span>}
-        {storeControl}
+    <li className="sl-row">
+      {onToggle ? (
+        <TickBox
+          checked={false}
+          disabled={busy}
+          onChange={() => onToggle(item, true)}
+          label={`Tick ${item.name} off`}
+        />
+      ) : (
+        <TickSpacer />
+      )}
+      <div className="sl-row__body">
+        <div className="sl-row__line">
+          <span className="sl-row__name">{item.name}</span>
+          {amount && <span className="sl-row__amount">{amount}</span>}
+        </div>
+        {note && <div className="sl-row__note">{note}</div>}
       </div>
-      {note && <div style={NOTE_INDENT}>{note}</div>}
+      {storeControl && <div className="sl-row__tools">{storeControl}</div>}
+    </li>
+  );
+};
+
+/**
+ * One line in the cart: already picked up, not yet in the kitchen.
+ *
+ * Shows where it will go and how much, both defaulted, so "Add" is usually
+ * one tap. "Change" opens the amount, unit and place for the odd one that
+ * needs it, in the row itself.
+ */
+const CartRow = ({ line, putAway, busy, onPutBack, onAdd }) => {
+  const { row } = line;
+  const defaults = putAway ? putAway.defaultsFor(row) : null;
+  const [draft, setDraft] = useState(null);
+  const chosen = { ...(defaults || {}), ...(draft || {}) };
+  const locations = putAway?.locations || [];
+  const where = locations.find((location) => location.id === chosen.locationId);
+  const amount = amountLabel(defaults ? { quantity: chosen.quantity, unit: chosen.unit } : row);
+
+  return (
+    <li className="sl-row sl-row--cart">
+      <TickBox
+        checked
+        disabled={busy}
+        onChange={onPutBack}
+        label={`Put ${row.name} back on the list`}
+      />
+      <div className="sl-row__body">
+        <div className="sl-row__line">
+          <span className="sl-row__name">{row.name}</span>
+          {amount && <span className="sl-row__amount">{amount}</span>}
+        </div>
+        {defaults && !draft && (
+          <div className="sl-row__note">
+            {defaults.topUp ? 'Tops up what you have' : 'Goes'}
+            {where ? `${defaults.topUp ? ' in' : ' to'} ${locationName(where)}` : ''}
+            {' · '}
+            <button
+              type="button"
+              className="sl-link"
+              onClick={() =>
+                setDraft({
+                  quantity: chosen.quantity,
+                  unit: chosen.unit,
+                  locationId: chosen.locationId,
+                })
+              }
+              aria-label={`Change how ${row.name} goes in your kitchen`}
+            >
+              Change
+            </button>
+          </div>
+        )}
+        {defaults && draft && (
+          <div className="sl-edit__line sl-cart-edit">
+            <Form.Control
+              size="sm"
+              type="number"
+              min="0"
+              step="any"
+              value={draft.quantity}
+              onChange={(event) => setDraft({ ...draft, quantity: event.target.value })}
+              aria-label={`How much ${row.name} to add`}
+              className="sl-qty"
+            />
+            <Form.Control
+              size="sm"
+              value={draft.unit}
+              onChange={(event) => setDraft({ ...draft, unit: event.target.value })}
+              placeholder="unit"
+              aria-label={`Unit for ${row.name}`}
+              className="sl-unit"
+            />
+            <Form.Select
+              size="sm"
+              value={draft.locationId || ''}
+              onChange={(event) => setDraft({ ...draft, locationId: event.target.value })}
+              aria-label={`Where ${row.name} goes`}
+            >
+              {locations.map((location) => (
+                <option key={location.id} value={location.id}>
+                  {locationName(location)}
+                </option>
+              ))}
+            </Form.Select>
+          </div>
+        )}
+      </div>
+      {putAway && (
+        <div className="sl-row__tools">
+          <Button
+            size="sm"
+            variant="outline-secondary"
+            className="sl-add-btn"
+            disabled={busy || putAway.puttingAway}
+            onClick={() => onAdd(draft || {})}
+            aria-label={`Add ${row.name} to kitchen`}
+          >
+            <PackagePlus size={15} aria-hidden="true" />
+            <span className="sl-add-btn__text">Add</span>
+          </Button>
+        </div>
+      )}
     </li>
   );
 };
@@ -277,6 +372,8 @@ const rowKey = (item) => item.key ?? item.id ?? `${item.normalized} ${item.unit}
  * @param {function} onClearBought   () => Promise
  * @param {function} onToggleDerived (item, bought) => Promise — ticks a derived
  *                                   row; without it derived rows have no box
+ * @param {object}   putAway         from usePutAway(): adds cart lines to the
+ *                                   inventory; without it the cart has no Add
  *
  * The manual half renders only when `onAddItem` is supplied, so a caller that
  * wants the derived list alone still gets exactly what it always did.
@@ -292,6 +389,8 @@ const ShoppingList = ({
   onEditItem,
   onClearBought,
   onToggleDerived,
+  putAway = null,
+  headingLevel = 2,
   stores = null,
   storeOf = () => NO_STORE,
   usualStore = () => null,
@@ -299,8 +398,8 @@ const ShoppingList = ({
   onAddStore,
   onRemoveStore,
 }) => {
-  // Shopping by store (Let's Eat's way): read the list store by store, or
-  // just one store's part of it, and send each line to the store you buy it at.
+  // Shopping by store: read the list store by store, or just one store's part
+  // of it, and send each line to the store you buy it at.
   const byStores = Array.isArray(stores);
   const [groupBy, setGroupBy] = useState('aisle');
   const [storeFilter, setStoreFilter] = useState('');
@@ -338,14 +437,15 @@ const ShoppingList = ({
   const boughtManual = manualItems.filter((item) => item.status === 'bought');
 
   const outstanding = toBuy.length + pendingManual.length;
+  const cart = [
+    ...boughtManual.map((row) => ({ row, manual: true })),
+    ...boughtDerived.map((row) => ({ row, manual: false })),
+  ];
+  const total = outstanding + cart.length;
 
   // One list of errands, grouped the way the shop is laid out. Manual and
-  // derived rows sit together inside an aisle: standing in front of the dairy
-  // fridge, where a line came from is not the question — "milk" is one errand
-  // whether a recipe asked for it or the cook did.
-  //
-  // Only pending rows are grouped. Bought and already-have rows keep their own
-  // sections below, because they are answers to different questions.
+  // derived rows sit together inside an aisle: "milk" is one errand whether a
+  // recipe asked for it or the cook did.
   const manualIds = new Set(pendingManual.map((item) => item.id));
   const aisles = useMemo(() => {
     const rows = [...pendingManual, ...toBuy].filter(
@@ -366,6 +466,13 @@ const ShoppingList = ({
       />
     ) : null;
   const isEmpty = items.length === 0 && manualItems.length === 0;
+  // Aisle and cart headings sit one level under the list's own.
+  const Sub = `h${Math.min(headingLevel + 1, 6)}`;
+
+  const putBack = (line) =>
+    line.manual ? onToggleBought(line.row, false) : toggleDerived?.(line.row, false);
+  const busyLine = (line) =>
+    line.manual ? busyItemId === line.row.id : busyDerivedKey === line.row.key;
 
   const handleAdd = async (event) => {
     event.preventDefault();
@@ -386,223 +493,221 @@ const ShoppingList = ({
   };
 
   return (
-    <Card className="shadow-sm h-100" style={{ borderRadius: 'var(--mkh-radius-lg)' }}>
-      <Card.Body className="p-3">
-        <div className="d-flex align-items-center gap-2 mb-2">
-          <ShoppingCart size={18} />
-          <span className="fw-semibold">Shopping list</span>
-          <Badge bg="secondary" className="ms-auto">
-            {outstanding}
-          </Badge>
+    <section className="sl" aria-label="Shopping list">
+      <header className="sl-head">
+        <ShoppingCart size={20} aria-hidden="true" className="sl-head__icon" />
+        {React.createElement(`h${headingLevel}`, { className: 'sl-head__title' }, 'Shopping list')}
+        <span className="sl-head__count">
+          {outstanding}
+          <span className="visually-hidden"> to buy</span>
+        </span>
+      </header>
+
+      {total > 0 && (
+        <div className="sl-progress">
+          <div className="sl-progress__bar" aria-hidden="true">
+            <span style={{ width: `${Math.round((cart.length / total) * 100)}%` }} />
+          </div>
+          <span className="sl-progress__text">
+            {cart.length} of {total} in the cart
+          </span>
         </div>
+      )}
 
-        {canAdd && (
-          <Form onSubmit={handleAdd} className="mb-3">
-            <Form.Control
-              size="sm"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              placeholder="Anything else? e.g. batteries"
-              aria-label="Add something to the shopping list"
-              className="mb-1"
-            />
-            <div className="d-flex gap-1">
-              <Form.Control
-                size="sm"
-                type="number"
-                min="0"
-                step="any"
-                value={quantity}
-                onChange={(event) => setQuantity(event.target.value)}
-                placeholder="qty"
-                aria-label="How many (optional)"
-                style={{ maxWidth: '4.5rem' }}
-              />
-              <Form.Control
-                size="sm"
-                value={unit}
-                onChange={(event) => setUnit(event.target.value)}
-                placeholder="unit"
-                aria-label="Unit"
-              />
-              {byStores && stores.length > 0 && (
-                <Form.Select
-                  size="sm"
-                  value={newStore}
-                  onChange={(event) => setNewStore(event.target.value)}
-                  aria-label="Store for the new item"
-                  style={{ maxWidth: '9rem' }}
-                >
-                  <option value="">Usual store</option>
-                  {stores.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </Form.Select>
-              )}
-              <Button
-                type="submit"
-                size="sm"
-                variant="outline-secondary"
-                className="d-flex align-items-center gap-1 flex-shrink-0"
-                disabled={!name.trim() || adding}
-              >
-                {adding ? <Spinner animation="border" size="sm" /> : <Plus size={14} />}
-                Add
-              </Button>
-            </div>
-          </Form>
-        )}
-
-        {byStores && (
-          <StoreBar
-            stores={stores}
-            groupBy={groupBy}
-            onGroupBy={setGroupBy}
-            storeFilter={storeFilter}
-            onStoreFilter={setStoreFilter}
-            onAddStore={onAddStore}
-            onRemoveStore={onRemoveStore}
+      {canAdd && (
+        <Form onSubmit={handleAdd} className="sl-add">
+          <Form.Control
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Add an item"
+            aria-label="Add something to the shopping list"
+            className="sl-add__name"
           />
-        )}
+          <Form.Control
+            type="number"
+            min="0"
+            step="any"
+            value={quantity}
+            onChange={(event) => setQuantity(event.target.value)}
+            placeholder="qty"
+            aria-label="How many (optional)"
+            className="sl-add__qty"
+          />
+          <Form.Control
+            value={unit}
+            onChange={(event) => setUnit(event.target.value)}
+            placeholder="unit"
+            aria-label="Unit"
+            className="sl-add__unit"
+          />
+          {byStores && stores.length > 0 && (
+            <Form.Select
+              value={newStore}
+              onChange={(event) => setNewStore(event.target.value)}
+              aria-label="Store for the new item"
+              className="sl-add__store"
+            >
+              <option value="">Usual store</option>
+              {stores.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </Form.Select>
+          )}
+          <Button
+            type="submit"
+            variant="primary"
+            className="sl-add__btn"
+            disabled={!name.trim() || adding}
+          >
+            {adding ? <Spinner animation="border" size="sm" /> : <Plus size={16} />}
+            Add
+          </Button>
+        </Form>
+      )}
 
-        {isEmpty ? (
-          <p className="text-muted mb-0" style={SMALL}>
-            {canAdd
-              ? 'Add meals to the week and everything they need shows up here — or type anything else you need above.'
-              : 'Add meals to the week and everything they need shows up here.'}
-          </p>
-        ) : (
-          <>
-            {outstanding === 0 ? (
-              <p className="text-muted mb-2" style={SMALL}>
-                {items.length > 0 && covered.length === items.length
-                  ? 'Your kitchen already has everything this week needs.'
-                  : 'Nothing left to buy.'}
-              </p>
-            ) : (
-              <div className="d-flex flex-column gap-2">
-                {aisles.map((aisle) => (
-                  <section key={aisle.key} aria-labelledby={`aisle-${aisle.key}`}>
-                    <h4
-                      id={`aisle-${aisle.key}`}
-                      className="text-muted mb-1"
-                      style={{
-                        fontSize: 'var(--mkh-font-size-tiny)',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.06em',
-                      }}
-                    >
-                      {aisle.label}
-                    </h4>
-                    <ul className="list-unstyled mb-0 d-flex flex-column gap-1">
-                      {aisle.items.map((item) =>
-                        manualIds.has(item.id) ? (
-                          <ManualRow
-                            key={rowKey(item)}
-                            item={item}
-                            duplicate={duplicateNames.has(
-                              ingredientKey(item.normalized || item.name)
-                            )}
-                            busy={busyItemId === item.id}
-                            onToggleBought={onToggleBought}
-                            onRemove={onRemoveItem}
-                            onEdit={onEditItem}
-                            storeControl={storeControl(item)}
-                          />
-                        ) : (
-                          <DerivedRow
-                            key={rowKey(item)}
-                            item={item}
-                            busy={busyDerivedKey === item.key}
-                            onToggle={toggleDerived}
-                            storeControl={storeControl(item)}
-                          />
-                        )
-                      )}
-                    </ul>
-                  </section>
-                ))}
-              </div>
-            )}
+      {byStores && (
+        <StoreBar
+          stores={stores}
+          groupBy={groupBy}
+          onGroupBy={setGroupBy}
+          storeFilter={storeFilter}
+          onStoreFilter={setStoreFilter}
+          onAddStore={onAddStore}
+          onRemoveStore={onRemoveStore}
+        />
+      )}
 
-            {(boughtManual.length > 0 || boughtDerived.length > 0) && (
-              <div className="mt-3">
-                <div className="d-flex align-items-center gap-2 mb-1">
-                  <span
-                    className="text-muted"
-                    style={{ fontSize: 'var(--mkh-font-size-tiny)', textTransform: 'uppercase' }}
-                  >
-                    In the trolley
-                  </span>
-                  {boughtManual.length > 0 && (
-                    // Clears typed items only. A ticked meal line stays here
-                    // until the meal is cooked or the week ends — clearing it
-                    // would put it straight back on the list.
-                    <Button
-                      variant="link"
-                      size="sm"
-                      className="p-0 ms-auto"
-                      style={{ fontSize: 'var(--mkh-font-size-tiny)' }}
-                      onClick={onClearBought}
-                    >
-                      Clear
-                    </Button>
-                  )}
-                </div>
-                <ul className="list-unstyled mb-0 d-flex flex-column gap-1">
-                  {boughtManual.map((item) => (
-                    <ManualRow
-                      key={rowKey(item)}
-                      item={item}
-                      duplicate={false}
-                      busy={busyItemId === item.id}
-                      onToggleBought={onToggleBought}
-                      onRemove={onRemoveItem}
-                    />
-                  ))}
-                  {boughtDerived.map((item) => (
-                    <DerivedRow
-                      key={rowKey(item)}
-                      item={item}
-                      busy={busyDerivedKey === item.key}
-                      onToggle={toggleDerived}
-                    />
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {covered.length > 0 && (
-              <div className="mt-3">
-                <div
-                  className="text-muted mb-1"
-                  style={{ fontSize: 'var(--mkh-font-size-tiny)', textTransform: 'uppercase' }}
+      {isEmpty ? (
+        <p className="sl-empty">
+          {canAdd
+            ? 'Add meals to the week and everything they need shows up here, or type anything else you need above.'
+            : 'Add meals to the week and everything they need shows up here.'}
+        </p>
+      ) : (
+        <>
+          {outstanding === 0 ? (
+            <p className="sl-empty">
+              {items.length > 0 && covered.length === items.length
+                ? 'Your kitchen already has everything this week needs.'
+                : 'Nothing left to buy.'}
+            </p>
+          ) : (
+            <div className="sl-aisles">
+              {aisles.map((aisle) => (
+                <section
+                  key={aisle.key}
+                  className="sl-aisle"
+                  aria-labelledby={`aisle-${aisle.key}`}
                 >
-                  Already in your kitchen
-                </div>
-                <ul className="list-unstyled mb-0 d-flex flex-column gap-1">
-                  {covered.map((item) => (
-                    <li
-                      key={rowKey(item)}
-                      className="d-flex align-items-center gap-1 text-muted"
-                      style={SMALL}
-                    >
-                      <Check size={13} />
-                      <span className="text-capitalize">{item.name}</span>
-                      {item.makeFrom?.length > 0 && (
-                        <span data-testid="make-from">· make from {item.makeFrom.join(' + ')}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                  <Sub id={`aisle-${aisle.key}`} className="sl-aisle__title">
+                    {aisle.label}
+                  </Sub>
+                  <ul className="sl-rows">
+                    {aisle.items.map((item) =>
+                      manualIds.has(item.id) ? (
+                        <ManualRow
+                          key={rowKey(item)}
+                          item={item}
+                          duplicate={duplicateNames.has(
+                            ingredientKey(item.normalized || item.name)
+                          )}
+                          busy={busyItemId === item.id}
+                          onToggleBought={onToggleBought}
+                          onRemove={onRemoveItem}
+                          onEdit={onEditItem}
+                          storeControl={storeControl(item)}
+                        />
+                      ) : (
+                        <DerivedRow
+                          key={rowKey(item)}
+                          item={item}
+                          busy={busyDerivedKey === item.key}
+                          onToggle={toggleDerived}
+                          storeControl={storeControl(item)}
+                        />
+                      )
+                    )}
+                  </ul>
+                </section>
+              ))}
+            </div>
+          )}
+
+          {cart.length > 0 && (
+            <section className="sl-cart" aria-labelledby="sl-cart-title">
+              <div className="sl-cart__head">
+                <Sub id="sl-cart-title" className="sl-cart__title">
+                  Cart <span className="sl-cart__count">{cart.length}</span>
+                </Sub>
+                {boughtManual.length > 0 && onClearBought && (
+                  // Takes typed items off without adding them anywhere. A
+                  // ticked meal line stays until it is added or the week ends.
+                  <Button variant="link" size="sm" className="sl-link" onClick={onClearBought}>
+                    Clear
+                  </Button>
+                )}
+                {putAway && (
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    className="sl-cart__all"
+                    disabled={putAway.puttingAway}
+                    onClick={() => putAway.putAway(cart)}
+                  >
+                    {putAway.puttingAway ? (
+                      <Spinner animation="border" size="sm" />
+                    ) : (
+                      <PackagePlus size={15} aria-hidden="true" />
+                    )}
+                    {cart.length === 1 ? 'Add to kitchen' : 'Add all to kitchen'}
+                  </Button>
+                )}
               </div>
-            )}
-          </>
-        )}
-      </Card.Body>
-    </Card>
+              {putAway && (
+                <p className="sl-cart__hint">
+                  Home with the shopping? Add it to your kitchen and it leaves the list.
+                </p>
+              )}
+              <ul className="sl-rows">
+                {cart.map((line) => (
+                  <CartRow
+                    key={rowKey(line.row)}
+                    line={line}
+                    putAway={putAway}
+                    busy={busyLine(line)}
+                    onPutBack={() => putBack(line)}
+                    onAdd={(draft) => putAway.putAway([{ ...line, draft }])}
+                  />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {covered.length > 0 && (
+            <details className="sl-have">
+              <summary className="sl-have__summary">
+                <ChevronDown size={16} aria-hidden="true" className="sl-have__chevron" />
+                Already in your kitchen
+                <span className="sl-have__count">{covered.length}</span>
+              </summary>
+              <ul className="sl-have__list">
+                {covered.map((item) => (
+                  <li key={rowKey(item)} className="sl-have__item">
+                    <Check size={14} aria-hidden="true" />
+                    <span>{item.name}</span>
+                    {item.makeFrom?.length > 0 && (
+                      <span data-testid="make-from">· make from {item.makeFrom.join(' + ')}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </>
+      )}
+    </section>
   );
 };
 

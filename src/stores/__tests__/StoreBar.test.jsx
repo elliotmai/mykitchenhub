@@ -45,7 +45,7 @@ const renderList = (props = {}) => {
 it('reads the list store by store, with No store yet last', async () => {
   const { user } = renderList();
   await user.click(screen.getByRole('button', { name: 'By store' }));
-  const headings = screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent);
+  const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
   expect(headings).toEqual(['Costco', "Trader Joe's", 'No store yet']);
   const costco = screen.getByRole('heading', { name: 'Costco' }).closest('section');
   expect(within(costco).getByText('Vodka')).toBeInTheDocument();

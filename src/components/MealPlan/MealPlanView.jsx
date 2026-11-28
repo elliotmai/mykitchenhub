@@ -9,6 +9,7 @@ import { ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import useMealPlan, { fromDayKey, startOfWeek, toDayKey } from '../../hooks/useMealPlan';
 import useShoppingList, { findDuplicateNames } from '../../hooks/useShoppingList';
 import { useShoppingListActions } from './useShoppingListActions';
+import { usePutAway } from './usePutAway';
 import { useToast } from '../Common';
 import { useAuth } from '../../hooks/useAuth';
 import { PageLoader } from '../Common/LoadingSpinner';
@@ -110,6 +111,7 @@ const MealPlanView = () => {
   // standalone Shopping List page uses, so the two cannot drift.
   const { items: manualItems } = useShoppingList();
   const shoppingActions = useShoppingListActions({ setDerivedBought });
+  const putAway = usePutAway();
 
   const { showSuccess, showError, showInfo } = useToast();
 
@@ -365,6 +367,7 @@ const MealPlanView = () => {
             manualItems={manualItems}
             duplicateNames={duplicateNames}
             {...shoppingActions}
+            putAway={putAway}
           />
           <BatchCookingTips tips={batchTips} />
         </aside>
