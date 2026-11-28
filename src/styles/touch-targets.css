@@ -70,6 +70,12 @@
     align-items: center;
   }
 
+  /* As a flex row the switch and its label touched ("◯I always have this"):
+     the switch is wider than the room Bootstrap leaves for it. */
+  .form-switch {
+    column-gap: 0.5em;
+  }
+
   .form-check-input {
     min-width: 22px;
     min-height: 22px;

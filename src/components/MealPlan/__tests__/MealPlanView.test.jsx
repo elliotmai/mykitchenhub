@@ -4,7 +4,7 @@
 import React from 'react';
 import { act, fireEvent, waitFor } from '@testing-library/react';
 
-import MealPlanView, { weekRangeLabel } from '../MealPlanView';
+import MealPlanView, { weekRangeLabel, relativeWeekLabel } from '../MealPlanView';
 import {
   renderWithProviders,
   screen,
@@ -265,6 +265,29 @@ describe('week navigation', () => {
     expect(await screen.findByText(weekRangeLabel(WEEK_START))).toBeInTheDocument();
   });
 
+  it('says which week it is, and only offers "This week" when away from it', async () => {
+    const { user } = await renderBoard();
+
+    expect(screen.queryByRole('button', { name: 'This week' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(await screen.findByText('Next week')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'This week' })).toBeInTheDocument();
+  });
+
+  it('jumps to the week of any date picked from the calendar', async () => {
+    await renderBoard();
+
+    const target = shiftDayKey(WEEK_START, 7 * 5 + 3);
+    fireEvent.change(screen.getByLabelText('Jump to the week of a date'), {
+      target: { value: target },
+    });
+
+    expect(
+      await screen.findByText(weekRangeLabel(shiftDayKey(WEEK_START, 7 * 5)))
+    ).toBeInTheDocument();
+    expect(screen.getByText('In 5 weeks')).toBeInTheDocument();
+  });
+
   it('steps back a week', async () => {
     const { user } = await renderBoard();
 
@@ -438,5 +461,19 @@ describe('editing a meal already on the board', () => {
 
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
     expect(screen.getByLabelText(/sitting/i)).toBeInTheDocument();
+  });
+});
+
+describe('relativeWeekLabel', () => {
+  const today = new Date(2026, 10, 28); // Saturday 28 Nov 2026; its week starts Mon 23 Nov
+
+  it.each([
+    ['2026-11-23', 'This week'],
+    ['2026-11-30', 'Next week'],
+    ['2026-11-16', 'Last week'],
+    ['2026-12-21', 'In 4 weeks'],
+    ['2026-11-02', '3 weeks ago'],
+  ])('labels the week of %s as %p', (weekStart, label) => {
+    expect(relativeWeekLabel(weekStart, today)).toBe(label);
   });
 });

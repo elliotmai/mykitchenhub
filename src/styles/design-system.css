@@ -538,6 +538,27 @@ a:hover {
   overflow: hidden;
 }
 
+/* The scroll of a dialog stays in the dialog. Without this, reaching the end
+   of a modal's fields on a phone carried on into the page behind it, and the
+   whole screen rubber-banded under the cook's thumb. */
+.modal,
+.modal-body {
+  overscroll-behavior: contain;
+}
+
+/* On a phone, a form dialog sits at the top of the screen instead of in the
+   middle. A centred dialog is re-centred every time its height changes, and
+   these forms change height as they are filled in (the expiry line appears,
+   a staple hides its shelf life, an error shows up), so the fields slid up
+   and down under the cook's finger. Centred, it also put the lower fields
+   where the iPhone keyboard comes up, and the page lurched to uncover them.
+   Only the vertical position changes: margins are Bootstrap's own. */
+@media (max-width: 575.98px) {
+  .modal-dialog-scrollable.modal-dialog-centered {
+    align-items: flex-start;
+  }
+}
+
 /* --------------------------------------------------------------------------
    Navigation / Navbar
    -------------------------------------------------------------------------- */

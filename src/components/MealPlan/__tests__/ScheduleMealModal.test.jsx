@@ -2,7 +2,7 @@
 // the meal plan a schema-valid entry, ingredients included.
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import ScheduleMealModal, { recipeLabel, recipeIngredients } from '../ScheduleMealModal';
@@ -127,7 +127,7 @@ describe('ScheduleMealModal', () => {
     renderModal({ onSave });
 
     await userEvent.type(await screen.findByLabelText('What are you cooking?'), 'Porridge');
-    await userEvent.selectOptions(screen.getByLabelText('Day'), '2026-08-14');
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-08-14' } });
     await userEvent.selectOptions(screen.getByLabelText('Meal'), 'breakfast');
     await userEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
 
@@ -256,6 +256,22 @@ describe('planning a dish', () => {
         recipeName: 'Lasagna',
         usesIngredients: [expect.objectContaining({ name: 'ricotta' })],
       })
+    );
+  });
+});
+
+describe('ScheduleMealModal beyond this week', () => {
+  it('puts a meal on a day weeks ahead', async () => {
+    withRecipes([]);
+    const onSave = jest.fn(async () => ({ success: true }));
+    renderModal({ onSave });
+
+    await userEvent.type(await screen.findByLabelText('What are you cooking?'), 'Turkey');
+    fireEvent.change(screen.getByLabelText('Day'), { target: { value: '2026-09-24' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Add to plan' }));
+
+    await waitFor(() =>
+      expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ date: '2026-09-24' }))
     );
   });
 });
