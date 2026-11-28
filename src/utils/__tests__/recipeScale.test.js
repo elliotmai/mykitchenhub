@@ -6,6 +6,7 @@ import {
   formatVolume,
   formatWeight,
   ingredientKind,
+  knownServings,
   parseIngredient,
   parseNumber,
   recipeKind,
@@ -14,6 +15,7 @@ import {
   scaleIngredient,
   scaleRecipe,
   scalingNotes,
+  servingsFactor,
 } from '../recipeScale';
 
 const line = (text, factor, context = {}) => scaleIngredient({ text }, factor, context).line;
@@ -376,6 +378,21 @@ describe('scaleRecipe', () => {
   it('falls back to the servings text, then to one', () => {
     expect(baseServings({ servingsText: 'Serves 6' })).toBe(6);
     expect(baseServings({})).toBe(1);
+  });
+
+  it('knows when a recipe does not say what it serves', () => {
+    expect(knownServings({ servings: 4 })).toBe(4);
+    expect(knownServings({ servingsText: 'Makes 12 muffins' })).toBe(12);
+    expect(knownServings({})).toBeNull();
+    expect(knownServings({ servings: 0, servingsText: 'a crowd' })).toBeNull();
+  });
+
+  it('scales a meal against the recipe, and leaves an unknown size as written', () => {
+    expect(servingsFactor({ servings: 4 }, 6)).toBe(1.5);
+    expect(servingsFactor({ servingsText: 'Serves 2' }, 4)).toBe(2);
+    expect(servingsFactor({}, 4)).toBe(1);
+    expect(servingsFactor({ servings: 4 }, 0)).toBe(1);
+    expect(servingsFactor({ servings: 4 }, undefined)).toBe(1);
   });
 });
 

@@ -17,7 +17,7 @@ import CookMode from '../Recipes/CookMode';
 import DishPicker from '../../dishes/DishPicker';
 import { ingredientLine } from '../Recipes/cookPlan';
 import { instructionSteps } from '../../hooks/useRecipes';
-import { baseServings, glyphs, scaleRecipe } from '../../utils/recipeScale';
+import { glyphs, knownServings, scaleRecipe, servingsFactor } from '../../utils/recipeScale';
 import { minutesLabel } from './DayCard';
 import { MealTypeIcon, entrySourceNote, mealTypeLabel } from './mealDisplay';
 
@@ -58,9 +58,9 @@ const MealPreviewSheet = ({
   const side = useSidePanel();
   const [cooking, setCooking] = useState(false);
 
-  // The meal's servings against what the recipe is written for.
-  const factor =
-    recipe && Number(entry?.servings) > 0 ? Number(entry.servings) / baseServings(recipe) : 1;
+  // The meal's servings against what the recipe is written for; as written
+  // when the recipe does not say.
+  const factor = recipe ? servingsFactor(recipe, entry?.servings) : 1;
   const scaledToMeal = Math.abs(factor - 1) > 1e-6;
 
   if (cooking && recipe && entry) {
@@ -185,7 +185,7 @@ const MealPreviewSheet = ({
                 {recipe && scaledToMeal && (
                   <p className="meal-sheet__scaled" data-testid="meal-scaled">
                     For {glyphs(Number(entry.servings))} servings. The recipe makes{' '}
-                    {glyphs(baseServings(recipe))}.
+                    {glyphs(knownServings(recipe))}.
                   </p>
                 )}
                 <ul className="meal-sheet__ingredients">

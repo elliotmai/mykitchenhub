@@ -444,4 +444,21 @@ describe('shopping for the servings planned', () => {
     ]);
     expect(ingredientsForServings({ servings: 2, usesIngredients: [] }, 3, null)).toBeNull();
   });
+
+  describe('a recipe that does not say what it serves', () => {
+    const unsized = makeRecipe({
+      servings: null,
+      servingsText: '',
+      ingredients: [{ name: 'rice', normalized: 'rice', quantity: 2, unit: 'cup' }],
+    });
+
+    it('is bought as written, not multiplied by the head count', () => {
+      expect(recipeIngredientsFor(unsized, 4).map((i) => i.quantity)).toEqual([2]);
+    });
+
+    it('stays as written when the meal changes servings', () => {
+      const entry = { servings: 4, usesIngredients: recipeIngredients(unsized) };
+      expect(ingredientsForServings(entry, 8, unsized).map((i) => i.quantity)).toEqual([2]);
+    });
+  });
 });

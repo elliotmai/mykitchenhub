@@ -37,7 +37,7 @@ import {
   sortByLabel,
   useRecipeLibrary,
 } from './recipeLibrary';
-import { baseServings, scaleForShopping } from '../../utils/recipeScale';
+import { scaleForShopping, servingsFactor } from '../../utils/recipeScale';
 import './MealPlan.css';
 
 export { recipeLabel, sortByLabel };
@@ -55,16 +55,18 @@ export const recipeIngredients = (recipe) =>
  * A recipe's ingredients bought for `servings`: a recipe for 4 planned for 6
  * buys 1½× of everything, the same way the AI and fallback plans do. Linear on
  * purpose (src/utils/recipeScale.js scaleForShopping): the cook scales salt
- * back at the stove, but the shop has to cover the full amount.
+ * back at the stove, but the shop has to cover the full amount. A recipe that
+ * does not say what it serves is bought as written.
  */
 export const recipeIngredientsFor = (recipe, servings) =>
-  scaleForShopping(recipeIngredients(recipe), Number(servings) / baseServings(recipe) || 1);
+  scaleForShopping(recipeIngredients(recipe), servingsFactor(recipe, servings));
 
 /**
  * A planned meal's shopping after its servings change, or null when they did
  * not. From the recipe when it is in the library, so an old entry saved at the
- * recipe's own size comes out right; otherwise the saved list, rescaled by
- * new ÷ old.
+ * recipe's own size comes out right (as written, whatever the servings, when
+ * the recipe does not say what it serves); otherwise the saved list, rescaled
+ * by new ÷ old.
  */
 export const ingredientsForServings = (entry, servings, recipe = null) => {
   const next = Number(servings);

@@ -739,12 +739,29 @@ export const formatScaledAmount = (parsed, factor, kind, context = {}) => {
 // A whole recipe
 // ---------------------------------------------------------------------------
 
-/** The servings a recipe is written for: its number, else its words, else 1. */
-export const baseServings = (recipe) => {
+/** The servings a recipe says it is written for, from its number or its words, or null. */
+export const knownServings = (recipe) => {
   const n = Number(recipe?.servings);
   if (Number.isFinite(n) && n > 0) return n;
   const m = /(\d+(?:\.\d+)?)/.exec(String(recipe?.servingsText ?? ''));
-  return m && Number(m[1]) > 0 ? Number(m[1]) : 1;
+  return m && Number(m[1]) > 0 ? Number(m[1]) : null;
+};
+
+/**
+ * The servings a recipe is written for, for the servings control: 1 when it
+ * does not say, so the stepper has somewhere to start.
+ */
+export const baseServings = (recipe) => knownServings(recipe) ?? 1;
+
+/**
+ * How many times the recipe a meal for `servings` is. 1 when the recipe does
+ * not say what it serves: a recipe of unknown size is cooked as written, not
+ * multiplied by the head count (the fallback planner's rule too).
+ */
+export const servingsFactor = (recipe, servings) => {
+  const base = knownServings(recipe);
+  const n = Number(servings);
+  return base && n > 0 ? n / base : 1;
 };
 
 /** The quick multipliers beside the servings control. */
