@@ -70,6 +70,14 @@ const storedWeek = async (weekStart) => {
  * envelope (`{ result: ... }`) and builds its days from the week the client
  * actually asked for, so the request is verified as well as the response.
  */
+/** Open "Plan my week" and plan the week with the dialog's defaults. */
+const planWeek = async (page, opener = /Plan my week/) => {
+  await page.getByRole('button', { name: opener }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /^Plan \d+ dinners?$/ }).click();
+  await expect(dialog).toHaveCount(0);
+};
+
 const stubPlanner = async (page, recipeNames) => {
   await page.unroute('**/generateMealPlan').catch(() => {});
   await page.route('**/generateMealPlan', async (route) => {
@@ -230,7 +238,7 @@ test.describe('meal plan', () => {
       await page.getByRole('button', { name: 'Next week' }).click();
     }
 
-    await page.getByRole('button', { name: /Generate plan/ }).click();
+    await planWeek(page);
 
     await expect(page.getByText(recipeNames[0])).toBeVisible();
     await expect(page.getByText(recipeNames[1])).toBeVisible();
@@ -338,7 +346,7 @@ test.describe('meal plan', () => {
     }
 
     await stubPlanner(page, first);
-    await page.getByRole('button', { name: /Generate plan/ }).click();
+    await planWeek(page);
     await expect(page.getByText(first[0])).toBeVisible();
 
     const stored = await storedEntry(first[0]);
@@ -348,11 +356,11 @@ test.describe('meal plan', () => {
     const created = (await storedWeek(weekStart)).createdAt;
     expect(created).toBeTruthy();
 
-    // The button says "Regenerate plan" once the week document exists.
-    await expect(page.getByRole('button', { name: /Regenerate plan/ })).toBeVisible();
+    // The button says "Plan again" once the week document exists.
+    await expect(page.getByRole('button', { name: /Plan again/ })).toBeVisible();
 
     await stubPlanner(page, second);
-    await page.getByRole('button', { name: /Regenerate plan/ }).click();
+    await planWeek(page, /Plan again/);
 
     await expect(page.getByText(second[0])).toBeVisible();
     await expect(page.getByText(first[0])).toHaveCount(0);
