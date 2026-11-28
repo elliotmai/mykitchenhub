@@ -52,6 +52,11 @@ const LEADING_PREP = new Set([
   'cold',
   'warm',
   'room-temperature',
+  'mashed',
+  'tube',
+  'jar',
+  'bag',
+  'package',
 ]);
 
 /** Trailing serving notes that arrive without a comma before them. */
@@ -67,7 +72,9 @@ const cleanIngredientName = (name) => {
   const segments = String(name ?? '')
     .toLowerCase()
     .replace(/\([^)]*\)/g, ' ')
-    .split(/,|;|\s[-–—]\s/)
+    .replace(/\s&\s/g, ' and ')
+    // "vegetables—diced carrots, corn, peas": an em dash starts a note, spaced or not.
+    .split(/,|;|\s[-–]\s|—/)
     .map((segment) => segment.trim())
     .filter(Boolean);
   // "Boneless, skinless chicken thighs": the first segment is all prep, so the
@@ -82,13 +89,16 @@ const cleanIngredientName = (name) => {
     .trim();
 
   let words = text.split(' ');
-  while (
-    words.length > 1 &&
-    LEADING_PREP.has(words[0]) &&
-    words[1] !== 'or' &&
-    words[1] !== 'and'
-  ) {
-    words = words.slice(1);
+  const joins = (word) => word === 'or' || word === 'and';
+  while (words.length > 1 && LEADING_PREP.has(words[0])) {
+    if (!joins(words[1])) {
+      words = words.slice(1);
+    } else if (words.length > 3 && LEADING_PREP.has(words[2])) {
+      // "peeled and chopped russet potatoes": a run of prep, not a choice.
+      words = words.slice(2);
+    } else {
+      break;
+    }
   }
   // "fresh and chopped …" is rare enough; "and" left dangling at the front is not.
   if (words.length > 1 && (words[0] === 'and' || words[0] === 'or')) words = words.slice(1);
@@ -150,6 +160,8 @@ const SAME_THING = {
   'ground sirloin': 'ground beef',
   'lean ground beef': 'ground beef',
   'extra lean ground beef': 'ground beef',
+  'chicken cutlet': 'chicken breast',
+  'chicken breast cutlet': 'chicken breast',
 };
 
 /**
@@ -178,10 +190,93 @@ const ingredientAlternatives = (key) => {
   if (parts.length < 2 || parts.some((part) => !part)) return [];
   const last = parts[parts.length - 1].split(' ');
   const head = last[last.length - 1];
-  return parts
-    .map((part) => (part.includes(' ') || part === head ? part : `${part} ${head}`))
-    .map(ingredientKey)
+  return (
+    parts
+      // "bread machine or active dry yeast" is bread machine yeast, but "sour
+      // cream or greek yogurt" is sour cream: a part of several words is tried
+      // both as written and with the last part's head noun added.
+      .flatMap((part) => {
+        if (part === head || part.endsWith(` ${head}`)) return [part];
+        return part.includes(' ') ? [part, `${part} ${head}`] : [`${part} ${head}`];
+      })
+      .map(ingredientKey)
+      .filter(Boolean)
+  );
+};
+
+/**
+ * Words that say which kind of a thing it is, where any kind will do for a
+ * recipe that names the thing: whole milk is milk, russet potatoes are
+ * potatoes, sharp cheddar is cheddar. Only ever dropped before the last word,
+ * so "egg white" stays egg white. Deliberately not here: green (green onions
+ * are not onions), sweet (sweet potatoes), coconut (coconut milk), red (red
+ * pepper is not pepper).
+ */
+const KIND_WORDS = new Set([
+  'whole',
+  'skim',
+  '2%',
+  'low-fat',
+  'reduced-fat',
+  'russet',
+  'yukon',
+  'gold',
+  'idaho',
+  'yellow',
+  'white',
+  'sharp',
+  'mild',
+  'extra-sharp',
+  'shredded',
+  'grated',
+  'block',
+  'dried',
+  'frozen',
+  'mixed',
+  'refrigerated',
+  'plain',
+  'organic',
+  'salted',
+  'unsalted',
+  'jumbo',
+  'extra-large',
+]);
+
+/** Cheeses a recipe names with or without the word "cheese". */
+const CHEESES = new Set([
+  'cheddar',
+  'mozzarella',
+  'parmesan',
+  'swiss',
+  'provolone',
+  'feta',
+  'gouda',
+  'ricotta',
+  'romano',
+  'havarti',
+  'gruyere',
+  'asiago',
+  'muenster',
+  'colby',
+  'jack',
+]);
+
+/**
+ * The thing itself, with the kind left out: "whole milk" → "milk", "shredded
+ * sharp cheddar cheese" → "cheddar", "white bread flour" → "bread flour". Two
+ * names with the same core are the same errand when one of them is in the
+ * kitchen.
+ */
+const ingredientCore = (key) => {
+  let words = String(key ?? '')
+    .split(' ')
     .filter(Boolean);
+  if (words.length > 1 && words.at(-1) === 'cheese' && CHEESES.has(words.at(-2))) {
+    words = words.slice(0, -1);
+  }
+  const head = words.slice(-1);
+  const rest = words.slice(0, -1).filter((word) => !KIND_WORDS.has(word));
+  return [...rest, ...head].join(' ');
 };
 
 // ---------------------------------------------------------------------------
@@ -339,6 +434,7 @@ module.exports = {
   singularize,
   ingredientKey,
   ingredientAlternatives,
+  ingredientCore,
   canonicalUnit,
   measureKey,
   convertQuantity,

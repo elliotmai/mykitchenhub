@@ -198,6 +198,112 @@ describe('buildShoppingList — a list a shopper can read', () => {
   });
 });
 
+describe('buildShoppingList — what the kitchen already has', () => {
+  const use = (name, quantity, unit = '') => ({
+    name,
+    normalized: name.toLowerCase(),
+    quantity,
+    unit,
+  });
+  const staple = (name, alsoCovers = []) => ({
+    name,
+    normalized: name.toLowerCase(),
+    quantity: 1,
+    unit: '',
+    alwaysHave: true,
+    alsoCovers,
+  });
+  const needs = (ingredients, inventory) =>
+    buildShoppingList([makeMealPlanEntry({ usesIngredients: ingredients })], inventory)
+      .filter((row) => !row.haveInInventory)
+      .map((row) => row.name);
+
+  it('counts russet potatoes for "peeled and chopped russet potatoes" and plain potatoes', () => {
+    expect(
+      needs(
+        [
+          use('peeled and chopped russet potatoes', 1.5, 'cups'),
+          use('potatoes, peeled', 1.5, 'lb'),
+        ],
+        [staple('Russet Potatoes')]
+      )
+    ).toEqual([]);
+  });
+
+  it('counts whole milk for "milk", and a kind of cheese or flour for the plain one', () => {
+    expect(
+      needs(
+        [
+          use('milk, at 80°F to 90°F', 1, 'cup'),
+          use('shredded sharp Cheddar cheese', 0.75, 'cup'),
+          use('white bread flour', 3, 'cup'),
+          use('Mozzarella Cheese', 0.5, 'cup'),
+        ],
+        [
+          staple('Whole Milk'),
+          staple('Shredded Cheddar'),
+          staple('Bread Flour'),
+          staple('Shredded Mozzarella'),
+        ]
+      )
+    ).toEqual([]);
+  });
+
+  it('does not let a different thing with a shared word stand in', () => {
+    expect(
+      needs(
+        [
+          use('sweet potatoes', 1, 'lb'),
+          use('green onions', 2),
+          use('red bell pepper', 1),
+          use('coconut milk', 1, 'cup'),
+          use('yellow mustard', 1, 'tbsp'),
+        ],
+        [
+          staple('Russet Potatoes'),
+          staple('Yellow Onions'),
+          staple('Black Peppercorns', ['pepper']),
+          staple('Whole Milk'),
+          staple('Ground Mustard', ['dry mustard']),
+        ]
+      )
+    ).toEqual([
+      'Coconut milk',
+      'Green onions',
+      'Red bell pepper',
+      'Sweet potatoes',
+      'Yellow mustard',
+    ]);
+  });
+
+  it('counts an "or" line as covered when either choice is in the kitchen', () => {
+    expect(
+      needs(
+        [
+          use('sour cream or Greek yogurt', 0.1, 'cup'),
+          use('bread machine or active dry yeast', 1.5, 'tsp'),
+        ],
+        [
+          { name: 'Greek Yogurt', normalized: 'greek yogurt', quantity: 1, unit: 'cup' },
+          staple('Instant Yeast', ['bread machine yeast']),
+        ]
+      )
+    ).toEqual([]);
+  });
+
+  it('counts a bunch of parsley for a spoonful, and chicken breast for cutlets', () => {
+    expect(
+      needs(
+        [use('chopped fresh flat-leaf parsley', 0.25, 'cup'), use('Chicken Cutlets', 10, 'oz')],
+        [
+          { name: 'Parsley', normalized: 'parsley', quantity: 1, unit: 'bushels' },
+          { name: 'Chicken Breast', normalized: 'chicken breast', quantity: 5, unit: 'lbs' },
+        ]
+      )
+    ).toEqual([]);
+  });
+});
+
 describe('buildShoppingList', () => {
   const salmonDinner = (overrides = {}) =>
     makeMealPlanEntry({

@@ -5,6 +5,7 @@ import {
   formatAmount,
   formatQuantity,
   ingredientAlternatives,
+  ingredientCore,
   ingredientKey,
   measureKey,
 } from '../ingredientMeasure';
@@ -52,6 +53,41 @@ describe('ingredientAlternatives', () => {
       'dried cranberry',
     ]);
     expect(ingredientAlternatives('chicken broth')).toEqual([]);
+  });
+});
+
+describe('names a shopper would recognise', () => {
+  it('strips a run of prep words joined by "and"', () => {
+    expect(ingredientKey('peeled and chopped russet potatoes')).toBe('russet potato');
+    expect(ingredientKey('fresh or dried cranberries')).toBe('fresh or dried cranberry');
+  });
+
+  it('reads "&" as "and" and an em dash as the start of a note', () => {
+    expect(ingredientKey('half & half')).toBe('half and half');
+    expect(ingredientKey('vegetables—diced carrots, corn, peas')).toBe('vegetable');
+    expect(ingredientKey('Mashed potatoes, for serving')).toBe('potato');
+  });
+
+  it('tries each "or" part as written and with the head noun', () => {
+    expect(ingredientAlternatives('bread machine or active dry yeast')).toEqual([
+      'bread machine',
+      'bread machine yeast',
+      'active dry yeast',
+    ]);
+    expect(ingredientAlternatives('sour cream or greek yogurt')).toContain('sour cream');
+  });
+
+  it('gives the core of a name: the thing without its kind', () => {
+    expect(ingredientCore('whole milk')).toBe('milk');
+    expect(ingredientCore('russet potato')).toBe('potato');
+    expect(ingredientCore('sharp cheddar cheese')).toBe('cheddar');
+    expect(ingredientCore('shredded cheddar')).toBe('cheddar');
+    expect(ingredientCore('white bread flour')).toBe('bread flour');
+    expect(ingredientCore('egg white')).toBe('egg white');
+    expect(ingredientCore('green onion')).toBe('green onion');
+    expect(ingredientCore('sweet potato')).toBe('sweet potato');
+    expect(ingredientCore('coconut milk')).toBe('coconut milk');
+    expect(ingredientCore('cream cheese')).toBe('cream cheese');
   });
 });
 
