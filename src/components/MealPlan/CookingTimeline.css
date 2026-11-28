@@ -1,0 +1,122 @@
+/* CookingTimeline.jsx: a day's cooking, by phase, worked back from serve time.
+   A clock column and the step beside it, so the eye runs down the times. */
+
+.cook-timeline__serve {
+  display: flex;
+  align-items: center;
+  gap: var(--mkh-spacing-sm);
+  margin-bottom: var(--mkh-spacing-md);
+}
+
+.cook-timeline__serve .form-label {
+  margin: 0;
+  font-weight: var(--mkh-font-weight-semibold);
+}
+
+.cook-timeline__serve .form-control {
+  width: auto;
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cook-timeline__summary,
+.cook-timeline__empty {
+  margin-bottom: var(--mkh-spacing-md);
+}
+
+/* The one wait people forget, before anything else. */
+.cook-timeline__first {
+  display: flex;
+  gap: var(--mkh-spacing-sm);
+  align-items: flex-start;
+  padding: var(--mkh-spacing-sm) var(--mkh-spacing-md);
+  margin-bottom: var(--mkh-spacing-md);
+  border: 1px solid var(--mkh-border);
+  background: var(--mkh-bg-hover);
+  border-radius: var(--mkh-radius-sm);
+}
+
+.cook-timeline__first svg {
+  flex: none;
+  margin-top: 3px;
+}
+
+.cook-timeline__warnings {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--mkh-spacing-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--mkh-spacing-xs);
+  font-size: var(--mkh-font-size-small);
+}
+
+.cook-timeline__warnings li {
+  display: flex;
+  gap: var(--mkh-spacing-sm);
+}
+
+.cook-timeline__warnings svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--mkh-warning-text);
+}
+
+.cook-timeline__phase + .cook-timeline__phase {
+  margin-top: var(--mkh-spacing-lg);
+}
+
+.cook-timeline__phase h3 {
+  font-size: var(--mkh-font-size-base);
+  font-weight: var(--mkh-font-weight-semibold);
+  margin: 0 0 var(--mkh-spacing-sm);
+}
+
+.cook-timeline__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cook-timeline__step {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--mkh-spacing-sm);
+  padding: var(--mkh-spacing-sm) 0;
+  border-top: 1px solid var(--mkh-border);
+}
+
+.cook-timeline__step time {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--mkh-font-weight-semibold);
+}
+
+.cook-timeline__what {
+  margin: 0;
+}
+
+.cook-timeline__meta {
+  margin: 2px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--mkh-spacing-sm);
+  font-size: var(--mkh-font-size-small);
+  color: var(--mkh-text-secondary);
+}
+
+.cook-timeline__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cook-timeline__tag.is-hands-on {
+  color: var(--mkh-text-primary);
+}
+
+.cook-timeline__note {
+  margin: var(--mkh-spacing-lg) 0 0;
+  font-size: var(--mkh-font-size-small);
+  color: var(--mkh-text-secondary);
+}

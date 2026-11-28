@@ -28,6 +28,7 @@ import { ingredientKey } from '../../utils/ingredientMeasure';
 import { locationName } from '../../utils/putAway';
 import { NO_STORE, groupByStore } from '../../stores/storeLogic';
 import StoreBar, { StoreSelect } from '../../stores/StoreBar';
+import { describeStandIn } from '../../utils/ingredientOntology';
 import './ShoppingList.css';
 
 // Re-exported because the fridge board renders the same rows from the same
@@ -246,6 +247,12 @@ const DerivedRow = ({ item, busy, onToggle, storeControl }) => {
           {amount && <span className="sl-row__amount">{amount}</span>}
         </div>
         {note && <div className="sl-row__note">{note}</div>}
+        {item.standIn && (
+          <div className="sl-row__note" data-testid="stand-in">
+            Or use your {describeStandIn(item.standIn)}: {item.standIn.badge.toLowerCase()}.
+            {item.standIn.note ? ` ${item.standIn.note}` : ''}
+          </div>
+        )}
       </div>
       {storeControl && <div className="sl-row__tools">{storeControl}</div>}
     </li>

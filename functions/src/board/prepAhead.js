@@ -26,6 +26,69 @@ const dayBefore = (key) => {
   return WEEKDAYS[(new Date(y, (m || 1) - 1, d || 1).getDay() + 6) % 7];
 };
 
+const pad = (n) => String(n).padStart(2, '0');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The local day `n` days before a YYYY-MM-DD local day, as a Date. */
+const daysBefore = (key, n) => {
+  const [y, m, d] = String(key).split('-').map(Number);
+  return new Date(y, (m || 1) - 1, (d || 1) - n);
+};
+
+/** That day as YYYY-MM-DD. */
+const daysBeforeKey = (key, n) => {
+  const date = daysBefore(key, n);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+/**
+ * That day as a cook reads it on the calendar, "Sat, Nov 21": a weekday
+ * alone is wrong a week out (7 days before Thursday is a Thursday).
+ */
+const daysBeforeLabel = (key, n) => {
+  const date = daysBefore(key, n);
+  return `${WEEKDAYS[date.getDay()].slice(0, 3)}, ${MONTHS[date.getMonth()]} ${date.getDate()}`;
+};
+
+const POUNDS_PER = {
+  lb: 1,
+  lbs: 1,
+  pound: 1,
+  pounds: 1,
+  oz: 1 / 16,
+  ounce: 1 / 16,
+  ounces: 1 / 16,
+  kg: 2.2,
+  g: 0.0022,
+  gram: 0.0022,
+  grams: 0.0022,
+};
+
+/** An ingredient's weight in pounds, or null when it is not given by weight. */
+const poundsOf = (ingredient) => {
+  const per =
+    POUNDS_PER[
+      String(ingredient?.unit || '')
+        .toLowerCase()
+        .trim()
+    ];
+  const quantity = Number(ingredient?.quantity) || 0;
+  return per && quantity > 0 ? quantity * per : null;
+};
+
+/**
+ * Thawing in the fridge (USDA): a day per 4 to 5 pounds for a big piece, a
+ * night for anything smaller. Then it keeps 1 to 2 days (poultry, ground
+ * meat, fish, sausage) or 3 to 5 (roasts, chops, steaks) before cooking.
+ */
+const SHORT_LIFE =
+  /\b(chicken|turkey|duck|ground|sausage|bratwurst|brat|shrimp|prawns?|scallops?|fish|salmon|cod|tilapia|halibut|tuna|mahi)\b/;
+const thawPlan = (key, ingredient) => {
+  const pounds = poundsOf(ingredient);
+  const days = pounds && pounds > 5 ? Math.ceil(pounds / 4.5) : 1;
+  return { days, pounds, keeps: SHORT_LIFE.test(key) ? '1 to 2 days' : '3 to 5 days' };
+};
+
 /** Raw meat and fish: the things that sit in a freezer and need a night to thaw. */
 const PROTEIN =
   /\b(beef|steak|chuck|brisket|sirloin|ribeye|roast|chicken|turkey|pork|ham|sausage|bratwurst|brat|bacon|lamb|veal|ribs?|chops?|cutlets?|tenderloin|shrimp|prawns?|scallops?|fish|salmon|cod|tilapia|halibut|tuna|mahi)\b/;
@@ -68,7 +131,8 @@ const listNames = (names) =>
  * @param {Array}  [options.inventory]  inventory items; ones with locationType "freezer" need thawing
  * @param {object} [options.recipesById] recipes by id, to read their steps (marinate, rise, blind-bake)
  * @param {number} [options.limit]  most tips to return (default 4)
- * @returns {Array<{group, title, detail, entryIds, entryDates}>}
+ * @returns {Array<{group, title, detail, entryIds, entryDates, leadDays?}>} leadDays: a
+ *   thaw that starts that many days before the meal, sorted by its start
  */
 const prepAheadTips = (entries = [], { inventory = [], recipesById = {}, limit = 4 } = {}) => {
   const meals = entries
@@ -137,11 +201,21 @@ const prepAheadTips = (entries = [], { inventory = [], recipesById = {}, limit =
       const key = keyOf(ingredient);
       if (!key || !PROTEIN.test(key) || NOT_RAW.test(key)) return;
       if (!isFrozen(key, ingredient.name)) return;
+      const thaw = thawPlan(key, ingredient);
+      const start =
+        thaw.days === 1
+          ? `${night} night`
+          : `the morning of ${daysBeforeLabel(meal.date, thaw.days)}`;
+      const size =
+        thaw.days > 1
+          ? ` At ${Math.round(thaw.pounds)} lb it needs ${thaw.days} days in the fridge.`
+          : '';
       add({
         ...base,
         group: `thaw:${key}:${meal.date}`,
         title: `Thaw the ${cleanIngredientName(ingredient.name) || key} for ${meal.recipeName}`,
-        detail: `Move it from the freezer to the fridge on ${night} night, so it is ready to cook on ${when}.`,
+        detail: `Move it from the freezer to the fridge on ${start}, so it is ready to cook on ${when}.${size} Once thawed it keeps ${thaw.keeps}. Short on time: a sealed bag in cold water, changed every 30 minutes, takes about 30 minutes a pound, then cook it straight away.`,
+        ...(thaw.days > 1 ? { leadDays: thaw.days } : {}),
       });
     });
 
@@ -199,7 +273,15 @@ const prepAheadTips = (entries = [], { inventory = [], recipesById = {}, limit =
     });
   });
 
-  return tips.sort((a, b) => a.entryDates[0].localeCompare(b.entryDates[0])).slice(0, limit);
+  // Soonest to act on first: a bird that takes a week in the fridge comes
+  // ahead of tonight's marinade for an earlier dinner, so the limit never
+  // hides the one tip that is already due.
+  const actBy = (tip) => daysBeforeKey(tip.entryDates[0], tip.leadDays || 0);
+  return tips
+    .map((tip, i) => ({ tip, i, key: actBy(tip) }))
+    .sort((a, b) => a.key.localeCompare(b.key) || a.i - b.i)
+    .map(({ tip }) => tip)
+    .slice(0, limit);
 };
 
 /**

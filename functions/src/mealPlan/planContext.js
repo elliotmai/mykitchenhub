@@ -267,6 +267,8 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
 
   return {
     weekStart,
+    // Today, so the planner can tell how far into the week each day is.
+    today: toDayKey(now),
     dayKeys,
     openDays,
     takenDays,
@@ -283,11 +285,16 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
     inventory,
     expiring,
     recipes,
+    // The week's meals, and whether each stays (a regeneration replaces this
+    // week's uncooked AI meals). The planner reads what kept ones buy.
     existingEntries: weekEntries.map((entry) => ({
       date: entry.date,
       mealType: entry.mealType,
       recipeName: entry.recipeName,
       source: entry.source,
+      status: entry.status || 'planned',
+      kept: !replacedByRegeneration(entry),
+      usesIngredients: Array.isArray(entry.usesIngredients) ? entry.usesIngredients : [],
     })),
   };
 }

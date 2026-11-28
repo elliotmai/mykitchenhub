@@ -16,7 +16,8 @@ import { PageLoader } from '../Common/LoadingSpinner';
 import DayCard from './DayCard';
 import MealPreviewSheet from './MealPreviewSheet';
 import { useRecipeLibrary } from './recipeLibrary';
-import ScheduleMealModal from './ScheduleMealModal';
+import ScheduleMealModal, { ingredientsForServings } from './ScheduleMealModal';
+import CookingTimeline from './CookingTimeline';
 import EditMealModal from './EditMealModal';
 import ShoppingList from './ShoppingList';
 import BatchCookingTips from './BatchCookingTips';
@@ -121,6 +122,8 @@ const MealPlanView = () => {
   const [notice, setNotice] = useState(null);
   const [showPlanner, setShowPlanner] = useState(false);
   const [openEntryId, setOpenEntryId] = useState(null);
+  // The day whose cooking timeline is open: { day, recipes }.
+  const [timeline, setTimeline] = useState(null);
   // The recipe library, for photos, cooking times and the preview.
   const library = useRecipeLibrary(true);
   const openEntry = useMemo(
@@ -138,14 +141,20 @@ const MealPlanView = () => {
 
   const handleEditMeal = useCallback(
     async (entry, changes) => {
-      const result = await updateMeal(entry.id, changes);
+      // New servings, new shopping: the list buys for the people at the table.
+      const recipe = entry.recipeId ? library.byId.get(entry.recipeId) : null;
+      const usesIngredients = ingredientsForServings(entry, changes.servings, recipe);
+      const result = await updateMeal(
+        entry.id,
+        usesIngredients ? { ...changes, usesIngredients } : changes
+      );
       if (result.success) showSuccess('Meal updated.');
       else showError(result.error || 'Could not save that change.');
       // Handed back so the dialog stays open on a refusal rather than closing
       // over an edit that never landed.
       return result;
     },
-    [updateMeal, showError, showSuccess]
+    [updateMeal, showError, showSuccess, library.byId]
   );
 
   const handleCook = useCallback(
@@ -357,6 +366,7 @@ const MealPlanView = () => {
               onCook={handleCook}
               onDropMeal={moveEntryTo}
               busyEntryId={busyEntryId}
+              onTimeline={(day, recipes) => setTimeline({ day, recipes })}
             />
           ))}
         </div>
@@ -372,6 +382,22 @@ const MealPlanView = () => {
           <BatchCookingTips tips={batchTips} />
         </aside>
       </div>
+
+      <CookingTimeline
+        show={Boolean(timeline)}
+        onHide={() => setTimeline(null)}
+        dayKey={timeline?.day.key}
+        dayLabel={
+          timeline
+            ? fromDayKey(timeline.day.key).toLocaleDateString(undefined, {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+              })
+            : ''
+        }
+        recipes={timeline?.recipes || []}
+      />
 
       <MealPreviewSheet
         entry={openEntry}

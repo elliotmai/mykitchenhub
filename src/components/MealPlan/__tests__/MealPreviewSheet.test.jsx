@@ -40,6 +40,7 @@ const recipe = makeRecipe({
   name: 'Sheet Pan Salmon',
   prepTime: 10,
   cookTime: 15,
+  servings: 3,
   ingredients: [{ name: 'salmon', quantity: 2, unit: 'fillet' }],
   instructions: ['Heat the oven.', 'Roast 15 minutes.'],
 });
@@ -62,6 +63,48 @@ describe('MealPreviewSheet', () => {
       'href',
       '/recipes?recipe=r1'
     );
+  });
+
+  it('shows the amounts for the meal, not the recipe', () => {
+    const forTwo = makeRecipe({
+      id: 'r1',
+      name: 'Sheet Pan Salmon',
+      servings: 2,
+      ingredients: [
+        { name: 'salmon', quantity: 2, unit: 'fillet', text: '2 salmon fillets' },
+        { name: 'olive oil', quantity: 2, unit: 'tbsp', text: '2 tbsp olive oil' },
+      ],
+      instructions: ['Roast 15 minutes.'],
+    });
+    renderSheet({ entry: { ...entry, servings: 4 }, recipe: forTwo });
+
+    expect(screen.getByTestId('meal-scaled')).toHaveTextContent(
+      'For 4 servings. The recipe makes 2.'
+    );
+    expect(screen.getByText('4 salmon fillets')).toBeInTheDocument();
+    expect(screen.getByText('¼ cup olive oil')).toBeInTheDocument();
+  });
+
+  it('shows a recipe that does not say what it serves as written', () => {
+    const unsized = makeRecipe({
+      id: 'r1',
+      name: 'Sheet Pan Salmon',
+      servings: null,
+      servingsText: '',
+      ingredients: [{ name: 'salmon', quantity: 2, unit: 'fillet', text: '2 salmon fillets' }],
+      instructions: ['Roast 15 minutes.'],
+    });
+    renderSheet({ entry: { ...entry, servings: 4 }, recipe: unsized });
+
+    expect(screen.queryByTestId('meal-scaled')).not.toBeInTheDocument();
+    expect(screen.queryByText(/The recipe makes/)).not.toBeInTheDocument();
+    expect(screen.getByText('2 salmon fillets')).toBeInTheDocument();
+    expect(screen.queryByText('4 salmon fillets')).not.toBeInTheDocument();
+  });
+
+  it('shows the recipe as written when the meal feeds the same number', () => {
+    renderSheet({ entry, recipe });
+    expect(screen.queryByTestId('meal-scaled')).not.toBeInTheDocument();
   });
 
   it('marks the meal cooked', async () => {

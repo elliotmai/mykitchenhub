@@ -97,6 +97,26 @@ export const matchingStock = (row, inventory = []) => {
 };
 
 /**
+ * The item a new purchase should be added to, if the kitchen already keeps it
+ * in the same place: same food, a unit that converts, not a staple.
+ *
+ * @returns {{ item: object, quantity: number }|null} quantity in the item's unit
+ */
+export const restockTarget = (inventory = [], { name, unit, locationId, quantity } = {}) => {
+  const here = inventory.filter((item) => item && item.locationId === locationId);
+  const item = matchingStock({ name, unit }, here);
+  if (!item) return null;
+  // Two bags of spinach do not top up a pound of it: the units must agree.
+  const sameWord = String(item.unit || '').toLowerCase() === String(unit || '').toLowerCase();
+  const converted =
+    canonicalUnit(unit) && canonicalUnit(item.unit)
+      ? convertQuantity(Number(quantity), unit, item.unit)
+      : null;
+  if (!sameWord && converted === null) return null;
+  return { item, quantity: round(sameWord ? Number(quantity) : converted) };
+};
+
+/**
  * The default write for one cart line.
  *
  * @returns {{ name, quantity, unit, locationType, locationId, topUp: object|null }}

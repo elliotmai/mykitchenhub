@@ -219,6 +219,31 @@ const CASES = [
     manualItems: [],
   },
   {
+    name: 'a kind of the thing covers the general ask, and a good swap is offered',
+    entries: [
+      meal('2026-11-24', 'dinner', [
+        uses('cream', 0.5, 'cup'),
+        uses('onion, diced', 1),
+        uses('salt', 1, 'tsp'),
+        uses('heavy cream', 1, 'cup'),
+        uses('buttermilk', 1, 'cup'),
+        uses('butter', 4, 'tbsp'),
+        uses('lemon juice', 2, 'tbsp'),
+        uses('scallions, sliced', 2),
+      ]),
+    ],
+    inventory: [
+      stock('Heavy whipping cream', 1, 'pint'),
+      stock('Red onions', 3),
+      { ...stock('Kosher salt', 1), alwaysHave: true },
+      stock('Milk', 1, 'gallon'),
+      stock('Olive oil', 1, 'bottle'),
+      stock('Limes', 4),
+      stock('green onions', 6),
+    ],
+    manualItems: [],
+  },
+  {
     name: 'one errand per thing, water never, an "or" staple covers',
     entries: [
       meal('2026-11-17', 'dinner', [
@@ -272,6 +297,25 @@ const CASES = [
       stock('Parsley', 1, 'bushels'),
       stock('Greek Yogurt', 1, 'cup'),
       stock('Chicken Breast', 5, 'lbs'),
+    ],
+    manualItems: [],
+  },
+  {
+    name: 'stand-ins: none for what holds a bake up, one for cream',
+    entries: [
+      meal('2026-11-18', 'dinner', [
+        uses('bread flour', 3, 'cup'),
+        uses('brown sugar', 0.5, 'cup'),
+        uses('baking powder', 2, 'tsp'),
+        uses('heavy cream', 1, 'cup'),
+      ]),
+    ],
+    inventory: [
+      stock('All-Purpose Flour', 5, 'lb'),
+      stock('Sugar', 2, 'lb'),
+      stock('Baking Soda', 1),
+      stock('Cream of Tartar', 1),
+      stock('Half-and-Half', 1, 'pint'),
     ],
     manualItems: [],
   },

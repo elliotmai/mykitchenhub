@@ -30,7 +30,7 @@ const capitalizeFirst = (text) => (text ? text[0].toUpperCase() + text.slice(1) 
  * }}
  */
 export const usePutAway = () => {
-  const { items: inventory, addItem, updateItem } = useInventory();
+  const { items: inventory, addItem, restockItem } = useInventory();
   const { locations } = useStorageLocations();
   const { removeItem } = useShoppingList();
   const { showError, showSuccess } = useToast();
@@ -58,8 +58,10 @@ export const usePutAway = () => {
         const added = sameMeasure
           ? (convertQuantity(quantity, chosen.unit, topUp.unit) ?? quantity)
           : quantity;
-        result = await updateItem(topUp.id, {
-          quantity: Math.round((Number(topUp.quantity || 0) + added) * 100) / 100,
+        // Its own batch with its own expiry, so the older food keeps its date.
+        result = await restockItem(topUp.id, {
+          quantity: Math.round(added * 100) / 100,
+          unit: topUp.unit,
         });
       } else {
         if (!chosen.locationId) {
@@ -80,7 +82,7 @@ export const usePutAway = () => {
       if (result?.success && manual && row.id) await removeItem(row.id);
       return { ...result, location };
     },
-    [defaultsFor, locations, addItem, updateItem, removeItem]
+    [defaultsFor, locations, addItem, restockItem, removeItem]
   );
 
   const putAway = useCallback(

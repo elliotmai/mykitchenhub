@@ -35,6 +35,7 @@ import { withRetry } from '../utils/retry';
 import { buildRecipeDocument } from './useRecipes';
 import { autoId } from '../backend/docModel';
 import { makeFrom } from '../utils/homemade';
+import { ancestorsOf, canonicalKey, standInFor } from '../utils/ingredientOntology';
 import { isUsefulPrepTip, prepAheadTips } from '../utils/prepAhead';
 import {
   canonicalUnit,
@@ -175,6 +176,8 @@ const indexStock = (inventoryItems) => {
   // it has shredded cheddar (ingredientCore).
   const byCore = new Map();
   const stapleCores = new Set();
+  const byKind = new Map();
+  const stapleKinds = new Set();
 
   inventoryItems.forEach((item) => {
     const name = ingredientKey(item.normalized || item.name);
@@ -193,8 +196,17 @@ const indexStock = (inventoryItems) => {
     const core = ingredientCore(name);
     if (!byCore.has(core)) byCore.set(core, []);
     byCore.get(core).push(held);
+    // And by everything it is a kind of: heavy cream answers for "cream", a
+    // red onion for "onion", scallions for "green onion" (ingredientOntology).
+    [canonicalKey(name), ...ancestorsOf(name)].forEach((kind) => {
+      if (!byKind.has(kind)) byKind.set(kind, []);
+      byKind.get(kind).push(held);
+    });
   });
-  staples.forEach((key) => stapleCores.add(ingredientCore(key)));
+  staples.forEach((key) => {
+    stapleCores.add(ingredientCore(key));
+    [canonicalKey(key), ...ancestorsOf(key)].forEach((kind) => stapleKinds.add(kind));
+  });
 
   /**
    * What the kitchen has of this ingredient, split by whether it can be counted
@@ -214,10 +226,11 @@ const indexStock = (inventoryItems) => {
     if (staples.has(name)) return { onHand: 0, otherUnits: [], alwaysHave: true };
     const core = ingredientCore(name);
     const exact = byName.get(name) || [];
-    if (!exact.length && stapleCores.has(core)) {
+    const kind = canonicalKey(name);
+    if (!exact.length && (stapleCores.has(core) || stapleKinds.has(kind))) {
       return { onHand: 0, otherUnits: [], alwaysHave: true };
     }
-    const held = exact.length ? exact : byCore.get(core) || [];
+    const held = exact.length ? exact : byCore.get(core) || byKind.get(kind) || [];
     const wanted = canonicalUnit(unit);
 
     if (!wanted) {
@@ -354,6 +367,13 @@ export const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys 
       // Not in the kitchen, but makeable from what is: buttermilk from milk
       // and a lemon needs nothing bought (src/utils/homemade.js).
       const made = covered || onHand > 0 ? null : makeFrom(item.normalized, inStock);
+      // Still to buy, but something in the kitchen does the job: half-and-half
+      // for heavy cream in a sauce. Only good swaps, judged as strictly as a
+      // bake would, since the list does not know which recipe it is for.
+      const standIn =
+        covered || made || onHand > 0
+          ? null
+          : standInFor(item.normalized, inStock, { strict: true, minimum: 'B' });
       return {
         ...item,
         quantity,
@@ -362,6 +382,7 @@ export const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys 
         alwaysHave,
         haveInInventory: covered || Boolean(made),
         ...(made ? { makeFrom: made.uses } : {}),
+        ...(standIn ? { standIn } : {}),
         bought: bought.has(item.key),
       };
     })
@@ -777,6 +798,10 @@ const useMealPlan = () => {
       }
 
       if (changes.notes !== undefined) patch.notes = String(changes.notes).trim();
+
+      // The shopping snapshot, rebuilt by the caller when the servings change
+      // (ingredientsForServings in ScheduleMealModal.jsx).
+      if (Array.isArray(changes.usesIngredients)) patch.usesIngredients = changes.usesIngredients;
 
       if (Object.keys(patch).length === 0) return { success: true, unchanged: true };
 

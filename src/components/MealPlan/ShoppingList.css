@@ -430,3 +430,15 @@
     transition: none;
   }
 }
+
+/* On a touchscreen every control here is a 44px target, as everywhere else
+   (src/styles/touch-targets.css). The sizes above are more specific than that
+   file's `.btn` rule, so they have to say so themselves. */
+@media (pointer: coarse), (max-width: 991.98px) {
+  .sl-icon-btn.btn,
+  .sl-add-btn.btn,
+  .sl-cart__all.btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

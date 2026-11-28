@@ -19,6 +19,7 @@ import useInventory, {
   hasExplicitShelfLife,
   isCustomShelfLife,
   resolveShelfLifeDays,
+  normalizedKeyFor,
 } from '../useInventory';
 import { buildInventoryDoc } from '../useCSVImport';
 import { AuthProvider } from '../useAuth';
@@ -744,6 +745,42 @@ describe('useInventory.updateItem', () => {
     expect(patch).not.toHaveProperty('shelfLifeSource');
   });
 
+  it('rewrites the matching key when an item is renamed', async () => {
+    // The shopping list matches on `normalized`; a rename that kept "whole
+    // milk" left the list asking for milk the kitchen already had.
+    const { result } = await renderInventory([
+      makeItem({ id: 'item-1', name: 'Whole milk', normalized: 'whole milk' }),
+    ]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', { name: 'Milk', quantity: 2 });
+    });
+
+    expect(fs.updateDoc.mock.calls[0][1].normalized).toBe('milk');
+  });
+
+  it('keeps a shorter key on a save that keeps the name', async () => {
+    // The edit form sends the name on every save; changing only the amount of
+    // "Boneless Skinless Chicken Breasts" must not stop it matching
+    // "chicken breast" in recipes.
+    const { result } = await renderInventory([
+      makeItem({
+        id: 'item-1',
+        name: 'Boneless Skinless Chicken Breasts',
+        normalized: 'chicken breast',
+      }),
+    ]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', {
+        name: 'Boneless Skinless Chicken Breasts',
+        quantity: 3,
+      });
+    });
+
+    expect(fs.updateDoc.mock.calls[0][1]).not.toHaveProperty('normalized');
+  });
+
   it('does not invent an expiry for an item it has no copy of', async () => {
     // Nothing to compare against means everything looks changed, so the shelf
     // life was recalculated from an undefined location and landed on the
@@ -941,5 +978,251 @@ describe('useInventory.deleteItem', () => {
 
     expect(response.success).toBe(false);
     expectHumanError(response.error, /remove that item/i);
+  });
+});
+
+describe('normalizedKeyFor', () => {
+  it('writes the plain key for a new name', () => {
+    expect(
+      normalizedKeyFor({ name: 'Whole milk', normalized: 'whole milk' }, { name: ' Oat Milk ' })
+    ).toBe('oat milk');
+  });
+
+  it('leaves the key alone when the name is unchanged or already fits', () => {
+    expect(
+      normalizedKeyFor(
+        { name: 'Garlic (2 cloves)', normalized: 'garlic' },
+        { name: 'Garlic (2 cloves)' }
+      )
+    ).toBeNull();
+    expect(normalizedKeyFor({ name: 'milk', normalized: 'milk' }, { name: 'Milk' })).toBeNull();
+  });
+
+  it('stays out of edits without a name, a key of their own, or an item to compare', () => {
+    expect(normalizedKeyFor({ normalized: 'milk' }, { quantity: 2 })).toBeNull();
+    expect(normalizedKeyFor({ name: 'x' }, { name: 'Milk', normalized: 'dairy milk' })).toBeNull();
+    expect(normalizedKeyFor(undefined, { name: 'Milk' })).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Buying more of something already in the kitchen
+// ---------------------------------------------------------------------------
+
+describe('restockItem', () => {
+  const older = daysFromNow(2);
+
+  const stocked = () =>
+    makeItem({
+      id: 'item-1',
+      name: 'Milk',
+      quantity: 1,
+      unit: 'gal',
+      locationType: 'fridge',
+      shelfLifeDays: 7,
+      expiresAt: older,
+      purchaseHistory: [{ quantity: 1 }],
+      totalTimesPurchased: 1,
+    });
+
+  it('adds the purchase as its own batch and keeps the older date first', async () => {
+    const item = stocked();
+    const { result } = await renderInventory([item]);
+    fs.getDoc.mockResolvedValueOnce(fs.__doc('item-1', item));
+
+    let outcome;
+    await act(async () => {
+      outcome = await result.current.restockItem('item-1', { quantity: 2, store: 'Aldi' });
+    });
+
+    expect(outcome).toMatchObject({ success: true, restocked: true });
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    expect(patch.quantity).toBe(3);
+    // The milk already there goes off first, so it is the item's date.
+    expect(patch.expiresAt.getTime()).toBe(older.seconds * 1000);
+    expect(patch.batches.map((b) => b.quantity)).toEqual([1, 2]);
+    const fresh = Math.round((patch.batches[1].expiresAt - new Date()) / 86400000);
+    expect(fresh).toBe(7);
+    expect(patch.purchaseHistory).toHaveLength(2);
+    expect(patch.purchaseHistory[1]).toMatchObject({ quantity: 2, unit: 'gal', store: 'Aldi' });
+    expect(patch.totalTimesPurchased).toBe(2);
+  });
+
+  it('reads the item fresh, so two restocks in a row both count', async () => {
+    const item = stocked();
+    const { result } = await renderInventory([item]);
+    // The snapshot still says 1; the stored item already has the first restock.
+    fs.getDoc.mockResolvedValueOnce(
+      fs.__doc('item-1', {
+        ...item,
+        quantity: 3,
+        batches: [
+          { quantity: 1, expiresAt: older },
+          { quantity: 2, expiresAt: daysFromNow(7) },
+        ],
+      })
+    );
+
+    await act(async () => {
+      await result.current.restockItem('item-1', { quantity: 1 });
+    });
+
+    expect(fs.updateDoc.mock.calls[0][1].quantity).toBe(4);
+  });
+
+  it('uses a shelf life the cook typed for this purchase', async () => {
+    const item = stocked();
+    const { result } = await renderInventory([item]);
+    fs.getDoc.mockResolvedValueOnce(fs.__doc('item-1', item));
+
+    await act(async () => {
+      await result.current.restockItem('item-1', { quantity: 1, shelfLifeDays: 14 });
+    });
+
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    const days = Math.round((patch.batches[1].expiresAt - new Date()) / 86400000);
+    expect(days).toBe(14);
+  });
+
+  it('keeps a note typed with the purchase', async () => {
+    const item = stocked();
+    const { result } = await renderInventory([item]);
+    fs.getDoc.mockResolvedValueOnce(fs.__doc('item-1', { ...item, notes: 'organic' }));
+
+    await act(async () => {
+      await result.current.restockItem('item-1', { quantity: 1, notes: 'from the farm stand' });
+    });
+
+    expect(fs.updateDoc.mock.calls[0][1].notes).toBe('organic\nfrom the farm stand');
+  });
+
+  it('keeps a staple undated', async () => {
+    const item = makeItem({ id: 'salt', name: 'Salt', alwaysHave: true, expiresAt: null });
+    const { result } = await renderInventory([item]);
+    fs.getDoc.mockResolvedValueOnce(fs.__doc('salt', item));
+
+    await act(async () => {
+      await result.current.restockItem('salt', { quantity: 1 });
+    });
+
+    expect(fs.updateDoc.mock.calls[0][1].expiresAt).toBeNull();
+  });
+
+  it('falls back to the snapshot when the fresh read fails', async () => {
+    const item = stocked();
+    const { result } = await renderInventory([item]);
+    fs.getDoc.mockRejectedValueOnce(new Error('offline'));
+
+    await act(async () => {
+      await result.current.restockItem('item-1', { quantity: 1 });
+    });
+
+    expect(fs.updateDoc.mock.calls[0][1].quantity).toBe(2);
+  });
+
+  it('refuses an empty purchase or an item that is gone', async () => {
+    const { result } = await renderInventory([]);
+    fs.getDoc.mockResolvedValueOnce(fs.__doc('gone', null));
+
+    let empty;
+    let gone;
+    await act(async () => {
+      empty = await result.current.restockItem('item-1', { quantity: 0 });
+      gone = await result.current.restockItem('gone', { quantity: 1 });
+    });
+
+    expect(empty.success).toBe(false);
+    expect(gone).toMatchObject({
+      success: false,
+      error: 'That item is no longer in your kitchen.',
+    });
+    expect(fs.updateDoc).not.toHaveBeenCalled();
+  });
+
+  it('says so when the write fails', async () => {
+    const item = stocked();
+    const { result } = await renderInventory([item]);
+    fs.getDoc.mockResolvedValueOnce(fs.__doc('item-1', item));
+    fs.updateDoc.mockRejectedValueOnce(Object.assign(new Error('nope'), { code: 'unavailable' }));
+
+    let outcome;
+    await act(async () => {
+      outcome = await result.current.restockItem('item-1', { quantity: 1 });
+    });
+
+    expect(outcome.success).toBe(false);
+  });
+});
+
+describe('an item bought more than once', () => {
+  const soon = daysFromNow(2);
+  const later = daysFromNow(9);
+  const twoCartons = () =>
+    makeItem({
+      id: 'item-1',
+      name: 'Milk',
+      quantity: 3,
+      unit: 'gal',
+      locationType: 'fridge',
+      shelfLifeDays: 7,
+      expiresAt: soon,
+      batches: [
+        { quantity: 1, addedAt: daysFromNow(-5), expiresAt: soon },
+        { quantity: 2, addedAt: daysFromNow(0), expiresAt: later },
+      ],
+    });
+
+  it('uses the carton that goes off first', async () => {
+    const { result } = await renderInventory([twoCartons()]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', { quantity: 2 });
+    });
+
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    expect(patch.batches).toHaveLength(1);
+    expect(patch.batches[0].quantity).toBe(2);
+    // The oldest carton is gone, so the item now goes off with the newer one.
+    expect(patch.expiresAt.getTime()).toBe(later.seconds * 1000);
+  });
+
+  it('moves every purchase together, keeping the gap between them', async () => {
+    const { result } = await renderInventory([twoCartons()]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', { locationType: 'freezer', locationId: 'f' });
+    });
+
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    const [first, second] = patch.batches.map((b) => b.expiresAt.getTime());
+    expect(first).toBe(patch.expiresAt.getTime());
+    expect(Math.round((second - first) / 86400000)).toBe(7);
+  });
+
+  it('works each date out again from its own purchase on a typo fix', async () => {
+    // Shifting from today's recalculated date would hand the old carton a
+    // fresh week and drop its warning.
+    const { result } = await renderInventory([twoCartons()]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', { name: 'Milk 2%' });
+    });
+
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    const days = resolveShelfLifeDays('Milk 2%', 'fridge');
+    const first = patch.batches[0];
+    expect(Math.round((first.expiresAt - first.addedAt) / 86400000)).toBe(days);
+    expect(patch.expiresAt.getTime()).toBe(first.expiresAt.getTime());
+    expect(Math.round((first.expiresAt - new Date()) / 86400000)).toBe(days - 5);
+  });
+
+  it('leaves the batches alone for an item bought once', async () => {
+    const { result } = await renderInventory([makeItem({ id: 'item-1', quantity: 3 })]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', { quantity: 2 });
+    });
+
+    expect(fs.updateDoc.mock.calls[0][1]).not.toHaveProperty('batches');
   });
 });

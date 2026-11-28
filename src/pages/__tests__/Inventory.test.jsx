@@ -14,6 +14,7 @@ import {
   renderWithProviders,
   screen,
   waitFor,
+  within,
   act,
   userEvent,
   firestoreMock as fs,
@@ -90,5 +91,52 @@ describe('Inventory page — an empty kitchen', () => {
     await renderPage({ items: [] });
 
     expect(await screen.findByText(/your inventory is empty/i)).toBeInTheDocument();
+  });
+});
+
+describe('Inventory page — buying more of something already here', () => {
+  const milk = makeItem({
+    id: 'item-milk',
+    name: 'Milk',
+    quantity: 1,
+    unit: 'gallons',
+    locationId: 'loc-fridge',
+    locationType: 'fridge',
+  });
+
+  const addMilk = async (user, location = 'loc-fridge') => {
+    const dialog = await screen.findByRole('dialog');
+    await user.type(screen.getByPlaceholderText(/Chicken Breast/), 'milk');
+    await user.type(screen.getByPlaceholderText('e.g. 2'), '2');
+    await user.selectOptions(screen.getByLabelText('Unit'), 'gallons');
+    await user.selectOptions(screen.getByLabelText(/Storage Location/), location);
+    await user.click(within(dialog).getByRole('button', { name: 'Add Item' }));
+  };
+
+  it('adds it to the item already there instead of a second card', async () => {
+    const { user } = await renderPage({ route: '/inventory?action=add', items: [milk] });
+    fs.getDoc.mockResolvedValueOnce(fs.__doc('item-milk', milk));
+
+    await addMilk(user);
+
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    expect(fs.addDoc).not.toHaveBeenCalledWith(
+      expect.objectContaining({}),
+      expect.objectContaining({ name: 'milk' })
+    );
+    const [ref, patch] = fs.updateDoc.mock.calls[0];
+    expect(fs.pathOf(ref)).toBe(`users/${UID}/inventory/item-milk`);
+    expect(patch.quantity).toBe(3);
+    expect(patch.batches).toHaveLength(2);
+    expect(await screen.findByText(/Added to the Milk you already had/)).toBeInTheDocument();
+  });
+
+  it('keeps milk put somewhere else as its own item', async () => {
+    const { user } = await renderPage({ route: '/inventory?action=add', items: [milk] });
+
+    await addMilk(user, 'loc-pantry');
+
+    await waitFor(() => expect(fs.addDoc).toHaveBeenCalled());
+    expect(fs.updateDoc).not.toHaveBeenCalled();
   });
 });

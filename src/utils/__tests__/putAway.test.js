@@ -4,6 +4,7 @@ import {
   locationTypeFor,
   matchingStock,
   putAwayDefaults,
+  restockTarget,
 } from '../putAway';
 
 const LOCATIONS = [
@@ -114,5 +115,38 @@ describe('putAwayDefaults', () => {
     const flour = { id: 'f', name: 'Flour', quantity: 2, unit: 'lb' };
     expect(matchingStock({ name: 'Milk' }, [milk])).toBeNull();
     expect(matchingStock({ name: 'Flour', unit: 'cup' }, [flour])).toBeNull();
+  });
+});
+
+describe('restockTarget', () => {
+  const milk = { id: 'milk', name: 'Milk', unit: 'gal', locationId: 'fridge', quantity: 1 };
+  const spinach = { id: 'sp', name: 'Spinach', unit: 'bags', locationId: 'fridge' };
+
+  it('finds the same food kept in the same place', () => {
+    expect(
+      restockTarget([milk], { name: 'milk', unit: 'gal', locationId: 'fridge', quantity: 2 })
+    ).toEqual({ item: milk, quantity: 2 });
+  });
+
+  it('converts a unit that measures the same way', () => {
+    const target = restockTarget([milk], {
+      name: 'Milk',
+      unit: 'qt',
+      locationId: 'fridge',
+      quantity: 2,
+    });
+    expect(target.quantity).toBe(0.5);
+  });
+
+  it('keeps food in another place, or counted another way, separate', () => {
+    expect(
+      restockTarget([milk], { name: 'Milk', unit: 'gal', locationId: 'fridge2', quantity: 1 })
+    ).toBeNull();
+    expect(
+      restockTarget([spinach], { name: 'Spinach', unit: 'lbs', locationId: 'fridge', quantity: 1 })
+    ).toBeNull();
+    expect(
+      restockTarget([milk], { name: 'Oat milk', unit: 'gal', locationId: 'fridge', quantity: 1 })
+    ).toBeNull();
   });
 });

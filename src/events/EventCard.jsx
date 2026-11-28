@@ -6,9 +6,10 @@
 
 import React, { useId, useMemo, useState } from 'react';
 import { Badge, Button, Card, Form, InputGroup } from 'react-bootstrap';
-import { CalendarDays, Plus, ShoppingCart, Trash2, Users, X } from 'lucide-react';
+import { CalendarDays, Clock, Plus, ShoppingCart, Trash2, Users, X } from 'lucide-react';
 
 import { recipeLabel } from '../components/MealPlan/ScheduleMealModal';
+import CookingTimeline from '../components/MealPlan/CookingTimeline';
 import ShareControls from '../sharing/ShareControls';
 import {
   EVENT_STATUSES,
@@ -191,6 +192,8 @@ const EventCard = ({
 }) => {
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
+  // The day whose cooking timeline is open.
+  const [timelineDayId, setTimelineDayId] = useState(null);
   const [name, setName] = useState(event.name);
   const [guests, setGuests] = useState(event.guests || '');
   const [notes, setNotes] = useState(event.notes || '');
@@ -417,6 +420,35 @@ const EventCard = ({
                   <ShoppingCart size={14} aria-hidden="true" /> Add {day.name} to the shopping list
                 </Button>
               )}
+
+              {/* A timeline counts back from a serving time on a day, so an
+                  undated day has nothing to count back from. */}
+              {menu.some((m) => m.recipe?.instructions?.length) &&
+                (day.date ? (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="outline-secondary"
+                      className="align-self-start d-flex align-items-center gap-1"
+                      onClick={() => setTimelineDayId(day.id)}
+                    >
+                      <Clock size={14} aria-hidden="true" /> Plan the cooking for {day.name}
+                    </Button>
+                    <CookingTimeline
+                      show={timelineDayId === day.id}
+                      onHide={() => setTimelineDayId(null)}
+                      dayKey={day.date}
+                      dayLabel={day.name}
+                      recipes={menu
+                        .map((m) => m.recipe)
+                        .filter((recipe) => recipe?.instructions?.length)}
+                    />
+                  </>
+                ) : (
+                  <p className="text-muted small mb-0" data-testid="timeline-needs-date">
+                    Give {day.name} a date to plan its cooking.
+                  </p>
+                ))}
             </section>
           );
         })}

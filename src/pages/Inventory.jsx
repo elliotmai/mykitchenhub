@@ -15,6 +15,8 @@ import InventoryList from '../components/Inventory/InventoryList';
 import AddItemModal from '../components/Inventory/AddItemModal';
 import CSVImporter from '../components/CSVImport/CSVImporter';
 import ConfirmModal from '../components/Common/ConfirmModal';
+import { useToast } from '../components/Common';
+import { restockTarget } from '../utils/putAway';
 
 const Inventory = () => {
   const {
@@ -23,8 +25,10 @@ const Inventory = () => {
     error: itemsError,
     addItem,
     updateItem,
+    restockItem,
     deleteItem,
   } = useInventory();
+  const { showSuccess } = useToast();
 
   const { locations, loading: locationsLoading } = useStorageLocations();
 
@@ -82,6 +86,25 @@ const Inventory = () => {
   const handleSave = async (data) => {
     if (editItem) {
       return updateItem(editItem.id, data);
+    }
+    // Bought more of something already here: add it to that item as its own
+    // purchase, with its own expiry date, rather than a second card.
+    const target = data.alwaysHave ? null : restockTarget(items, data);
+    if (target) {
+      const result = await restockItem(target.item.id, {
+        quantity: target.quantity,
+        unit: target.item.unit,
+        shelfLifeDays: data.shelfLifeDays,
+        price: data.price,
+        store: data.store,
+        notes: data.notes,
+      });
+      if (result?.success) {
+        showSuccess(
+          `Added to the ${target.item.name} you already had. Each purchase keeps its own expiry date.`
+        );
+      }
+      return result;
     }
     return addItem(data);
   };
