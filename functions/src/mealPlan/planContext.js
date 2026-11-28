@@ -267,6 +267,8 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
 
   return {
     weekStart,
+    // Today, so the planner can tell how far into the week each day is.
+    today: toDayKey(now),
     dayKeys,
     openDays,
     takenDays,

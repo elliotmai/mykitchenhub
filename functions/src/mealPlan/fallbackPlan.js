@@ -176,6 +176,93 @@ function scaledIngredients(recipe, servings) {
   }));
 }
 
+// ---------------------------------------------------------------------------
+// When in the week: the chef's use-first order (the guide's 1.2, 1.3, 2.5)
+// ---------------------------------------------------------------------------
+
+/**
+ * Bought on the weekly shop, these want cooking within a day or two: fish
+ * and shellfish, ground meat, raw poultry, berries, tender herbs, salad
+ * greens, mushrooms, fresh pasta.
+ */
+const SPOILS_FAST =
+  /\b(fish|salmon|cod|tilapia|halibut|haddock|trout|snapper|sea bass|shrimp|prawns?|scallops?|mussels?|clams?|crab|ground (?:beef|pork|turkey|chicken|lamb)|mince|chicken (?:breasts?|thighs?|drumsticks?|wings?)|whole chicken|berry|berries|strawberr(?:y|ies)|raspberr(?:y|ies)|blueberr(?:y|ies)|basil|cilantro|dill|lettuce|salad greens|mixed greens|arugula|mushrooms?|fresh pasta)\b/;
+
+/**
+ * Bought in a bunch, a carton or a can and rarely used up by one recipe:
+ * a second meal that uses the rest is the single biggest saving there is.
+ */
+const COMES_IN_PACKS =
+  /\b(cilantro|parsley|basil|dill|mint|ginger|celery|lemons?|limes?|buttermilk|heavy cream|sour cream|ricotta|coconut milk|cabbage|scallions?|green onions?|spinach|kale|mushrooms?|bell peppers?|tortillas?|tomato paste|fresh mozzarella)\b/;
+
+const dayNumber = (key) => {
+  const [y, m, d] = String(key).split('-').map(Number);
+  return Date.UTC(y, (m || 1) - 1, d || 1) / 86400000;
+};
+
+/** Whole days from `from` to `to`, both YYYY-MM-DD. */
+const daysBetween = (from, to) => Math.round(dayNumber(to) - dayNumber(from));
+
+/** Up to `cap`, each worth `each`. */
+const capped = (count, each, cap) => Math.min(count * each, cap);
+
+/**
+ * How much better (or worse) this recipe is on this particular day.
+ *
+ * - Rescue is day-aware: the spinach that goes off tomorrow only counts for a
+ *   meal cooked by then, and counts most on the first two days.
+ * - Fish, ground meat and tender herbs bought on the weekly shop are cooked
+ *   early in the week (a nudge on the first two days), not on day five.
+ * - A recipe that finishes the cilantro or the cream another meal already
+ *   needs buying gets a nudge.
+ *
+ * @param {object} recipe
+ * @param {function} lookup     - from makeStockLookup
+ * @param {number} offset       - days from today to the meal
+ * @param {Set<string>} buying  - pack-sized things the week's meals already buy
+ * @returns {{ delta: number, shares: string[] }}
+ */
+function dayFit(recipe, lookup, offset, buying = new Set()) {
+  let delta = 0;
+  let late = 0;
+  let early = 0;
+  const shares = [];
+  (recipe.ingredients || []).forEach((ingredient) => {
+    const name = ingredient.normalized || normalize(ingredient.name);
+    const found = lookup(ingredient);
+    if (found.have) {
+      const d = found.daysUntilExpiry;
+      if (d === null || d > 7) return;
+      // scoreForPlan counted this for any day; take it back if it will be gone.
+      const counted = Math.max(1, 8 - Math.max(d, 0));
+      if (offset > Math.max(d, 0)) delta -= counted;
+      else if (d <= 1 && offset <= 1) delta += 2;
+      return;
+    }
+    if (SPOILS_FAST.test(name)) {
+      if (offset >= 3) late += 1;
+      else if (offset <= 1) early += 1;
+    }
+    const key = ingredientKey(name);
+    if (COMES_IN_PACKS.test(name) && key && buying.has(key) && !shares.includes(key)) {
+      shares.push(key);
+    }
+  });
+  delta -= capped(late, 1.5, 4);
+  delta += capped(early, 0.5, 1.5);
+  delta += capped(shares.length, 1.5, 3);
+  return { delta, shares };
+}
+
+/** The pack-sized things a recipe would need buying. */
+const packsToBuy = (recipe, lookup) =>
+  (recipe.ingredients || [])
+    .filter((ingredient) => !lookup(ingredient).have)
+    .map((ingredient) => ingredient.normalized || normalize(ingredient.name))
+    .filter((name) => COMES_IN_PACKS.test(name))
+    .map(ingredientKey)
+    .filter(Boolean);
+
 const MAIN_PROTEINS = ['beef', 'pork', 'poultry', 'fish', 'shellfish', 'lamb', 'no meat'];
 const proteinOf = (recipe) =>
   MAIN_PROTEINS.find((tag) => (recipe.tags || []).map(normalize).includes(tag)) || null;
@@ -226,9 +313,14 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
   const servingsFor = (date) =>
     context.servingsByDay?.[date] || context.preferences.defaultServings || 2;
 
-  const { ranked, loosenedKinds } = rankCandidates(context, random);
+  const { ranked, loosenedKinds, lookup } = rankCandidates(context, random);
+  const today = /^\d{4}-\d{2}-\d{2}$/.test(String(context.today || ''))
+    ? context.today
+    : openDays[0];
 
   const used = new Set();
+  // Bunches, cartons and cans the week already buys, for a second meal to finish.
+  const buying = new Set();
   let previousProtein = null;
   const entries = openDays.map((date, index) => {
     const servings = servingsFor(date);
@@ -270,17 +362,29 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
     if (used.size >= ranked.length) used.clear();
     let fresh = pool.filter(({ recipe }) => !used.has(recipe.id));
     if (!fresh.length) fresh = pool;
-    const pick =
-      fresh
-        .map((c) => ({
+    const offset = Math.max(0, daysBetween(today, date));
+    const best = fresh
+      .map((c) => {
+        const fit = dayFit(c.recipe, lookup, offset, buying);
+        return {
           c,
-          s: c.score - (previousProtein && proteinOf(c.recipe) === previousProtein ? 2 : 0),
-        }))
-        .sort((a, b) => b.s - a.s)[0]?.c || fresh[0];
+          fit,
+          s:
+            c.score +
+            fit.delta -
+            (previousProtein && proteinOf(c.recipe) === previousProtein ? 2 : 0),
+        };
+      })
+      .sort((a, b) => b.s - a.s)[0] || { c: fresh[0], fit: { shares: [] } };
+    const pick = best.c;
     used.add(pick.recipe.id);
     previousProtein = proteinOf(pick.recipe);
+    packsToBuy(pick.recipe, lookup).forEach((key) => buying.add(key));
 
     const percent = Math.round(pick.coverage * 100);
+    const shared = best.fit.shares.length
+      ? `Shares the ${best.fit.shares.join(' and ')} with another meal this week.`
+      : '';
     return {
       date,
       mealType: 'dinner',
@@ -289,7 +393,9 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
       servings,
       usesIngredients: scaledIngredients(pick.recipe, servings),
       batchGroup: null,
-      notes: percent > 0 ? `You have ${percent}% of the ingredients.` : '',
+      notes: [percent > 0 ? `You have ${percent}% of the ingredients.` : '', shared]
+        .filter(Boolean)
+        .join(' '),
     };
   });
 
@@ -322,4 +428,6 @@ module.exports = {
   isExcluded,
   deriveBatchCooking,
   scaledIngredients,
+  dayFit,
+  daysBetween,
 };
