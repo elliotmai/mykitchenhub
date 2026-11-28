@@ -47,6 +47,7 @@ const WasteAlerts = () => {
     error: notificationsError,
     markAsRead,
     dismiss,
+    clearAll,
   } = useNotifications({ type: 'waste-alert' });
 
   // Nothing expiring is the good outcome, and it gets said once — see
@@ -102,6 +103,7 @@ const WasteAlerts = () => {
             notifications={notifications}
             onMarkRead={markAsRead}
             onDismiss={dismiss}
+            onClearAll={clearAll}
           />
 
           {nothingAtRisk ? (

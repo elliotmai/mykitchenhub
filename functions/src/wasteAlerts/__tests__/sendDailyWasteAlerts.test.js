@@ -8,11 +8,12 @@
  */
 
 let writes;
+let deletes;
 let inventories;
 let queries;
 
 /** A chainable Firestore fake that records every set() by path. */
-const makeDb = (users = [], inventoryByUser = {}) => {
+const makeDb = (users = [], inventoryByUser = {}, notificationsByUser = {}) => {
   inventories = inventoryByUser;
 
   const docSnapshot = (id, data) => ({ id, data: () => data, exists: true });
@@ -43,7 +44,33 @@ const makeDb = (users = [], inventoryByUser = {}) => {
     set: jest.fn(async (data) => {
       writes.push({ path, data });
     }),
+    delete: jest.fn(async () => {
+      deletes.push(path);
+    }),
   });
+
+  // The notifications already stored, filtered for real so a wrong cutoff
+  // shows up as the wrong documents deleted.
+  const notificationsCollection = (base, uid) => {
+    const filters = [];
+    const chain = {
+      doc: (id) => notificationDoc(`${base}/${id}`),
+      where: (field, op, value) => {
+        filters.push({ field, op, value });
+        return chain;
+      },
+      get: async () => {
+        const stored = (notificationsByUser[uid] ?? []).filter((n) =>
+          filters.every(({ field, op, value }) => (op === '<' ? n[field] < value : true))
+        );
+        return {
+          docs: stored.map(({ id, ...data }) => docSnapshot(id, data)),
+          size: stored.length,
+        };
+      },
+    };
+    return chain;
+  };
 
   return {
     collection: (name) => ({
@@ -55,7 +82,7 @@ const makeDb = (users = [], inventoryByUser = {}) => {
         collection: (sub) =>
           sub === 'inventory'
             ? inventoryQuery(uid)
-            : { doc: (id) => notificationDoc(`${name}/${uid}/${sub}/${id}`) },
+            : notificationsCollection(`${name}/${uid}/${sub}`, uid),
       }),
     }),
   };
@@ -66,9 +93,11 @@ const {
   wantsWasteAlerts,
   endOfWindow,
   isoDay,
+  ALERT_LIFESPAN_DAYS,
   ALERT_TIME_ZONE,
   ALERT_WINDOW_DAYS,
   NOTIFICATION_TYPE,
+  expiryCutoff,
   isAlertHour,
 } = require('../sendDailyWasteAlerts');
 
@@ -96,6 +125,7 @@ const mockSender = (result = { sent: true, skipped: false, reason: null }) =>
 
 beforeEach(() => {
   writes = [];
+  deletes = [];
   queries = [];
   jest.spyOn(console, 'log').mockImplementation(() => {});
   jest.spyOn(console, 'error').mockImplementation(() => {});
@@ -426,5 +456,94 @@ describe('runDailyWasteAlerts', () => {
     await runDailyWasteAlerts({ db, now: NOW, send: mockSender(), env: {} });
 
     expect(notificationFor('user-1').data.createdAt).toBe(NOW.toISOString());
+  });
+});
+
+describe('the one-week lifespan', () => {
+  const daysAgo = (n) => new Date(NOW.getTime() - n * 24 * 60 * 60 * 1000).toISOString();
+  const stored = (id, createdAt, type = NOTIFICATION_TYPE) => ({ id, type, createdAt });
+
+  it('is a week', () => {
+    expect(ALERT_LIFESPAN_DAYS).toBe(7);
+    expect(expiryCutoff(NOW).toISOString()).toBe(daysAgo(7));
+  });
+
+  it('deletes daily alerts more than a week old and keeps the rest', async () => {
+    const db = makeDb(
+      [alertingUser('user-1')],
+      {},
+      {
+        'user-1': [
+          stored('waste-alert-old', daysAgo(8)),
+          stored('waste-alert-edge', daysAgo(7)),
+          stored('waste-alert-recent', daysAgo(2)),
+        ],
+      }
+    );
+
+    const summary = await runDailyWasteAlerts({ db, now: NOW, send: mockSender() });
+
+    expect(deletes).toEqual(['users/user-1/notifications/waste-alert-old']);
+    expect(summary.notificationsExpired).toBe(1);
+  });
+
+  it('leaves other kinds of notification alone, however old', async () => {
+    const db = makeDb(
+      [alertingUser('user-1')],
+      {},
+      {
+        'user-1': [stored('system-1', daysAgo(30), 'system')],
+      }
+    );
+
+    await runDailyWasteAlerts({ db, now: NOW, send: mockSender() });
+
+    expect(deletes).toEqual([]);
+  });
+
+  it('still tidies up for a cook who has switched alerts off', async () => {
+    const db = makeDb(
+      [user('user-1', { notifications: { expiringSoon: false } })],
+      {},
+      { 'user-1': [stored('waste-alert-old', daysAgo(10))] }
+    );
+
+    await runDailyWasteAlerts({ db, now: NOW, send: mockSender() });
+
+    expect(deletes).toEqual(['users/user-1/notifications/waste-alert-old']);
+  });
+
+  it("does not cost anyone today's alert when tidying fails", async () => {
+    const db = makeDb([alertingUser('user-1')], {
+      'user-1': [expiringItem('i-1', 'milk', '2026-08-14T20:00:00Z')],
+    });
+    const users = db.collection('users');
+    const realDoc = users.doc;
+    db.collection = () => ({
+      ...users,
+      doc: (uid) => {
+        const d = realDoc(uid);
+        return {
+          collection: (sub) => {
+            const c = d.collection(sub);
+            if (sub !== 'notifications') return c;
+            return {
+              ...c,
+              where: () => ({
+                get: async () => {
+                  throw new Error('offline');
+                },
+              }),
+            };
+          },
+        };
+      },
+    });
+
+    const summary = await runDailyWasteAlerts({ db, now: NOW, send: mockSender() });
+
+    expect(console.error).toHaveBeenCalledWith(expect.stringMatching(/Expiring old alerts failed/));
+    expect(notificationFor('user-1')).toBeDefined();
+    expect(summary.errors).toBe(0);
   });
 });

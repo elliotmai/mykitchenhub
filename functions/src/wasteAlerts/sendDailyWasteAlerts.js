@@ -19,8 +19,16 @@ const ALERT_WINDOW_DAYS = 3;
 /** Cap per user, so one overstocked kitchen cannot stall the whole run. */
 const MAX_ITEMS_PER_USER = 50;
 
-/** Notification documents older than this are not worth keeping. */
+/** The `type` every daily alert notification carries. */
 const NOTIFICATION_TYPE = 'waste-alert';
+
+/**
+ * How long a daily alert stays in the app. After a week the food it named is
+ * long eaten or long gone, so the run deletes anything older (and the app
+ * hides it in the meantime — src/hooks/useNotifications.js keeps the same
+ * number).
+ */
+const ALERT_LIFESPAN_DAYS = 7;
 
 /**
  * The last instant of the day `windowDays` from now.
@@ -60,6 +68,27 @@ function wantsWasteAlerts(preferences = {}) {
   return smsEnabled || inAppEnabled;
 }
 
+/** The instant before which a daily alert has outlived its week. */
+const expiryCutoff = (now, lifespanDays = ALERT_LIFESPAN_DAYS) =>
+  new Date(now.getTime() - lifespanDays * 24 * 60 * 60 * 1000);
+
+/**
+ * Delete this cook's daily alerts that are more than a week old.
+ *
+ * `createdAt` is an ISO string (see the write below), so a string comparison
+ * orders it correctly. Only waste alerts are touched: anything else in the
+ * collection is somebody else's to tidy.
+ *
+ * @returns {Promise<number>} how many were deleted
+ */
+async function pruneExpiredAlerts(notifications, now) {
+  const cutoff = expiryCutoff(now).toISOString();
+  const snapshot = await notifications.where('createdAt', '<', cutoff).get();
+  const expired = snapshot.docs.filter((d) => d.data()?.type === NOTIFICATION_TYPE);
+  for (const d of expired) await notifications.doc(d.id).delete();
+  return expired.length;
+}
+
 /**
  * Run the daily sweep.
  *
@@ -86,6 +115,7 @@ async function runDailyWasteAlerts(options = {}) {
     smsSent: 0,
     smsSkipped: 0,
     notificationsWritten: 0,
+    notificationsExpired: 0,
     errors: 0,
   };
 
@@ -99,6 +129,16 @@ async function runDailyWasteAlerts(options = {}) {
     try {
       const profile = userDoc.data() || {};
       const preferences = profile.preferences || {};
+      const notifications = db.collection('users').doc(userDoc.id).collection('notifications');
+
+      // Before anything else, so a cook who has switched alerts off (or has
+      // nothing expiring today) still sees last week's go away. A failure here
+      // is only tidying, so it must not cost anyone today's alert.
+      try {
+        summary.notificationsExpired += await pruneExpiredAlerts(notifications, now);
+      } catch (pruneError) {
+        console.error(`Expiring old alerts failed for user ${userDoc.id}: ${pruneError.message}`);
+      }
 
       if (!wantsWasteAlerts(preferences)) continue;
 
@@ -143,22 +183,17 @@ async function runDailyWasteAlerts(options = {}) {
       // The in-app notification always gets written — it is what makes the
       // feature useful with no SMS provider configured. A deterministic id
       // means a re-run on the same day updates rather than duplicates.
-      await db
-        .collection('users')
-        .doc(userDoc.id)
-        .collection('notifications')
-        .doc(`${NOTIFICATION_TYPE}-${isoDay(now)}`)
-        .set({
-          type: NOTIFICATION_TYPE,
-          title: message.title,
-          body: message.body,
-          createdAt: now.toISOString(),
-          read: false,
-          channel: smsResult?.sent ? 'sms' : 'in-app',
-          smsStatus: smsResult?.sent ? 'sent' : (smsResult?.reason ?? 'unknown'),
-          itemIds: items.map((item) => item.id),
-          itemCount: message.itemCount,
-        });
+      await notifications.doc(`${NOTIFICATION_TYPE}-${isoDay(now)}`).set({
+        type: NOTIFICATION_TYPE,
+        title: message.title,
+        body: message.body,
+        createdAt: now.toISOString(),
+        read: false,
+        channel: smsResult?.sent ? 'sms' : 'in-app',
+        smsStatus: smsResult?.sent ? 'sent' : (smsResult?.reason ?? 'unknown'),
+        itemIds: items.map((item) => item.id),
+        itemCount: message.itemCount,
+      });
 
       summary.notificationsWritten += 1;
     } catch (error) {
@@ -170,7 +205,8 @@ async function runDailyWasteAlerts(options = {}) {
 
   console.log(
     `Daily waste alerts: ${summary.usersAlerted}/${summary.usersChecked} users alerted, ` +
-      `${summary.notificationsWritten} notifications, ${summary.smsSent} texts sent, ` +
+      `${summary.notificationsWritten} notifications (${summary.notificationsExpired} expired), ` +
+      `${summary.smsSent} texts sent, ` +
       `${summary.smsSkipped} texts skipped, ${summary.errors} errors`
   );
 
@@ -195,11 +231,14 @@ const isAlertHour = (now = new Date(), timeZone = ALERT_TIME_ZONE) =>
   ) === ALERT_HOUR;
 
 module.exports = {
+  ALERT_LIFESPAN_DAYS,
   ALERT_TIME_ZONE,
   ALERT_WINDOW_DAYS,
   MAX_ITEMS_PER_USER,
   NOTIFICATION_TYPE,
   endOfWindow,
+  expiryCutoff,
+  pruneExpiredAlerts,
   isoDay,
   wantsWasteAlerts,
   runDailyWasteAlerts,
