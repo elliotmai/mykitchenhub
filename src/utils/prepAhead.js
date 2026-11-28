@@ -26,10 +26,28 @@ const dayBefore = (key) => {
   return WEEKDAYS[(new Date(y, (m || 1) - 1, d || 1).getDay() + 6) % 7];
 };
 
-/** The weekday `n` days before a YYYY-MM-DD local day. */
-const daysBeforeName = (key, n) => {
+const pad = (n) => String(n).padStart(2, '0');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The local day `n` days before a YYYY-MM-DD local day, as a Date. */
+const daysBefore = (key, n) => {
   const [y, m, d] = String(key).split('-').map(Number);
-  return WEEKDAYS[(((new Date(y, (m || 1) - 1, d || 1).getDay() - n) % 7) + 7) % 7];
+  return new Date(y, (m || 1) - 1, (d || 1) - n);
+};
+
+/** That day as YYYY-MM-DD. */
+const daysBeforeKey = (key, n) => {
+  const date = daysBefore(key, n);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+/**
+ * That day as a cook reads it on the calendar, "Sat, Nov 21": a weekday
+ * alone is wrong a week out (7 days before Thursday is a Thursday).
+ */
+const daysBeforeLabel = (key, n) => {
+  const date = daysBefore(key, n);
+  return `${WEEKDAYS[date.getDay()].slice(0, 3)}, ${MONTHS[date.getMonth()]} ${date.getDate()}`;
 };
 
 const POUNDS_PER = {
@@ -113,7 +131,8 @@ const listNames = (names) =>
  * @param {Array}  [options.inventory]  inventory items; ones with locationType "freezer" need thawing
  * @param {object} [options.recipesById] recipes by id, to read their steps (marinate, rise, blind-bake)
  * @param {number} [options.limit]  most tips to return (default 4)
- * @returns {Array<{group, title, detail, entryIds, entryDates}>}
+ * @returns {Array<{group, title, detail, entryIds, entryDates, leadDays?}>} leadDays: a
+ *   thaw that starts that many days before the meal, sorted by its start
  */
 export const prepAheadTips = (
   entries = [],
@@ -187,7 +206,9 @@ export const prepAheadTips = (
       if (!isFrozen(key, ingredient.name)) return;
       const thaw = thawPlan(key, ingredient);
       const start =
-        thaw.days === 1 ? `${night} night` : `${daysBeforeName(meal.date, thaw.days)} morning`;
+        thaw.days === 1
+          ? `${night} night`
+          : `the morning of ${daysBeforeLabel(meal.date, thaw.days)}`;
       const size =
         thaw.days > 1
           ? ` At ${Math.round(thaw.pounds)} lb it needs ${thaw.days} days in the fridge.`
@@ -255,7 +276,15 @@ export const prepAheadTips = (
     });
   });
 
-  return tips.sort((a, b) => a.entryDates[0].localeCompare(b.entryDates[0])).slice(0, limit);
+  // Soonest to act on first: a bird that takes a week in the fridge comes
+  // ahead of tonight's marinade for an earlier dinner, so the limit never
+  // hides the one tip that is already due.
+  const actBy = (tip) => daysBeforeKey(tip.entryDates[0], tip.leadDays || 0);
+  return tips
+    .map((tip, i) => ({ tip, i, key: actBy(tip) }))
+    .sort((a, b) => a.key.localeCompare(b.key) || a.i - b.i)
+    .map(({ tip }) => tip)
+    .slice(0, limit);
 };
 
 /**
