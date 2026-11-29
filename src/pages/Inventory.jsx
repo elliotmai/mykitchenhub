@@ -17,6 +17,7 @@ import CSVImporter from '../components/CSVImport/CSVImporter';
 import ConfirmModal from '../components/Common/ConfirmModal';
 import { useToast } from '../components/Common';
 import { restockTarget } from '../utils/putAway';
+import { formatQuantity } from '../utils/ingredientMeasure';
 
 const Inventory = () => {
   const {
@@ -109,6 +110,22 @@ const Inventory = () => {
     return addItem(data);
   };
 
+  // Used some outside a planned meal: milk in a coffee, a handful of spinach.
+  // Lowering the amount takes it from the purchase that goes off first.
+  const handleUse = async (item, amount) => {
+    const left = Math.max(0, Math.round((Number(item.quantity) - amount) * 100) / 100);
+    const result = await updateItem(item.id, { quantity: left });
+    if (result?.success) {
+      const unit = item.unit ? ` ${item.unit}` : '';
+      showSuccess(
+        left > 0
+          ? `Used ${formatQuantity(amount)}${unit} of ${item.name}. ${formatQuantity(left)}${unit} left.`
+          : `${item.name} is used up. It stays here at 0 until you buy more or remove it.`
+      );
+    }
+    return result;
+  };
+
   const handleOpenDelete = (item) => {
     setDeleteError('');
     setDeleteTarget(item);
@@ -163,6 +180,7 @@ const Inventory = () => {
         onAdd={handleOpenAdd}
         onEdit={handleOpenEdit}
         onDelete={handleOpenDelete}
+        onUse={handleUse}
       />
 
       {/* Add / Edit modal */}

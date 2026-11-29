@@ -196,6 +196,10 @@ item the kitchen already keeps in the same place: from the shopping list cart
 `quantity` is always their sum and `expiresAt` the soonest batch, so readers of
 those two fields need nothing new. Lowering `quantity` takes from the soonest
 batch first; moving the item shifts every batch's date by the same amount.
+The edit form lists the batches of an item bought more than once, and saving
+it sends `batches` itself: those amounts and dates replace the stored ones, and
+`quantity` and `expiresAt` are worked out from them. "Use some" on the item
+card lowers `quantity`, which takes from the soonest batch.
 
 **Shelf Life Defaults by Location Type:**
 - Freezer: 180-365 days (varies by ingredient)

@@ -22,6 +22,15 @@ const ENTRIES_PATH = `users/${UID}/mealPlanEntries`;
 const INVENTORY_PATH = `users/${UID}/inventory`;
 const WEEK_START = toDayKey(startOfWeek());
 const TODAY = toDayKey(new Date());
+// Another day on the board this week. Tomorrow, except on the week's last day,
+// when tomorrow is next week's board and the tests that used it failed one day
+// in seven.
+const OTHER_DAY = (() => {
+  const tomorrow = shiftDayKey(TODAY, 1);
+  return tomorrow > shiftDayKey(toDayKey(startOfWeek(new Date())), 6)
+    ? shiftDayKey(TODAY, -1)
+    : tomorrow;
+})();
 
 /** Render the board and deliver the first snapshots. */
 const renderBoard = async ({ entries = [], inventory = [] } = {}) => {
@@ -318,7 +327,7 @@ const dropOn = (dayKey, entryId) => {
 };
 
 describe('dropping a meal on a day', () => {
-  const tomorrow = shiftDayKey(TODAY, 1);
+  const tomorrow = OTHER_DAY;
 
   it('moves it there', async () => {
     await renderBoard({ entries: [makeMealPlanEntry({ id: 'e1', date: TODAY })] });
@@ -362,7 +371,7 @@ describe('dropping a meal on a day', () => {
 
 describe('rescheduling without a mouse', () => {
   it('moves a meal through the day select, the keyboard and touch path', async () => {
-    const tomorrow = shiftDayKey(TODAY, 1);
+    const tomorrow = OTHER_DAY;
     await renderBoard({
       entries: [makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Chilli' })],
     });

@@ -14,6 +14,14 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.29.1',
+    date: 'November 2026',
+    items: [
+      '\u{2615} Used a bit of something outside a meal, like milk in your coffee? Tap Use some on it in your kitchen and pick \u00bc, \u00bd, 1, All or type an amount. It comes off the oldest first.',
+      '\u{270F}\uFE0F Bought something more than once? Edit it to change each purchase\u2019s amount and use-by date on its own, or remove one.',
+    ],
+  },
+  {
     version: '2026.11.28.8',
     date: 'November 2026',
     items: [

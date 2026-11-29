@@ -26,8 +26,9 @@ const EXPIRY_FILTERS = [
  * @param {function} onAdd       - () => void — opens AddItemModal
  * @param {function} onEdit      - (item) => void
  * @param {function} onDelete    - (item) => void
+ * @param {function} onUse       - async (item, amount) => result, for food used ad hoc
  */
-const InventoryList = ({ items = [], locations = [], loading, onAdd, onEdit, onDelete }) => {
+const InventoryList = ({ items = [], locations = [], loading, onAdd, onEdit, onDelete, onUse }) => {
   const [activeTab, setActiveTab] = useState(ALL_TAB);
   const [search, setSearch] = useState('');
   const [expiryFilter, setExpiryFilter] = useState('all');
@@ -299,6 +300,7 @@ const InventoryList = ({ items = [], locations = [], loading, onAdd, onEdit, onD
                 location={locationMap[item.locationId]}
                 onEdit={onEdit}
                 onDelete={onDelete}
+                onUse={onUse}
               />
             </Col>
           ))}

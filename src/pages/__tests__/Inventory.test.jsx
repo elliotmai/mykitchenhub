@@ -140,3 +140,28 @@ describe('Inventory page — buying more of something already here', () => {
     expect(fs.updateDoc).not.toHaveBeenCalled();
   });
 });
+
+describe('Inventory page — using some, ad hoc', () => {
+  it('takes it off the amount and says what is left', async () => {
+    const milk = makeItem({ id: 'item-milk', name: 'Milk', quantity: 2, unit: 'gallons' });
+    const { user } = await renderPage({ items: [milk] });
+
+    await user.click(screen.getByRole('button', { name: 'Use some Milk' }));
+    await user.click(screen.getByRole('button', { name: 'Used ½ gallons' }));
+
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    expect(fs.updateDoc.mock.calls[0][1].quantity).toBe(1.5);
+    expect(await screen.findByText('Used ½ gallons of Milk. 1½ gallons left.')).toBeInTheDocument();
+  });
+
+  it('says so when it is used up', async () => {
+    const milk = makeItem({ id: 'item-milk', name: 'Milk', quantity: 1, unit: 'gallons' });
+    const { user } = await renderPage({ items: [milk] });
+
+    await user.click(screen.getByRole('button', { name: 'Use some Milk' }));
+    await user.click(screen.getByRole('button', { name: 'Used all of the Milk' }));
+
+    expect(await screen.findByText(/Milk is used up/)).toBeInTheDocument();
+    expect(fs.updateDoc.mock.calls[0][1].quantity).toBe(0);
+  });
+});

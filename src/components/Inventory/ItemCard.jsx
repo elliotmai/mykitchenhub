@@ -2,9 +2,9 @@
 // Displays a single inventory item with color-coded expiration status,
 // quantity, location, and edit/delete controls.
 
-import React from 'react';
-import { Card, Badge, Button } from 'react-bootstrap';
-import { Pencil, Trash2, Calendar, AlertTriangle } from 'lucide-react';
+import React, { useState } from 'react';
+import { Card, Badge, Button, Form } from 'react-bootstrap';
+import { Pencil, Trash2, Calendar, AlertTriangle, Minus } from 'lucide-react';
 import {
   getExpirationLabel,
   getExpirationLevel,
@@ -12,6 +12,14 @@ import {
 } from '../../hooks/useInventory';
 import { farmLine } from '../../utils/farmEggs';
 import { itemBatches } from '../../utils/stockBatches';
+import { parseNumberField } from './AddItemModal';
+
+/** The one-tap amounts offered for "Use some", no more than what is there. */
+const QUICK_AMOUNTS = [
+  { value: 0.25, label: '¼' },
+  { value: 0.5, label: '½' },
+  { value: 1, label: '1' },
+];
 
 const shortDate = (date) => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
@@ -28,8 +36,13 @@ const LOCATION_TYPE_ICONS = {
  * @param {object}   location     - Matching storageLocation document (for label/icon)
  * @param {function} onEdit       - (item) => void — open edit modal
  * @param {function} onDelete     - (item) => void — open delete confirm
+ * @param {function} onUse        - async (item, amount) => result — used some, ad hoc
  */
-const ItemCard = ({ item, location, onEdit, onDelete }) => {
+const ItemCard = ({ item, location, onEdit, onDelete, onUse }) => {
+  const [using, setUsing] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [useError, setUseError] = useState('');
+  const [busy, setBusy] = useState(false);
   const staple = item.alwaysHave === true;
   const level = getExpirationLevel(item.expiresAt);
   const badgeStyle = getExpirationBadgeStyle(item.expiresAt);
@@ -43,6 +56,27 @@ const ItemCard = ({ item, location, onEdit, onDelete }) => {
   const fromFarm = farmLine(item);
   // Bought more than once: each purchase and when it goes off, soonest first.
   const batches = staple ? [] : itemBatches(item);
+  const onHand = Number(item.quantity) || 0;
+  // A staple's amount is not tracked, so there is nothing to take off.
+  const canUse = Boolean(onUse) && !staple && onHand > 0;
+
+  const takeAmount = async (value) => {
+    const used = Math.min(onHand, Number(value));
+    if (!(used > 0)) {
+      setUseError('Enter how much you used, like 1 or ½.');
+      return;
+    }
+    setBusy(true);
+    const result = await onUse(item, used);
+    setBusy(false);
+    if (result?.success === false) {
+      setUseError(result.error || 'Could not save that.');
+      return;
+    }
+    setUsing(false);
+    setAmount('');
+    setUseError('');
+  };
 
   return (
     <Card
@@ -186,8 +220,101 @@ const ItemCard = ({ item, location, onEdit, onDelete }) => {
         {/* Spacer */}
         <div className="flex-grow-1" />
 
+        {using ? (
+          <div
+            role="group"
+            aria-label={`How much ${item.name} did you use?`}
+            data-testid="use-some"
+            className="d-flex flex-column gap-2"
+            style={{ fontSize: 'var(--mkh-font-size-small)' }}
+          >
+            <span style={{ color: 'var(--mkh-text-secondary)' }}>
+              How much did you use? The oldest goes first.
+            </span>
+            <div className="d-flex flex-wrap gap-2">
+              {QUICK_AMOUNTS.filter((q) => q.value < onHand).map((q) => (
+                <Button
+                  key={q.value}
+                  size="sm"
+                  variant="light"
+                  disabled={busy}
+                  aria-label={`Used ${q.label}${item.unit ? ` ${item.unit}` : ''}`}
+                  onClick={() => takeAmount(q.value)}
+                >
+                  {q.label}
+                </Button>
+              ))}
+              <Button
+                size="sm"
+                variant="light"
+                disabled={busy}
+                aria-label={`Used all of the ${item.name}`}
+                onClick={() => takeAmount(onHand)}
+              >
+                All
+              </Button>
+            </div>
+            <Form
+              className="d-flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                takeAmount(parseNumberField(amount));
+              }}
+            >
+              <Form.Control
+                size="sm"
+                type="text"
+                inputMode="decimal"
+                aria-label={`Amount of ${item.name} used`}
+                placeholder={`Other amount${item.unit ? `, ${item.unit}` : ''}`}
+                value={amount}
+                onChange={(e) => {
+                  setAmount(e.target.value);
+                  setUseError('');
+                }}
+                maxLength={12}
+                autoComplete="off"
+              />
+              <Button size="sm" type="submit" disabled={busy}>
+                Use
+              </Button>
+              <Button
+                size="sm"
+                variant="link"
+                onClick={() => {
+                  setUsing(false);
+                  setUseError('');
+                }}
+              >
+                Cancel
+              </Button>
+            </Form>
+            {useError ? (
+              <span role="alert" style={{ color: 'var(--mkh-danger-text)' }}>
+                {useError}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
         {/* Action buttons */}
         <div className="d-flex gap-2 mt-1">
+          {canUse && !using ? (
+            <Button
+              size="sm"
+              variant="light"
+              className="flex-grow-1 d-flex align-items-center justify-content-center gap-1"
+              style={{
+                fontSize: 'var(--mkh-font-size-tiny)',
+                borderRadius: 'var(--mkh-radius-md)',
+              }}
+              aria-label={`Use some ${item.name}`}
+              onClick={() => setUsing(true)}
+            >
+              <Minus size={12} />
+              Use some
+            </Button>
+          ) : null}
           <Button
             size="sm"
             variant="light"

@@ -1216,6 +1216,42 @@ describe('an item bought more than once', () => {
     expect(Math.round((first.expiresAt - new Date()) / 86400000)).toBe(days - 5);
   });
 
+  it('saves purchases the cook edited, with the total and soonest date from them', async () => {
+    const { result } = await renderInventory([twoCartons()]);
+    const sooner = new Date(Date.now() + 86400000);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', {
+        quantity: 99,
+        batches: [
+          { quantity: 0.5, addedAt: new Date(), expiresAt: sooner },
+          { quantity: 0, addedAt: new Date(), expiresAt: null },
+          { quantity: 2, addedAt: new Date(), expiresAt: later },
+        ],
+      });
+    });
+
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    expect(patch.quantity).toBe(2.5);
+    expect(patch.batches).toHaveLength(2);
+    expect(patch.expiresAt).toEqual(sooner);
+  });
+
+  it('keeps edited purchases undated for a staple', async () => {
+    const { result } = await renderInventory([twoCartons()]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', {
+        alwaysHave: true,
+        batches: [{ quantity: 1, addedAt: new Date(), expiresAt: later }],
+      });
+    });
+
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    expect(patch.expiresAt).toBeNull();
+    expect(patch.batches[0].expiresAt).toBeNull();
+  });
+
   it('leaves the batches alone for an item bought once', async () => {
     const { result } = await renderInventory([makeItem({ id: 'item-1', quantity: 3 })]);
 

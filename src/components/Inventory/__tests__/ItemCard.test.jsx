@@ -205,3 +205,65 @@ describe('ItemCard purchases', () => {
     expect(screen.queryByTestId('item-batches')).not.toBeInTheDocument();
   });
 });
+
+describe('ItemCard "Use some"', () => {
+  const milk = () => makeItem({ name: 'Milk', quantity: 2, unit: 'gallons' });
+
+  it('takes a one-tap amount off', async () => {
+    const onUse = jest.fn().mockResolvedValue({ success: true });
+    render(<ItemCard item={milk()} onUse={onUse} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use some Milk' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Used ½ gallons' }));
+
+    expect(onUse).toHaveBeenCalledWith(expect.objectContaining({ name: 'Milk' }), 0.5);
+    expect(screen.queryByTestId('use-some')).not.toBeInTheDocument();
+  });
+
+  it('takes a typed amount, never more than there is', async () => {
+    const onUse = jest.fn().mockResolvedValue({ success: true });
+    render(<ItemCard item={milk()} onUse={onUse} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use some Milk' }));
+    await userEvent.type(screen.getByLabelText('Amount of Milk used'), '5');
+    await userEvent.click(screen.getByRole('button', { name: 'Use' }));
+
+    expect(onUse).toHaveBeenCalledWith(expect.anything(), 2);
+  });
+
+  it('uses it all up', async () => {
+    const onUse = jest.fn().mockResolvedValue({ success: true });
+    render(<ItemCard item={milk()} onUse={onUse} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use some Milk' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Used all of the Milk' }));
+
+    expect(onUse).toHaveBeenCalledWith(expect.anything(), 2);
+  });
+
+  it('asks for an amount it can read, and keeps the panel open on a failed save', async () => {
+    const onUse = jest.fn().mockResolvedValue({ success: false, error: 'Offline.' });
+    render(<ItemCard item={milk()} onUse={onUse} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use some Milk' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Use' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter how much you used');
+    expect(onUse).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Used 1 gallons' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Offline.');
+    expect(screen.getByTestId('use-some')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('use-some')).not.toBeInTheDocument();
+  });
+
+  it('is not offered for a staple, or for something already used up', () => {
+    const { rerender } = render(
+      <ItemCard item={makeItem({ name: 'Salt', alwaysHave: true })} onUse={jest.fn()} />
+    );
+    expect(screen.queryByRole('button', { name: /Use some/ })).not.toBeInTheDocument();
+    rerender(<ItemCard item={makeItem({ name: 'Milk', quantity: 0 })} onUse={jest.fn()} />);
+    expect(screen.queryByRole('button', { name: /Use some/ })).not.toBeInTheDocument();
+  });
+});

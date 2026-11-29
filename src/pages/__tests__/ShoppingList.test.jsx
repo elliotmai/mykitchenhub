@@ -13,13 +13,16 @@ import {
   firestoreMock as fs,
   authMock,
 } from '../../test-utils';
-import {
-  asDocs,
-  makeItem,
-  makeLocation,
-  makeMealPlanEntry,
-  dayKey,
-} from '../../test-utils/factories';
+import { asDocs, makeItem, makeLocation, makeMealPlanEntry } from '../../test-utils/factories';
+import { shiftDayKey, startOfWeek, toDayKey } from '../../hooks/useMealPlan';
+
+// A day on this week's list: tomorrow, unless today ends the week, when
+// tomorrow belongs to next week's list (these failed every Sunday).
+const THIS_WEEK_DAY = (() => {
+  const today = toDayKey(new Date());
+  const tomorrow = shiftDayKey(today, 1);
+  return tomorrow > shiftDayKey(toDayKey(startOfWeek(new Date())), 6) ? today : tomorrow;
+})();
 
 const UID = 'test-uid';
 const LOCATIONS = [makeLocation({ id: 'loc-fridge', label: 'Main Fridge', type: 'fridge' })];
@@ -111,7 +114,7 @@ describe('Shopping List page', () => {
       entries: [
         makeMealPlanEntry({
           id: 'e1',
-          date: dayKey(1),
+          date: THIS_WEEK_DAY,
           recipeName: 'Omelette',
           usesIngredients: [{ name: 'eggs', normalized: 'eggs', quantity: 2, unit: '' }],
         }),
@@ -126,7 +129,7 @@ describe('Shopping List page', () => {
       entries: [
         makeMealPlanEntry({
           id: 'e1',
-          date: dayKey(1),
+          date: THIS_WEEK_DAY,
           recipeName: 'Omelette',
           usesIngredients: [{ name: 'eggs', normalized: 'eggs', quantity: 6, unit: '' }],
         }),
