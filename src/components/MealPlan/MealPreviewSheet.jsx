@@ -20,6 +20,7 @@ import { instructionSteps } from '../../hooks/useRecipes';
 import { glyphs, knownServings, scaleRecipe, servingsFactor } from '../../utils/recipeScale';
 import { minutesLabel } from './DayCard';
 import { MealTypeIcon, entrySourceNote, mealTypeLabel } from './mealDisplay';
+import LeftoversPanel from './LeftoversPanel';
 
 /** Bottom sheet below this width, side panel above it. */
 const SIDE_PANEL_MIN_WIDTH = 768;
@@ -42,6 +43,10 @@ const useSidePanel = () => {
  * @param {function} onMove      - (entry, dayKey) => void
  * @param {function} onEdit      - (entry) => void
  * @param {function} onRemove    - (entry) => void
+ * @param {object}   [leftoverItem] - the cooked meal's leftovers in the fridge
+ * @param {number}   [leftoverServings] - servings to suggest putting away
+ * @param {function} [onSaveLeftovers]  - (entry, servings) => Promise
+ * @param {function} [onFinishLeftovers] - (itemId) => Promise
  */
 const MealPreviewSheet = ({
   entry,
@@ -54,6 +59,10 @@ const MealPreviewSheet = ({
   onEdit,
   onRemove,
   busy = false,
+  leftoverItem = null,
+  leftoverServings = 1,
+  onSaveLeftovers,
+  onFinishLeftovers,
 }) => {
   const side = useSidePanel();
   const [cooking, setCooking] = useState(false);
@@ -211,6 +220,17 @@ const MealPreviewSheet = ({
               <p className="text-muted small">
                 This meal has no recipe attached. Edit it to change the name, servings or notes.
               </p>
+            )}
+
+            {entry.status === 'cooked' && onSaveLeftovers && (
+              <LeftoversPanel
+                key={entry.id}
+                entry={entry}
+                item={leftoverItem}
+                suggested={leftoverServings}
+                onSave={onSaveLeftovers}
+                onFinish={onFinishLeftovers}
+              />
             )}
 
             <section className="meal-sheet__section meal-sheet__manage">

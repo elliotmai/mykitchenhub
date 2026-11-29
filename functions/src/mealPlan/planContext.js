@@ -188,18 +188,26 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
   ]);
 
   const profile = profileSnap && profileSnap.exists ? profileSnap.data() : {};
-  const inventory = docsOf(inventorySnap).map((item) => ({
-    name: item.name,
-    normalized: normalize(item.normalized || item.name),
-    quantity: Number(item.quantity) || 0,
-    unit: item.unit || '',
-    // A staple ("Always Have") covers any amount and never expires.
-    alwaysHave: item.alwaysHave === true,
-    alsoCovers: Array.isArray(item.alsoCovers) ? item.alsoCovers.map(normalize) : [],
-    // Meat in the freezer needs a night in the fridge first (prep-ahead tips).
-    locationType: item.locationType || null,
-    daysUntilExpiry: item.alwaysHave === true ? null : daysUntil(item.expiresAt, now),
-  }));
+  // Cooked leftovers (src/utils/leftovers.js) are meals, not ingredients a
+  // recipe could be picked to use up. A half split off into the freezer
+  // keeps the name but not `leftoverOf`, so the name counts too.
+  const isLeftover = (item) =>
+    Boolean(item.leftoverOf) ||
+    [item.name, item.normalized].some((n) => /^leftover\b/.test(normalize(n)));
+  const inventory = docsOf(inventorySnap)
+    .filter((item) => !isLeftover(item))
+    .map((item) => ({
+      name: item.name,
+      normalized: normalize(item.normalized || item.name),
+      quantity: Number(item.quantity) || 0,
+      unit: item.unit || '',
+      // A staple ("Always Have") covers any amount and never expires.
+      alwaysHave: item.alwaysHave === true,
+      alsoCovers: Array.isArray(item.alsoCovers) ? item.alsoCovers.map(normalize) : [],
+      // Meat in the freezer needs a night in the fridge first (prep-ahead tips).
+      locationType: item.locationType || null,
+      daysUntilExpiry: item.alwaysHave === true ? null : daysUntil(item.expiresAt, now),
+    }));
 
   const expiring = inventory
     .filter((item) => item.daysUntilExpiry !== null && item.daysUntilExpiry <= EXPIRING_WITHIN_DAYS)

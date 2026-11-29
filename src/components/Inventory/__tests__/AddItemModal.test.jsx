@@ -6,7 +6,7 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import AddItemModal, { parseNumberField } from '../AddItemModal';
+import AddItemModal, { fromDateField, parseNumberField, toDateField } from '../AddItemModal';
 import { makeItem, makeLocation } from '../../../test-utils/factories';
 
 const LOCATIONS = [
@@ -326,5 +326,89 @@ describe('parseNumberField', () => {
 
   it.each(['', 'abc', '2e3', '1..2'])('rejects %p', (raw) => {
     expect(parseNumberField(raw)).toBeNaN();
+  });
+});
+
+describe('AddItemModal purchases', () => {
+  const twoCartons = () =>
+    makeItem({
+      id: 'milk',
+      name: 'Milk',
+      quantity: 3,
+      unit: 'gallons',
+      locationId: 'loc-fridge',
+      locationType: 'fridge',
+      batches: [
+        { quantity: 1, addedAt: new Date(2026, 10, 20, 9), expiresAt: new Date(2026, 10, 30, 9) },
+        { quantity: 2, addedAt: new Date(2026, 10, 27, 9), expiresAt: new Date(2026, 11, 6, 9) },
+      ],
+    });
+
+  it('lists each purchase with its amount and use-by date, and adds them up', () => {
+    renderModal({ editItem: twoCartons() });
+
+    expect(screen.getByTestId('purchase-editor')).toBeInTheDocument();
+    const amounts = screen.getAllByLabelText(/^Amount, bought/);
+    expect(amounts.map((el) => el.value)).toEqual(['1', '2']);
+    expect(screen.getAllByLabelText('Use by').map((el) => el.value)).toEqual([
+      '2026-11-30',
+      '2026-12-06',
+    ]);
+    expect(screen.getByPlaceholderText('e.g. 2')).toHaveValue('3');
+    expect(screen.getByPlaceholderText('e.g. 2')).toHaveAttribute('readonly');
+  });
+
+  it('saves edited amounts and dates, without the removed purchase', async () => {
+    const onSave = jest.fn().mockResolvedValue({ success: true });
+    renderModal({ editItem: twoCartons(), onSave });
+
+    const [first] = screen.getAllByLabelText(/^Amount, bought/);
+    await userEvent.clear(first);
+    await userEvent.type(first, '0.5');
+    const [, secondDate] = screen.getAllByLabelText('Use by');
+    await userEvent.clear(secondDate);
+    await userEvent.type(secondDate, '2026-12-10');
+    await userEvent.click(screen.getAllByRole('button', { name: /Remove the purchase/ })[0]);
+    await userEvent.click(screen.getByRole('button', { name: /Save/ }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    const payload = onSave.mock.calls[0][0];
+    expect(payload.quantity).toBe(2);
+    expect(payload.batches).toEqual([
+      { quantity: 2, addedAt: new Date(2026, 10, 27, 9), expiresAt: new Date(2026, 11, 10, 12) },
+    ]);
+  });
+
+  it('will not save a purchase it cannot read, or none at all', async () => {
+    const onSave = jest.fn().mockResolvedValue({ success: true });
+    renderModal({ editItem: twoCartons(), onSave });
+
+    const [first, second] = screen.getAllByLabelText(/^Amount, bought/);
+    await userEvent.clear(first);
+    await userEvent.type(first, 'lots');
+    await userEvent.click(screen.getByRole('button', { name: /Save/ }));
+    expect(await screen.findByText(/Each purchase needs an amount/)).toBeInTheDocument();
+
+    await userEvent.clear(first);
+    await userEvent.type(first, '0');
+    await userEvent.clear(second);
+    await userEvent.type(second, '0');
+    await userEvent.click(screen.getByRole('button', { name: /Save/ }));
+    expect(await screen.findByText(/That leaves none/)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('shows no purchase list for an item bought once', () => {
+    renderModal({ editItem: makeItem({ name: 'Milk' }) });
+    expect(screen.queryByTestId('purchase-editor')).not.toBeInTheDocument();
+  });
+});
+
+describe('date fields', () => {
+  it('round-trips a day in local time', () => {
+    expect(toDateField(new Date(2026, 0, 5, 23))).toBe('2026-01-05');
+    expect(fromDateField('2026-01-05')).toEqual(new Date(2026, 0, 5, 12));
+    expect(toDateField(null)).toBe('');
+    expect(fromDateField('')).toBeNull();
   });
 });

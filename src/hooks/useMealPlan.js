@@ -31,6 +31,7 @@ import { useAuth } from './useAuth';
 import useInventory from './useInventory';
 import { friendlyError } from '../utils/firebaseErrors';
 import { isFarmSupplied } from '../utils/farmEggs';
+import { planAmountCheck } from '../utils/amountCheck';
 import { withRetry } from '../utils/retry';
 import { buildRecipeDocument } from './useRecipes';
 import { autoId } from '../backend/docModel';
@@ -583,7 +584,7 @@ export async function saveNewRecipe(uid, entry) {
 
 const useMealPlan = () => {
   const { user } = useAuth();
-  const { items: inventoryItems, updateItem } = useInventory();
+  const { items: inventoryItems, updateItem, confirmAmount } = useInventory();
 
   const [weekStart, setWeekStart] = useState(() => toDayKey(startOfWeek()));
   const [entries, setEntries] = useState([]);
@@ -685,6 +686,17 @@ const useMealPlan = () => {
     () => buildShoppingList(weekEntries, inventoryItems, boughtKeys || []),
     [weekEntries, inventoryItems, boughtKeys]
   );
+
+  // Before shopping: is this how much you still have, for what the meals
+  // still to cook will use (src/utils/amountCheck.js). Only today onwards: a
+  // meal from earlier in the week that was never marked cooked is not coming.
+  const amountsToCheck = useMemo(() => {
+    const today = toDayKey(new Date());
+    return planAmountCheck(
+      inventoryItems,
+      weekEntries.filter((entry) => entry.date >= today)
+    );
+  }, [inventoryItems, weekEntries]);
 
   const batchTips = useMemo(() => {
     // A stored tip is whatever the planner wrote — it can repeat a group or
@@ -1101,6 +1113,8 @@ const useMealPlan = () => {
     setDerivedBought,
     batchTips,
     inventoryItems,
+    amountsToCheck,
+    confirmAmount,
     loading,
     error,
     generating,

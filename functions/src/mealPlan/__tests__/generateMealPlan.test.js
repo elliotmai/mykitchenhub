@@ -256,6 +256,30 @@ describe('collectPlanContext', () => {
     expect(oldAi).toMatchObject({ kept: false, usesIngredients: [] });
   });
 
+  it('leaves cooked leftovers out of the kitchen the planner picks from', async () => {
+    const context = await collectPlanContext(
+      makeDb({
+        inventory: [
+          item({ id: 'rice', name: 'Rice', normalized: 'rice', expiresAt: daysFromNow(200) }),
+          item({
+            id: 'left',
+            name: 'Leftover Fried Rice',
+            normalized: 'leftover fried rice',
+            expiresAt: daysFromNow(1),
+            leftoverOf: { entryId: 'e1', recipeName: 'Fried Rice', cookedOn: DAYS[0] },
+          }),
+          // Half of it, split off into the freezer without its leftoverOf.
+          item({ id: 'half', name: 'Leftover Fried Rice', expiresAt: daysFromNow(2) }),
+        ],
+      }),
+      UID,
+      WEEK_START
+    );
+
+    expect(context.inventory.map((i) => i.name)).toEqual(['Rice']);
+    expect(context.expiring).toEqual([]);
+  });
+
   it('reads preferences written under either shape', async () => {
     const context = await collectPlanContext(
       makeDb({

@@ -162,6 +162,20 @@ export const recipeTasks = (recipe) => {
   return tasks;
 };
 
+/**
+ * The minutes of a recipe that need the cook: hands-on steps in full, a fifth
+ * of the ones you look in on, none of the waits. From the steps when it has
+ * them, else its prep time. This is the day's load (the guide's 1.4): a
+ * three-hour braise with half an hour of work is a half-hour recipe.
+ */
+export const handsOnMinutes = (recipe) => {
+  const steps = instructionSteps(recipe?.instructions);
+  if (!steps.length) return Math.max(0, Number(recipe?.prepTime) || 0);
+  return Math.round(
+    recipeTasks(recipe).reduce((sum, task) => sum + task.minutes * task.attention, 0)
+  );
+};
+
 const overlaps = (a, b) => a.start < b.end && b.start < a.end;
 
 /** Can `task` run over [start, end) beside what is already placed? */

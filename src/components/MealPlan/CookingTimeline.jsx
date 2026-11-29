@@ -46,8 +46,10 @@ const when = (date, serve) =>
  * @param {string}   dayKey   - YYYY-MM-DD, a local day
  * @param {string}   dayLabel - "Saturday", "Christmas Day"
  * @param {Array}    recipes  - the recipe documents being cooked that day
+ * @param {object}   [makeAhead] - the day's overload and what can be done sooner
+ *                                 (src/utils/makeAhead.js overloadedDays)
  */
-const CookingTimeline = ({ show, onHide, dayKey, dayLabel, recipes = [] }) => {
+const CookingTimeline = ({ show, onHide, dayKey, dayLabel, recipes = [], makeAhead = null }) => {
   const [time, setTime] = useState(DEFAULT_SERVE);
   const serveMs = serveDate(dayKey, time)?.getTime() ?? null;
   const plan = useMemo(
@@ -72,6 +74,26 @@ const CookingTimeline = ({ show, onHide, dayKey, dayLabel, recipes = [] }) => {
             onChange={(e) => setTime(e.target.value)}
           />
         </Form.Group>
+
+        {makeAhead?.tips?.length > 0 && (
+          <section className="cook-timeline__ahead" data-testid="timeline-make-ahead">
+            <h3>Lighten the day</h3>
+            <p>
+              About {durationLabel(makeAhead.handsOn)} of this is hands-on. These can be done
+              sooner:
+            </p>
+            <ul>
+              {makeAhead.tips.map((tip) => (
+                <li key={tip.id}>
+                  <strong>
+                    {tip.title} {tip.when}
+                  </strong>
+                  {tip.title.includes(tip.recipeName) ? '' : ` (${tip.recipeName})`}. {tip.detail}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {!plan || plan.tasks.length === 0 ? (
           <p className="cook-timeline__empty">

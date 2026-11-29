@@ -4,9 +4,31 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Modal, Form, Button, Row, Col, Alert } from 'react-bootstrap';
-import { Package } from 'lucide-react';
+import { Package, Trash2 } from 'lucide-react';
 import { resolveShelfLifeDays, isCustomShelfLife, cleanAlsoCovers } from '../../hooks/useInventory';
 import { parseAmount } from '../../utils/recipeImport';
+import { asDate, itemBatches } from '../../utils/stockBatches';
+
+/** A Date as the YYYY-MM-DD a date field holds, in local time. */
+export const toDateField = (value) => {
+  const date = asDate(value);
+  if (!date) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+/** A date field's YYYY-MM-DD as midday local time, so no time zone moves the day. */
+export const fromDateField = (text) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text ?? ''));
+  return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12) : null;
+};
+
+const boughtLabel = (value) => {
+  const date = asDate(value);
+  return date
+    ? `Bought ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`
+    : 'Bought earlier';
+};
 
 const UNIT_OPTIONS = [
   '',
@@ -100,6 +122,10 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
   // a touched one is left exactly as they set it.
   const [shelfLifeTouched, setShelfLifeTouched] = useState(false);
 
+  // An item bought more than once: each purchase's amount and use-by date,
+  // editable on their own (src/utils/stockBatches.js). Empty otherwise.
+  const [purchases, setPurchases] = useState([]);
+
   const bodyRef = useRef(null);
   const [autoFocusName] = useState(prefersAutoFocus);
 
@@ -129,9 +155,20 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
         alsoCovers: (editItem.alsoCovers || []).join(', '),
       });
       setShelfLifeTouched(isCustomShelfLife(editItem));
+      const batches = editItem.alwaysHave === true ? [] : itemBatches(editItem);
+      setPurchases(
+        batches.length > 1
+          ? batches.map((b) => ({
+              quantity: String(b.quantity),
+              date: toDateField(b.expiresAt),
+              addedAt: b.addedAt,
+            }))
+          : []
+      );
     } else {
       setForm(EMPTY_FORM);
       setShelfLifeTouched(false);
+      setPurchases([]);
     }
     setError('');
   }, [show, editItem]);
@@ -171,6 +208,15 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
     setForm((prev) => ({ ...prev, shelfLifeDays: value }));
   };
 
+  const handlePurchase = (index, field) => (e) => {
+    const value = e.target.value;
+    setPurchases((prev) => prev.map((p, i) => (i === index ? { ...p, [field]: value } : p)));
+  };
+
+  const removePurchase = (index) => setPurchases((prev) => prev.filter((_, i) => i !== index));
+
+  const purchaseTotal = purchases.reduce((sum, p) => sum + (parseNumberField(p.quantity) || 0), 0);
+
   const handleChange = (field) => (e) => {
     setForm((prev) => ({ ...prev, [field]: e.target.value }));
   };
@@ -203,8 +249,34 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
     }
     // A staple's amount is not tracked, so a blank quantity is fine: it is
     // stored as 1 (the rules want something positive) and never decremented.
-    const qty =
-      form.alwaysHave && !String(form.quantity).trim() ? 1 : parseNumberField(form.quantity);
+    // Purchases kept apart: each one is checked, and the total is their sum.
+    let batches;
+    if (purchases.length && !form.alwaysHave) {
+      const bad = purchases.find((p) => {
+        const n = parseNumberField(p.quantity);
+        return Number.isNaN(n) || n < 0;
+      });
+      if (bad) {
+        setError('Each purchase needs an amount, like 1 or 0.5.');
+        return;
+      }
+      batches = purchases
+        .map((p) => ({
+          quantity: parseNumberField(p.quantity),
+          addedAt: p.addedAt ?? null,
+          expiresAt: fromDateField(p.date),
+        }))
+        .filter((b) => b.quantity > 0);
+      if (!batches.length) {
+        setError('That leaves none. Remove the item instead if it is all used up.');
+        return;
+      }
+    }
+    const qty = batches
+      ? Math.round(batches.reduce((sum, b) => sum + b.quantity, 0) * 100) / 100
+      : form.alwaysHave && !String(form.quantity).trim()
+        ? 1
+        : parseNumberField(form.quantity);
     if (isNaN(qty) || qty <= 0) {
       setError('Quantity must be a number greater than 0.');
       return;
@@ -243,6 +315,7 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
       store: form.store.trim(),
       alwaysHave: form.alwaysHave,
       alsoCovers: form.alwaysHave ? cleanAlsoCovers(form.alsoCovers) : [],
+      ...(batches ? { batches } : {}),
     };
 
     const result = await onSave(payload);
@@ -353,8 +426,13 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
                   inputMode="decimal"
                   name="kitchen-quantity"
                   placeholder={form.alwaysHave ? 'optional' : 'e.g. 2'}
-                  value={form.quantity}
+                  value={
+                    purchases.length && !form.alwaysHave
+                      ? String(Math.round(purchaseTotal * 100) / 100)
+                      : form.quantity
+                  }
                   onChange={handleChange('quantity')}
+                  readOnly={purchases.length > 0 && !form.alwaysHave}
                   maxLength={12}
                   {...NO_AUTOFILL}
                   autoCorrect="off"
@@ -376,6 +454,52 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
               </Form.Group>
             </Col>
           </Row>
+
+          {purchases.length > 0 && !form.alwaysHave ? (
+            <fieldset className="mb-3" data-testid="purchase-editor">
+              <legend className="fw-semibold fs-6 mb-1">Purchases</legend>
+              <Form.Text className="d-block mb-2">
+                Each one keeps its own use-by date. The quantity above adds them up.
+              </Form.Text>
+              {purchases.map((purchase, index) => (
+                <div
+                  key={index}
+                  className="d-flex align-items-end gap-2 mb-2"
+                  role="group"
+                  aria-label={boughtLabel(purchase.addedAt)}
+                >
+                  <Form.Group controlId={`purchase-${index}-amount`} style={{ width: '6.5rem' }}>
+                    <Form.Label className="small mb-1">{boughtLabel(purchase.addedAt)}</Form.Label>
+                    <Form.Control
+                      type="text"
+                      inputMode="decimal"
+                      aria-label={`Amount, ${boughtLabel(purchase.addedAt).toLowerCase()}`}
+                      value={purchase.quantity}
+                      onChange={handlePurchase(index, 'quantity')}
+                      maxLength={12}
+                      {...NO_AUTOFILL}
+                    />
+                  </Form.Group>
+                  <Form.Group controlId={`purchase-${index}-date`} className="flex-grow-1">
+                    <Form.Label className="small mb-1">Use by</Form.Label>
+                    <Form.Control
+                      type="date"
+                      value={purchase.date}
+                      onChange={handlePurchase(index, 'date')}
+                    />
+                  </Form.Group>
+                  <Button
+                    variant="light"
+                    aria-label={`Remove the purchase ${boughtLabel(purchase.addedAt).toLowerCase()}`}
+                    onClick={() => removePurchase(index)}
+                    style={{ color: 'var(--mkh-danger-text)' }}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </Button>
+                </div>
+              ))}
+            </fieldset>
+          ) : null}
 
           {/* Storage Location */}
           <Form.Group className="mb-3" controlId="item-location">

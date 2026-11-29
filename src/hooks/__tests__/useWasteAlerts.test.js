@@ -496,3 +496,23 @@ describe('useWasteAlerts.freezeHalf', () => {
     expect(fs.updateDoc).not.toHaveBeenCalled();
   });
 });
+
+describe('leftovers put away from the meal plan', () => {
+  it('are at risk like any food, and the freezer is offered for them', async () => {
+    const chili = makeItem({
+      id: 'left',
+      name: 'Leftover Beef Chili',
+      normalized: 'leftover beef chili',
+      quantity: 2,
+      unit: 'servings',
+      locationId: 'loc-fridge',
+      locationType: 'fridge',
+      expiresAt: daysFromNow(1),
+      leftoverOf: { entryId: 'e1', recipeName: 'Beef Chili', cookedOn: '2026-11-29' },
+    });
+    const { result } = await renderAlerts([chili]);
+
+    expect(result.current.expiringItems.map((i) => i.id)).toEqual(['left']);
+    expect(result.current.freezerSuggestions.map((s) => s.item.id)).toEqual(['left']);
+  });
+});

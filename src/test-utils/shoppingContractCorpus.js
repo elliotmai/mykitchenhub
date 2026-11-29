@@ -319,6 +319,24 @@ const CASES = [
     ],
     manualItems: [],
   },
+  {
+    name: 'leftovers in the fridge cover only what names them',
+    entries: [
+      meal('2026-12-01', 'dinner', [
+        uses('chili', 2),
+        uses('leftover chili', 2, 'servings'),
+        uses('rice', 1, 'cup'),
+      ]),
+    ],
+    inventory: [
+      {
+        ...stock('Leftover Chili', 2, 'servings'),
+        leftoverOf: { entryId: 'e1', recipeName: 'Chili', cookedOn: '2026-11-30' },
+      },
+      stock('Rice', 4, 'cup'),
+    ],
+    manualItems: [],
+  },
 ];
 
 /** Meals for the prep-ahead tips, which both copies must agree on. */

@@ -17,6 +17,7 @@ import CSVImporter from '../components/CSVImport/CSVImporter';
 import ConfirmModal from '../components/Common/ConfirmModal';
 import { useToast } from '../components/Common';
 import { restockTarget } from '../utils/putAway';
+import { formatQuantity } from '../utils/ingredientMeasure';
 
 const Inventory = () => {
   const {
@@ -26,6 +27,7 @@ const Inventory = () => {
     addItem,
     updateItem,
     restockItem,
+    confirmAmount,
     deleteItem,
   } = useInventory();
   const { showSuccess } = useToast();
@@ -85,7 +87,9 @@ const Inventory = () => {
 
   const handleSave = async (data) => {
     if (editItem) {
-      return updateItem(editItem.id, data);
+      // The cook just looked at it, so the amount counts as checked
+      // (src/utils/amountCheck.js).
+      return updateItem(editItem.id, { ...data, countedAt: new Date() });
     }
     // Bought more of something already here: add it to that item as its own
     // purchase, with its own expiry date, rather than a second card.
@@ -107,6 +111,21 @@ const Inventory = () => {
       return result;
     }
     return addItem(data);
+  };
+
+  // How much is left now, after a splash of milk here and a slice of cheese
+  // there. Less than before comes off the purchase that goes off first.
+  const handleUpdateAmount = async (item, quantity) => {
+    const result = await confirmAmount(item.id, quantity);
+    if (result?.success) {
+      const unit = item.unit ? ` ${item.unit}` : '';
+      showSuccess(
+        quantity > 0
+          ? `${item.name}: ${formatQuantity(quantity)}${unit} left.`
+          : `${item.name} is used up. It stays here at 0 until you buy more or remove it.`
+      );
+    }
+    return result;
   };
 
   const handleOpenDelete = (item) => {
@@ -163,6 +182,7 @@ const Inventory = () => {
         onAdd={handleOpenAdd}
         onEdit={handleOpenEdit}
         onDelete={handleOpenDelete}
+        onUpdateAmount={handleUpdateAmount}
       />
 
       {/* Add / Edit modal */}

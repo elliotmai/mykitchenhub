@@ -572,7 +572,18 @@ const useInventory = () => {
         // An item bought more than once keeps its purchases apart
         // (src/utils/stockBatches.js): using some takes it from the batch that
         // goes off first, and a move shifts every batch's date together.
-        if (existing && Array.isArray(existing.batches)) {
+        if (Array.isArray(updates.batches)) {
+          // The cook edited the purchases themselves: those amounts and dates
+          // are the item now, and the total and soonest date follow from them.
+          const given = updates.batches.filter((b) => b && Number(b.quantity) > 0);
+          const total = given.reduce((sum, b) => sum + Number(b.quantity), 0);
+          const batches = itemBatches({ quantity: total, batches: given });
+          const summary = batchSummary(batches);
+          patch.batches = batches;
+          patch.quantity = summary.quantity;
+          patch.expiresAt = staple ? null : summary.expiresAt;
+          if (staple) patch.batches = batches.map((b) => ({ ...b, expiresAt: null }));
+        } else if (existing && Array.isArray(existing.batches)) {
           let batches = itemBatches(existing);
           if ('quantity' in updates) batches = fitBatchesTo(batches, Number(updates.quantity));
           if (redatedDays !== null) {
@@ -678,6 +689,31 @@ const useInventory = () => {
   );
 
   // ---------------------------------------------------------------------------
+  // Amount check: "is this how much you still have?"
+  // ---------------------------------------------------------------------------
+
+  /**
+   * The cook looked and says how much there is (src/utils/amountCheck.js).
+   *
+   * The same number keeps the amount and only notes when it was checked. A
+   * lower one comes off the purchase that goes off soonest, like any use; a
+   * higher one is a correction to the count.
+   */
+  const confirmAmount = useCallback(
+    (itemId, quantity) => {
+      const existing = items.find((i) => i.id === itemId);
+      const next = Math.max(0, Math.round(Number(quantity) * 100) / 100);
+      if (!Number.isFinite(next)) {
+        return Promise.resolve({ success: false, error: 'Enter an amount, like 1 or 0.5.' });
+      }
+      const changes = { countedAt: new Date() };
+      if (!existing || next !== Number(existing.quantity)) changes.quantity = next;
+      return updateItem(itemId, changes);
+    },
+    [items, updateItem]
+  );
+
+  // ---------------------------------------------------------------------------
   // Delete item
   // ---------------------------------------------------------------------------
   const deleteItem = useCallback(
@@ -723,6 +759,7 @@ const useInventory = () => {
     addItem,
     updateItem,
     restockItem,
+    confirmAmount,
     deleteItem,
     getItemById,
     getItemsByLocation,

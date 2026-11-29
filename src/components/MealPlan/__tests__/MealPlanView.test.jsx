@@ -22,6 +22,15 @@ const ENTRIES_PATH = `users/${UID}/mealPlanEntries`;
 const INVENTORY_PATH = `users/${UID}/inventory`;
 const WEEK_START = toDayKey(startOfWeek());
 const TODAY = toDayKey(new Date());
+// Another day on the board this week. Tomorrow, except on the week's last day,
+// when tomorrow is next week's board and the tests that used it failed one day
+// in seven.
+const OTHER_DAY = (() => {
+  const tomorrow = shiftDayKey(TODAY, 1);
+  return tomorrow > shiftDayKey(toDayKey(startOfWeek(new Date())), 6)
+    ? shiftDayKey(TODAY, -1)
+    : tomorrow;
+})();
 
 /** Render the board and deliver the first snapshots. */
 const renderBoard = async ({ entries = [], inventory = [] } = {}) => {
@@ -318,7 +327,7 @@ const dropOn = (dayKey, entryId) => {
 };
 
 describe('dropping a meal on a day', () => {
-  const tomorrow = shiftDayKey(TODAY, 1);
+  const tomorrow = OTHER_DAY;
 
   it('moves it there', async () => {
     await renderBoard({ entries: [makeMealPlanEntry({ id: 'e1', date: TODAY })] });
@@ -362,7 +371,7 @@ describe('dropping a meal on a day', () => {
 
 describe('rescheduling without a mouse', () => {
   it('moves a meal through the day select, the keyboard and touch path', async () => {
-    const tomorrow = shiftDayKey(TODAY, 1);
+    const tomorrow = OTHER_DAY;
     await renderBoard({
       entries: [makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Chilli' })],
     });
@@ -480,5 +489,193 @@ describe('relativeWeekLabel', () => {
     ['2026-11-02', '3 weeks ago'],
   ])('labels the week of %s as %p', (weekStart, label) => {
     expect(relativeWeekLabel(weekStart, today)).toBe(label);
+  });
+});
+
+describe('MealPlanView: leftovers, live', () => {
+  const LOCATIONS_PATH = `users/${UID}/storageLocations`;
+  const yesterday = shiftDayKey(TODAY, -1);
+  const tomorrowNoon = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    d.setHours(12, 0, 0, 0);
+    return d;
+  })();
+  const leftover = makeItem({
+    id: 'left-1',
+    name: 'Leftover Beef Chili',
+    normalized: 'leftover beef chili',
+    quantity: 2,
+    unit: 'servings',
+    locationType: 'fridge',
+    expiresAt: tomorrowNoon,
+    leftoverOf: { entryId: 'gone', recipeName: 'Beef Chili', cookedOn: yesterday },
+  });
+
+  it('shows leftovers the moment another device puts them away, and drops them when finished', async () => {
+    await renderBoard();
+    const today = () => screen.getByTestId(`day-card-${TODAY}`);
+    expect(today()).not.toHaveTextContent('Leftover Beef Chili');
+
+    await act(async () => fs.__emit(INVENTORY_PATH, asDocs([leftover])));
+    expect(today()).toHaveTextContent('Leftover Beef Chili (2 servings), eat by');
+
+    await act(async () => fs.__emit(INVENTORY_PATH, asDocs([])));
+    expect(today()).not.toHaveTextContent('Leftover Beef Chili');
+  });
+
+  it('notes the extra servings as soon as the meal plan changes', async () => {
+    await renderBoard();
+    await act(async () =>
+      fs.__emit(
+        ENTRIES_PATH,
+        asDocs([
+          makeMealPlanEntry({ id: 'big', date: TODAY, recipeName: 'Pot Roast', servings: 6 }),
+        ])
+      )
+    );
+    expect(screen.getByTestId(`day-card-${TODAY}`)).toHaveTextContent(
+      'Pot Roast makes 4 servings more than you usually eat.'
+    );
+  });
+
+  it('takes finished leftovers out of the kitchen', async () => {
+    await renderBoard({ inventory: [leftover] });
+    await userEvent.click(screen.getByRole('button', { name: 'Finished: Leftover Beef Chili' }));
+    await waitFor(() => expect(fs.deleteDoc).toHaveBeenCalled());
+    expect(fs.pathOf(fs.deleteDoc.mock.calls.at(-1)[0])).toBe(`${INVENTORY_PATH}/left-1`);
+  });
+
+  it('puts a cooked meal’s leftovers in the fridge from its sheet', async () => {
+    await renderBoard({
+      entries: [
+        makeMealPlanEntry({
+          id: 'cooked',
+          date: TODAY,
+          recipeName: 'Beef Chili',
+          servings: 4,
+          status: 'cooked',
+        }),
+      ],
+    });
+    await act(async () =>
+      fs.__emit(
+        LOCATIONS_PATH,
+        asDocs([{ id: 'loc-fridge', label: 'Fridge', type: 'fridge', isDefault: true }])
+      )
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Open Beef Chili' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Put in the fridge' }));
+
+    await waitFor(() =>
+      expect(fs.addDoc).toHaveBeenCalledWith(
+        expect.objectContaining({ __path: INVENTORY_PATH }),
+        expect.objectContaining({
+          name: 'Leftover Beef Chili',
+          quantity: 2,
+          locationId: 'loc-fridge',
+          leftoverOf: expect.objectContaining({ entryId: 'cooked' }),
+        })
+      )
+    );
+    expect(
+      await screen.findByText(/Leftover Beef Chili is in the fridge\. Eat by/)
+    ).toBeInTheDocument();
+  });
+});
+
+describe('MealPlanView: a night with too much cooking', () => {
+  const { resetRecipeLibrary } = require('../recipeLibrary');
+  const wellington = {
+    id: 'well',
+    name: 'Beef Wellington',
+    instructions: [
+      'Sear the beef on every side for 10 minutes.',
+      'Cook the mushrooms down for 20 minutes.',
+      'Caramelize the onions for 40 minutes.',
+      'Roll the beef in the pastry and chill for 30 minutes.',
+      'Bake at 425°F for 40 minutes.',
+    ],
+  };
+
+  beforeEach(() => {
+    resetRecipeLibrary();
+    fs.getDocs.mockImplementation(async (ref) =>
+      fs.__querySnapshot(fs.pathOf(ref) === 'recipes' ? [fs.__doc('well', wellington)] : [])
+    );
+  });
+
+  afterEach(() => {
+    fs.getDocs.mockImplementation(async () => fs.__querySnapshot([]));
+    resetRecipeLibrary();
+  });
+
+  it('suggests what to do sooner as soon as the meal lands on the day', async () => {
+    await renderBoard();
+    const today = () => screen.getByTestId(`day-card-${TODAY}`);
+    expect(screen.queryByTestId('make-ahead')).not.toBeInTheDocument();
+
+    await act(async () =>
+      fs.__emit(
+        ENTRIES_PATH,
+        asDocs([
+          // Two of them, so the day is over even a weekend's two hours.
+          makeMealPlanEntry({
+            id: 'w',
+            date: TODAY,
+            recipeId: 'well',
+            recipeName: 'Beef Wellington',
+          }),
+          makeMealPlanEntry({
+            id: 'w2',
+            date: TODAY,
+            recipeId: 'well',
+            recipeName: 'Beef Wellington',
+          }),
+        ])
+      )
+    );
+    await waitFor(() => expect(today()).toHaveTextContent('of hands-on cooking'));
+    expect(today()).toHaveTextContent('Caramelize the onions');
+
+    await act(async () => fs.__emit(ENTRIES_PATH, asDocs([])));
+    expect(screen.queryByTestId('make-ahead')).not.toBeInTheDocument();
+  });
+});
+
+describe('MealPlanView — is this how much you still have?', () => {
+  const salmonNight = (overrides = {}) =>
+    makeMealPlanEntry({
+      date: TODAY,
+      usesIngredients: [{ name: 'butter', normalized: 'butter', quantity: 2, unit: 'tbsp' }],
+      ...overrides,
+    });
+  const butter = (overrides = {}) =>
+    makeItem({
+      id: 'item-butter',
+      name: 'Butter',
+      quantity: 1,
+      unit: 'lbs',
+      addedAt: { seconds: Date.now() / 1000 - 5 * 86400 },
+      ...overrides,
+    });
+
+  it("asks about what the week's meals use, before shopping", async () => {
+    await renderBoard({ entries: [salmonNight()], inventory: [butter()] });
+
+    const check = screen.getByTestId('plan-amount-check');
+    expect(check).toHaveTextContent('Butter');
+
+    await userEvent.click(screen.getByRole('button', { name: '1 lbs of Butter is right' }));
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    expect(fs.updateDoc.mock.calls[0][1].countedAt).toBeInstanceOf(Date);
+  });
+
+  it('does not ask about something checked in the last day or two, or a cooked meal', async () => {
+    await renderBoard({
+      entries: [salmonNight({ status: 'cooked' })],
+      inventory: [butter()],
+    });
+    expect(screen.queryByTestId('plan-amount-check')).not.toBeInTheDocument();
   });
 });

@@ -1189,3 +1189,132 @@
   aspect-ratio: auto;
   height: 160px;
 }
+
+/* ── Under a day's meals: leftovers to eat, and what to do sooner ─────────
+   Quiet lines, not cards: they are notes about the day, read after the
+   meals. The one thing that can be tapped is "Finished". */
+
+.meal-day__notes {
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mkh-spacing-sm);
+  min-width: 0;
+}
+
+.day-note__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--mkh-spacing-xs);
+}
+
+.day-note {
+  display: flex;
+  align-items: center;
+  gap: var(--mkh-spacing-sm);
+  font-size: var(--mkh-font-size-small);
+  color: var(--meal-ink-soft);
+}
+
+.day-note__icon {
+  flex: none;
+}
+
+.day-note__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* The last day, or past it: the same line, in words that cannot be missed. */
+.day-note.is-urgent {
+  color: var(--mkh-danger-text);
+  font-weight: 600;
+}
+
+.day-note__done {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 0.875rem;
+  border: 1px solid var(--mkh-border);
+  border-radius: var(--mkh-radius-full);
+  background: transparent;
+  color: var(--mkh-text-primary);
+  font-size: var(--mkh-font-size-small);
+  font-weight: 600;
+}
+
+.day-note__done:hover:not(:disabled),
+.day-note__done:focus-visible {
+  background: var(--mkh-bg-hover);
+}
+
+.day-ahead {
+  padding: var(--mkh-spacing-sm) var(--mkh-spacing-md);
+  border: 1px solid var(--mkh-border);
+  border-radius: var(--mkh-radius-sm);
+  background: var(--mkh-bg-hover);
+  font-size: var(--mkh-font-size-small);
+}
+
+.day-ahead__load {
+  display: flex;
+  gap: var(--mkh-spacing-sm);
+  align-items: flex-start;
+  margin: 0 0 var(--mkh-spacing-xs);
+}
+
+.day-ahead__load .day-note__icon {
+  margin-top: 2px;
+}
+
+.day-ahead__tips {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.day-ahead__tips li + li {
+  margin-top: var(--mkh-spacing-xs);
+}
+
+/* The meal sheet, once cooked: put the rest in the fridge. */
+.leftovers__line {
+  display: flex;
+  align-items: center;
+  gap: var(--mkh-spacing-sm);
+  margin: 0 0 var(--mkh-spacing-sm);
+}
+
+.leftovers__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mkh-spacing-sm) var(--mkh-spacing-md);
+}
+
+.leftovers__label {
+  font-size: var(--mkh-font-size-small);
+  font-weight: 600;
+}
+
+.leftovers .plan-stepper__btn {
+  width: 44px;
+  height: 44px;
+}
+
+.leftovers__action {
+  min-height: 48px;
+  border-radius: var(--mkh-radius-full);
+  font-weight: 600;
+}
+
+.leftovers__action.btn-light {
+  border: 1px solid var(--mkh-border);
+}
