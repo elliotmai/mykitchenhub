@@ -16,6 +16,7 @@ import React, { useState } from 'react';
 import { Check, Clock, Plus } from 'lucide-react';
 
 import { mealTypeLabel, MealTypeIcon, entrySourceNote } from './mealDisplay';
+import DayNotes from './DayNotes';
 
 export const DRAG_TYPE = 'application/x-mykitchenhub-meal';
 
@@ -119,6 +120,11 @@ export const MealTile = ({ entry, recipe, onOpen, onCook, busy }) => {
  * @param {string}   busyEntryId - the one meal whose "Cooked" write is in flight
  * @param {function} [onTimeline] - (day, recipes) => void, opens the cooking
  *                                 timeline; shown when a meal still to cook has steps
+ * @param {Array}    [leftovers]  - the day's leftover notes (src/utils/leftovers.js)
+ * @param {object}   [makeAhead]  - the day's overload and what to do sooner
+ *                                 (src/utils/makeAhead.js), when it has too much
+ * @param {function} [onFinishLeftover] - (itemId) => void
+ * @param {string}   [busyItemId] - the leftover whose removal is in flight
  */
 const DayCard = ({
   day,
@@ -130,6 +136,10 @@ const DayCard = ({
   onDropMeal,
   busyEntryId = null,
   onTimeline,
+  leftovers = [],
+  makeAhead = null,
+  onFinishLeftover,
+  busyItemId = null,
 }) => {
   const [dragOver, setDragOver] = useState(false);
 
@@ -218,6 +228,12 @@ const DayCard = ({
             <span>Timeline</span>
           </button>
         )}
+        <DayNotes
+          leftovers={leftovers}
+          makeAhead={makeAhead}
+          onFinishLeftover={onFinishLeftover}
+          busyItemId={busyItemId}
+        />
       </div>
     </section>
   );

@@ -223,3 +223,93 @@ describe('while one meal is being logged', () => {
     expect(buttons[1]).toBeEnabled();
   });
 });
+
+describe('DayCard notes: leftovers and an overloaded night', () => {
+  it('lists the leftovers to eat, with a way to say they are finished', async () => {
+    const onFinishLeftover = jest.fn();
+    renderDay({
+      leftovers: [
+        {
+          id: 'fridge:i1',
+          kind: 'fridge',
+          itemId: 'i1',
+          name: 'Leftover Beef Chili',
+          text: 'Leftover Beef Chili (2 servings), eat by Thu, Dec 3.',
+        },
+      ],
+      onFinishLeftover,
+    });
+    expect(screen.getByTestId('leftover-note')).toHaveTextContent(
+      'Leftover Beef Chili (2 servings), eat by Thu, Dec 3.'
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Finished: Leftover Beef Chili' }));
+    expect(onFinishLeftover).toHaveBeenCalledWith('i1');
+  });
+
+  it('says "Thrown out" for leftovers past their day', () => {
+    renderDay({
+      leftovers: [
+        {
+          id: 'fridge:i1',
+          itemId: 'i1',
+          name: 'Leftover Rice',
+          urgent: true,
+          expired: true,
+          text: 'Leftover Rice is past its eat-by day. Throw it out.',
+        },
+      ],
+      onFinishLeftover: jest.fn(),
+    });
+    expect(screen.getByRole('button', { name: 'Thrown out: Leftover Rice' })).toBeInTheDocument();
+    expect(screen.getByTestId('leftover-note')).toHaveClass('is-urgent');
+  });
+
+  it('shows a planned note with nothing to tap', () => {
+    renderDay({
+      leftovers: [{ id: 'twice:a', kind: 'planned', text: 'Cook once for Wednesday too.' }],
+      onFinishLeftover: jest.fn(),
+    });
+    expect(screen.getByText('Cook once for Wednesday too.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Finished/ })).not.toBeInTheDocument();
+  });
+
+  it('says how long the night is and what to do sooner', () => {
+    renderDay({
+      makeAhead: {
+        handsOn: 95,
+        capacity: 60,
+        tips: [
+          {
+            id: 'w:onions',
+            recipeName: 'Beef Wellington',
+            title: 'Caramelize the onions',
+            when: 'on Sunday',
+            saves: 40,
+          },
+          {
+            id: 'c:whole',
+            recipeName: 'Beef Chili',
+            title: 'Make the Beef Chili',
+            when: 'up to 3 days ahead',
+            saves: 0,
+          },
+        ],
+      },
+    });
+    const block = screen.getByTestId('make-ahead');
+    expect(block).toHaveTextContent(
+      'About 1 hr 35 min of hands-on cooking, more than the 1 hr a weeknight usually has.'
+    );
+    expect(block).toHaveTextContent(
+      'Caramelize the onions on Sunday, for Beef Wellington. Saves about 40 min.'
+    );
+    expect(block).toHaveTextContent('Make the Beef Chili up to 3 days ahead.');
+    expect(block).not.toHaveTextContent('Saves about 0');
+  });
+
+  it('shows nothing extra on an ordinary day', () => {
+    renderDay();
+    expect(screen.queryByTestId('make-ahead')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('leftover-note')).not.toBeInTheDocument();
+  });
+});

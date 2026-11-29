@@ -110,3 +110,50 @@ describe('the day card opens it', () => {
     expect(screen.queryByRole('button', { name: /Plan the cooking/ })).not.toBeInTheDocument();
   });
 });
+
+describe('CookingTimeline on an overloaded day', () => {
+  it('leads with what can be done sooner', () => {
+    render(
+      <CookingTimeline
+        show
+        onHide={jest.fn()}
+        dayKey="2026-12-02"
+        dayLabel="Wednesday, 2 December"
+        recipes={[chicken, potatoes]}
+        makeAhead={{
+          handsOn: 95,
+          capacity: 60,
+          tips: [
+            {
+              id: 'p:potatoes',
+              recipeName: 'Roast Potatoes',
+              title: 'Par-boil the potatoes',
+              when: 'on Tuesday',
+              detail: 'Rough them up, chill them, and roast them on the day.',
+              saves: 15,
+            },
+          ],
+        }}
+      />
+    );
+    const ahead = screen.getByTestId('timeline-make-ahead');
+    expect(within(ahead).getByRole('heading', { name: 'Lighten the day' })).toBeInTheDocument();
+    expect(ahead).toHaveTextContent('About 1 hr 35 min of this is hands-on.');
+    expect(ahead).toHaveTextContent(
+      'Par-boil the potatoes on Tuesday (Roast Potatoes). Rough them up'
+    );
+  });
+
+  it('says nothing extra on an ordinary day', () => {
+    render(
+      <CookingTimeline
+        show
+        onHide={jest.fn()}
+        dayKey="2026-12-02"
+        dayLabel="Wednesday"
+        recipes={[chicken]}
+      />
+    );
+    expect(screen.queryByTestId('timeline-make-ahead')).not.toBeInTheDocument();
+  });
+});

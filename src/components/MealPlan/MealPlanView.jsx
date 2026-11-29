@@ -23,6 +23,9 @@ import ShoppingList from './ShoppingList';
 import BatchCookingTips from './BatchCookingTips';
 import GeneratePlanModal from './GeneratePlanModal';
 import useMealPlanPrefs from '../../hooks/useMealPlanPrefs';
+import { useLeftovers } from './useLeftovers';
+import { dayLabel, dayKeyOf, isLeftoverItem, leftoverNotes } from '../../utils/leftovers';
+import { overloadedDays } from '../../utils/makeAhead';
 import './MealPlan.css';
 
 /** "11 – 17 Aug" for the week header. */
@@ -76,6 +79,7 @@ const MealPlanView = () => {
     goToWeek,
     goToThisWeek,
     goToDate,
+    inventoryItems,
   } = useMealPlan();
 
   const { user } = useAuth();
@@ -131,6 +135,60 @@ const MealPlanView = () => {
     [openEntryId, weekEntries]
   );
   const { prefs: planPrefs } = useMealPlanPrefs();
+  const { saveLeftovers, finishLeftovers } = useLeftovers();
+  const [busyItemId, setBusyItemId] = useState(null);
+
+  // Derived from the live week and the live kitchen (both onSnapshot), so a
+  // meal ticked off or leftovers put away on another phone show up here at once.
+  const today = toDayKey(new Date());
+  const leftoversByDay = useMemo(
+    () =>
+      leftoverNotes({
+        days: weekDays,
+        entries: weekEntries,
+        inventory: inventoryItems || [],
+        today,
+        defaultServings: planPrefs.defaultServings,
+      }),
+    [weekDays, weekEntries, inventoryItems, today, planPrefs.defaultServings]
+  );
+  const makeAheadByDay = useMemo(
+    () => overloadedDays({ days: weekDays, entriesByDay, recipesById: library.byId, today }),
+    [weekDays, entriesByDay, library.byId, today]
+  );
+  const leftoverItemFor = useCallback(
+    (entry) =>
+      (inventoryItems || []).find(
+        (item) =>
+          isLeftoverItem(item) && item.leftoverOf.entryId === entry?.id && Number(item.quantity) > 0
+      ) || null,
+    [inventoryItems]
+  );
+
+  const handleSaveLeftovers = useCallback(
+    async (entry, servings) => {
+      const result = await saveLeftovers(entry, servings);
+      if (!result.success) {
+        showError(result.error || 'Could not save the leftovers.');
+        return;
+      }
+      const eatBy = dayKeyOf(result.item.expiresAt);
+      showSuccess(`${result.item.name} is in the fridge. Eat by ${dayLabel(eatBy)}.`);
+    },
+    [saveLeftovers, showError, showSuccess]
+  );
+
+  const handleFinishLeftovers = useCallback(
+    async (itemId) => {
+      const item = (inventoryItems || []).find((i) => i.id === itemId);
+      setBusyItemId(itemId);
+      const result = await finishLeftovers(itemId);
+      setBusyItemId(null);
+      if (result?.success) showInfo(`${item?.name || 'Leftovers'} taken out of your kitchen.`);
+      else showError(result?.error || 'Could not remove the leftovers.');
+    },
+    [finishLeftovers, inventoryItems, showError, showInfo]
+  );
 
   // Which typed items the week's meals also ask for. Not merged — see
   // findDuplicateNames and SCHEMA_DOCUMENTATION.md §8.
@@ -367,6 +425,10 @@ const MealPlanView = () => {
               onDropMeal={moveEntryTo}
               busyEntryId={busyEntryId}
               onTimeline={(day, recipes) => setTimeline({ day, recipes })}
+              leftovers={leftoversByDay[day.key] || []}
+              makeAhead={makeAheadByDay[day.key] || null}
+              onFinishLeftover={handleFinishLeftovers}
+              busyItemId={busyItemId}
             />
           ))}
         </div>
@@ -397,6 +459,7 @@ const MealPlanView = () => {
             : ''
         }
         recipes={timeline?.recipes || []}
+        makeAhead={timeline ? makeAheadByDay[timeline.day.key] || null : null}
       />
 
       <MealPreviewSheet
@@ -405,6 +468,13 @@ const MealPlanView = () => {
         loadingRecipe={library.loading}
         days={weekDays}
         busy={busyEntryId === openEntry?.id}
+        leftoverItem={openEntry ? leftoverItemFor(openEntry) : null}
+        leftoverServings={Math.max(
+          1,
+          (Number(openEntry?.servings) || 0) - (Number(planPrefs.defaultServings) || 0)
+        )}
+        onSaveLeftovers={handleSaveLeftovers}
+        onFinishLeftovers={handleFinishLeftovers}
         onHide={() => setOpenEntryId(null)}
         onCook={handleCook}
         onMove={handleMove}

@@ -14,6 +14,15 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.11.29.2',
+    date: 'November 2026',
+    items: [
+      '\u{1F372} Cooked too much? Open the meal after you mark it cooked and tap Put in the fridge. The leftovers go in your kitchen with the day to eat them by (four days for most dishes, two for fish) and the day to freeze them by, and they show on the meal plan and in Waste Alerts until you tap Finished.',
+      '\u{1F501} Planned the same dish twice in a few days, or for more people than usual? The meal plan says to cook once for both, how long the rest keeps, and when to freeze a share that would not last.',
+      '\u{23F3} A night with more hands-on cooking than it has time for now says so, and suggests what to do on a quieter day: the dough, the sauce, the whole stew, the marinade. The same tips are in the day\u2019s Timeline.',
+    ],
+  },
+  {
     version: '2026.11.28.8',
     date: 'November 2026',
     items: [

@@ -120,3 +120,28 @@
   font-size: var(--mkh-font-size-small);
   color: var(--mkh-text-secondary);
 }
+
+/* An overloaded day: what can be done on an earlier one. */
+.cook-timeline__ahead {
+  padding: var(--mkh-spacing-sm) var(--mkh-spacing-md);
+  margin-bottom: var(--mkh-spacing-md);
+  border: 1px solid var(--mkh-border);
+  border-radius: var(--mkh-radius-sm);
+  background: var(--mkh-bg-hover);
+  font-size: var(--mkh-font-size-small);
+}
+
+.cook-timeline__ahead h3 {
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0 0 var(--mkh-spacing-xs);
+}
+
+.cook-timeline__ahead p {
+  margin: 0 0 var(--mkh-spacing-xs);
+}
+
+.cook-timeline__ahead ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
