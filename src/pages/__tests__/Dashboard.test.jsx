@@ -330,3 +330,53 @@ describe('Dashboard', () => {
     });
   });
 });
+
+describe('Dashboard — the weekly amount check', () => {
+  // Unchecked for three weeks: due on any day of the week.
+  const often = (overrides = {}) =>
+    makeItem({
+      id: 'item-milk',
+      name: 'Milk',
+      quantity: 2,
+      unit: 'gallons',
+      addedAt: daysFromNow(-21),
+      totalTimesPurchased: 4,
+      ...overrides,
+    });
+
+  afterEach(() => window.localStorage.clear());
+
+  it('asks about the things bought most, and saves the answer as checked', async () => {
+    await renderDashboard({
+      items: [often(), makeItem({ name: 'Paprika', addedAt: daysFromNow(-21) })],
+    });
+
+    const check = screen.getByTestId('weekly-amount-check');
+    expect(check).toHaveTextContent('Is this how much you still have?');
+    expect(check).toHaveTextContent('Milk');
+    expect(check).not.toHaveTextContent('Paprika');
+
+    await act(async () => {
+      screen.getByRole('button', { name: '2 gallons of Milk is right' }).click();
+    });
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    expect(fs.updateDoc.mock.calls[0][1].countedAt).toBeInstanceOf(Date);
+  });
+
+  it('stays out of the way once checked recently', async () => {
+    await renderDashboard({ items: [often({ countedAt: daysFromNow(-1) })] });
+    expect(screen.queryByTestId('weekly-amount-check')).not.toBeInTheDocument();
+  });
+
+  it('"Not now" puts it off until tomorrow', async () => {
+    const { unmount } = await renderDashboard({ items: [often()] });
+    await act(async () => {
+      screen.getByRole('button', { name: 'Not now' }).click();
+    });
+    expect(screen.queryByTestId('weekly-amount-check')).not.toBeInTheDocument();
+    unmount();
+
+    await renderDashboard({ items: [often()] });
+    expect(screen.queryByTestId('weekly-amount-check')).not.toBeInTheDocument();
+  });
+});

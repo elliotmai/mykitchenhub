@@ -23,6 +23,16 @@ export const WHATS_NEW = [
     ],
   },
   {
+    version: '2026.11.29.1',
+    date: 'November 2026',
+    items: [
+      '\u{1F4CB} Your amounts stay right without logging every splash of milk. At the weekend, the home screen asks \u201cIs this how much you still have?\u201d about the things you buy or cook with most. Tap Right, or type what is really there.',
+      '\u{1F37D}\u{FE0F} The meal plan and shopping list ask the same about what this week\u2019s meals use, so the list buys only what is missing.',
+      '\u{1F522} Any time, tap Amount on an item in your kitchen to say how much is left. Less comes off the oldest purchase first.',
+      '\u{270F}\uFE0F Bought something more than once? Edit it to change each purchase\u2019s amount and use-by date on its own, or remove one.',
+    ],
+  },
+  {
     version: '2026.11.28.8',
     date: 'November 2026',
     items: [

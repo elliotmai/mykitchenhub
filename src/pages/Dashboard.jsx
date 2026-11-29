@@ -6,7 +6,7 @@
 // or missing collection renders an empty state, never an error and never a
 // blank tile.
 
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Row, Col, Alert } from 'react-bootstrap';
 import { Package, BookOpen, Calendar, AlertTriangle } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
@@ -20,7 +20,27 @@ import {
   QuickActions,
   countPlannedMeals,
 } from '../components/Dashboard';
+import AmountCheck from '../components/Inventory/AmountCheck';
+import { weeklyAmountCheck } from '../utils/amountCheck';
 import '../components/Dashboard/Dashboard.css';
+
+// "Not now" on the weekly check holds until tomorrow, on this device.
+const SNOOZE_KEY = 'mkh.amountCheck.snoozedOn';
+const todayKey = () => new Date().toDateString();
+const snoozedToday = () => {
+  try {
+    return window.localStorage.getItem(SNOOZE_KEY) === todayKey();
+  } catch {
+    return false;
+  }
+};
+const snoozeForToday = () => {
+  try {
+    window.localStorage.setItem(SNOOZE_KEY, todayKey());
+  } catch {
+    // Private mode or blocked storage: it just stays hidden until a reload.
+  }
+};
 
 /** "Aug 10 – Aug 16" for the week starting at a `YYYY-MM-DD` key. */
 export const weekRangeLabel = (weekStart) => {
@@ -52,15 +72,24 @@ export const countExpiringSoon = (items = []) =>
  */
 const Dashboard = () => {
   const { userProfile } = useAuth();
-  const { items, loading: itemsLoading, error: itemsError } = useInventory();
+  const { items, loading: itemsLoading, error: itemsError, confirmAmount } = useInventory();
   const { count: recipeCount, loading: recipesLoading, error: recipesError } = useRecipeCount();
   const {
     weekStart,
     weekDays,
     entriesByDay,
+    weekEntries,
     loading: planLoading,
     error: planError,
   } = useMealPlan();
+
+  // Once a week, mostly at the weekend: is this how much you still have, for
+  // the things bought or cooked with most (src/utils/amountCheck.js).
+  const [snoozed, setSnoozed] = useState(snoozedToday);
+  const toCheck = useMemo(
+    () => (itemsLoading ? [] : weeklyAmountCheck(items, { entries: weekEntries || [] })),
+    [items, itemsLoading, weekEntries]
+  );
 
   // A tile whose source failed shows a dash, not a zero. "0 recipes" and
   // "we could not read your recipes" are different statements, and only one of
@@ -140,6 +169,20 @@ const Dashboard = () => {
           />
         </Col>
       </Row>
+
+      {!snoozed && toCheck.length > 0 && confirmAmount ? (
+        <AmountCheck
+          testId="weekly-amount-check"
+          title="Is this how much you still have?"
+          intro="A quick weekly check of the things you use most, so your shopping list and meal plans start from real amounts."
+          items={toCheck}
+          onConfirm={(item, quantity) => confirmAmount(item.id, quantity)}
+          onDismiss={() => {
+            snoozeForToday();
+            setSnoozed(true);
+          }}
+        />
+      ) : null}
 
       <Row className="g-4">
         <Col lg={6}>

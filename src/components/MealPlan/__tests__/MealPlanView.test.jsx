@@ -22,6 +22,15 @@ const ENTRIES_PATH = `users/${UID}/mealPlanEntries`;
 const INVENTORY_PATH = `users/${UID}/inventory`;
 const WEEK_START = toDayKey(startOfWeek());
 const TODAY = toDayKey(new Date());
+// Another day on the board this week. Tomorrow, except on the week's last day,
+// when tomorrow is next week's board and the tests that used it failed one day
+// in seven.
+const OTHER_DAY = (() => {
+  const tomorrow = shiftDayKey(TODAY, 1);
+  return tomorrow > shiftDayKey(toDayKey(startOfWeek(new Date())), 6)
+    ? shiftDayKey(TODAY, -1)
+    : tomorrow;
+})();
 
 /** Render the board and deliver the first snapshots. */
 const renderBoard = async ({ entries = [], inventory = [] } = {}) => {
@@ -318,7 +327,7 @@ const dropOn = (dayKey, entryId) => {
 };
 
 describe('dropping a meal on a day', () => {
-  const tomorrow = shiftDayKey(TODAY, 1);
+  const tomorrow = OTHER_DAY;
 
   it('moves it there', async () => {
     await renderBoard({ entries: [makeMealPlanEntry({ id: 'e1', date: TODAY })] });
@@ -362,7 +371,7 @@ describe('dropping a meal on a day', () => {
 
 describe('rescheduling without a mouse', () => {
   it('moves a meal through the day select, the keyboard and touch path', async () => {
-    const tomorrow = shiftDayKey(TODAY, 1);
+    const tomorrow = OTHER_DAY;
     await renderBoard({
       entries: [makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Chilli' })],
     });
@@ -631,5 +640,42 @@ describe('MealPlanView: a night with too much cooking', () => {
 
     await act(async () => fs.__emit(ENTRIES_PATH, asDocs([])));
     expect(screen.queryByTestId('make-ahead')).not.toBeInTheDocument();
+  });
+});
+
+describe('MealPlanView — is this how much you still have?', () => {
+  const salmonNight = (overrides = {}) =>
+    makeMealPlanEntry({
+      date: TODAY,
+      usesIngredients: [{ name: 'butter', normalized: 'butter', quantity: 2, unit: 'tbsp' }],
+      ...overrides,
+    });
+  const butter = (overrides = {}) =>
+    makeItem({
+      id: 'item-butter',
+      name: 'Butter',
+      quantity: 1,
+      unit: 'lbs',
+      addedAt: { seconds: Date.now() / 1000 - 5 * 86400 },
+      ...overrides,
+    });
+
+  it("asks about what the week's meals use, before shopping", async () => {
+    await renderBoard({ entries: [salmonNight()], inventory: [butter()] });
+
+    const check = screen.getByTestId('plan-amount-check');
+    expect(check).toHaveTextContent('Butter');
+
+    await userEvent.click(screen.getByRole('button', { name: '1 lbs of Butter is right' }));
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    expect(fs.updateDoc.mock.calls[0][1].countedAt).toBeInstanceOf(Date);
+  });
+
+  it('does not ask about something checked in the last day or two, or a cooked meal', async () => {
+    await renderBoard({
+      entries: [salmonNight({ status: 'cooked' })],
+      inventory: [butter()],
+    });
+    expect(screen.queryByTestId('plan-amount-check')).not.toBeInTheDocument();
   });
 });

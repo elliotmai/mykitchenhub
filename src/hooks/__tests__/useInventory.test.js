@@ -1216,6 +1216,42 @@ describe('an item bought more than once', () => {
     expect(Math.round((first.expiresAt - new Date()) / 86400000)).toBe(days - 5);
   });
 
+  it('saves purchases the cook edited, with the total and soonest date from them', async () => {
+    const { result } = await renderInventory([twoCartons()]);
+    const sooner = new Date(Date.now() + 86400000);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', {
+        quantity: 99,
+        batches: [
+          { quantity: 0.5, addedAt: new Date(), expiresAt: sooner },
+          { quantity: 0, addedAt: new Date(), expiresAt: null },
+          { quantity: 2, addedAt: new Date(), expiresAt: later },
+        ],
+      });
+    });
+
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    expect(patch.quantity).toBe(2.5);
+    expect(patch.batches).toHaveLength(2);
+    expect(patch.expiresAt).toEqual(sooner);
+  });
+
+  it('keeps edited purchases undated for a staple', async () => {
+    const { result } = await renderInventory([twoCartons()]);
+
+    await act(async () => {
+      await result.current.updateItem('item-1', {
+        alwaysHave: true,
+        batches: [{ quantity: 1, addedAt: new Date(), expiresAt: later }],
+      });
+    });
+
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    expect(patch.expiresAt).toBeNull();
+    expect(patch.batches[0].expiresAt).toBeNull();
+  });
+
   it('leaves the batches alone for an item bought once', async () => {
     const { result } = await renderInventory([makeItem({ id: 'item-1', quantity: 3 })]);
 
@@ -1224,5 +1260,47 @@ describe('an item bought more than once', () => {
     });
 
     expect(fs.updateDoc.mock.calls[0][1]).not.toHaveProperty('batches');
+  });
+});
+
+describe('useInventory — confirmAmount', () => {
+  const milk = () =>
+    makeItem({
+      id: 'milk',
+      name: 'Milk',
+      quantity: 2,
+      batches: [
+        { quantity: 1, addedAt: daysFromNow(-6), expiresAt: daysFromNow(1) },
+        { quantity: 1, addedAt: daysFromNow(-1), expiresAt: daysFromNow(6) },
+      ],
+    });
+
+  it('notes the check, and takes less off the purchase that goes off first', async () => {
+    const { result } = await renderInventory([milk()]);
+    await act(async () => {
+      await result.current.confirmAmount('milk', 1.5);
+    });
+    const patch = fs.updateDoc.mock.calls[0][1];
+    expect(patch.countedAt).toBeInstanceOf(Date);
+    expect(patch.quantity).toBe(1.5);
+    expect(patch.batches.map((b) => b.quantity)).toEqual([0.5, 1]);
+  });
+
+  it('leaves the amount alone when it is right', async () => {
+    const { result } = await renderInventory([milk()]);
+    await act(async () => {
+      await result.current.confirmAmount('milk', 2);
+    });
+    expect(fs.updateDoc.mock.calls[0][1]).not.toHaveProperty('quantity');
+  });
+
+  it('refuses an amount it cannot read', async () => {
+    const { result } = await renderInventory([milk()]);
+    let outcome;
+    await act(async () => {
+      outcome = await result.current.confirmAmount('milk', 'lots');
+    });
+    expect(outcome.success).toBe(false);
+    expect(fs.updateDoc).not.toHaveBeenCalled();
   });
 });

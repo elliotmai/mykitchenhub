@@ -205,3 +205,75 @@ describe('ItemCard purchases', () => {
     expect(screen.queryByTestId('item-batches')).not.toBeInTheDocument();
   });
 });
+
+describe('ItemCard "Amount"', () => {
+  const milk = () => makeItem({ name: 'Milk', quantity: 2, unit: 'gallons' });
+
+  it('opens with the amount held, and saves what is really left', async () => {
+    const onUpdateAmount = jest.fn().mockResolvedValue({ success: true });
+    render(<ItemCard item={milk()} onUpdateAmount={onUpdateAmount} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    const field = screen.getByLabelText('How much Milk is left');
+    expect(field).toHaveValue('2');
+
+    await userEvent.clear(field);
+    await userEvent.type(field, '1½');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onUpdateAmount).toHaveBeenCalledWith(expect.objectContaining({ name: 'Milk' }), 1.5);
+    expect(screen.queryByTestId('update-amount')).not.toBeInTheDocument();
+  });
+
+  it('takes 0 for something used up', async () => {
+    const onUpdateAmount = jest.fn().mockResolvedValue({ success: true });
+    render(<ItemCard item={milk()} onUpdateAmount={onUpdateAmount} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    await userEvent.clear(screen.getByLabelText('How much Milk is left'));
+    await userEvent.type(screen.getByLabelText('How much Milk is left'), '0');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onUpdateAmount).toHaveBeenCalledWith(expect.anything(), 0);
+  });
+
+  it('says the oldest goes first when there is more than one purchase', async () => {
+    const item = makeItem({
+      name: 'Milk',
+      quantity: 2,
+      batches: [
+        { quantity: 1, addedAt: daysFromNow(-6), expiresAt: daysFromNow(1) },
+        { quantity: 1, addedAt: daysFromNow(-1), expiresAt: daysFromNow(6) },
+      ],
+    });
+    render(<ItemCard item={item} onUpdateAmount={jest.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    expect(screen.getByTestId('update-amount')).toHaveTextContent('oldest first');
+  });
+
+  it('asks for an amount it can read, and stays open on a failed save', async () => {
+    const onUpdateAmount = jest.fn().mockResolvedValue({ success: false, error: 'Offline.' });
+    render(<ItemCard item={milk()} onUpdateAmount={onUpdateAmount} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    await userEvent.clear(screen.getByLabelText('How much Milk is left'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter how much is left');
+    expect(onUpdateAmount).not.toHaveBeenCalled();
+
+    await userEvent.type(screen.getByLabelText('How much Milk is left'), '1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Offline.');
+    expect(screen.getByTestId('update-amount')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByTestId('update-amount')).not.toBeInTheDocument();
+  });
+
+  it('is not offered for a staple', () => {
+    render(
+      <ItemCard item={makeItem({ name: 'Salt', alwaysHave: true })} onUpdateAmount={jest.fn()} />
+    );
+    expect(screen.queryByRole('button', { name: /how much/ })).not.toBeInTheDocument();
+  });
+});

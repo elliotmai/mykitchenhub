@@ -20,6 +20,7 @@ import ScheduleMealModal, { ingredientsForServings } from './ScheduleMealModal';
 import CookingTimeline from './CookingTimeline';
 import EditMealModal from './EditMealModal';
 import ShoppingList from './ShoppingList';
+import AmountCheck from '../Inventory/AmountCheck';
 import BatchCookingTips from './BatchCookingTips';
 import GeneratePlanModal from './GeneratePlanModal';
 import useMealPlanPrefs from '../../hooks/useMealPlanPrefs';
@@ -67,6 +68,8 @@ const MealPlanView = () => {
     shoppingList,
     setDerivedBought,
     batchTips,
+    amountsToCheck,
+    confirmAmount,
     loading,
     error,
     generating,
@@ -434,6 +437,15 @@ const MealPlanView = () => {
         </div>
 
         <aside className="meal-plan-side">
+          {confirmAmount ? (
+            <AmountCheck
+              testId="plan-amount-check"
+              title="Is this how much you still have?"
+              intro="This week's meals use these. Check them before you shop, so the list buys only what is missing."
+              items={amountsToCheck || []}
+              onConfirm={(item, quantity) => confirmAmount(item.id, quantity)}
+            />
+          ) : null}
           <ShoppingList
             items={shoppingList}
             manualItems={manualItems}
