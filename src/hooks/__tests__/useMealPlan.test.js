@@ -441,6 +441,52 @@ describe('buildShoppingList', () => {
 // Batch cooking
 // ---------------------------------------------------------------------------
 
+describe('leftovers in the fridge', () => {
+  const leftover = {
+    id: 'left',
+    name: 'Leftover Beef Chili',
+    normalized: 'leftover beef chili',
+    quantity: 2,
+    unit: 'servings',
+    leftoverOf: { entryId: 'e1', recipeName: 'Beef Chili', cookedOn: '2026-11-29' },
+  };
+
+  it('cover a recipe that asks for them, and nothing else', () => {
+    const list = buildShoppingList(
+      [
+        makeMealPlanEntry({
+          usesIngredients: [
+            { name: 'chili', normalized: 'chili', quantity: 2, unit: '' },
+            {
+              name: 'leftover beef chili',
+              normalized: 'leftover beef chili',
+              quantity: 2,
+              unit: 'servings',
+            },
+          ],
+        }),
+      ],
+      [leftover]
+    );
+    const row = (key) => list.find((i) => i.normalized === key);
+    expect(row('chili').haveInInventory).toBe(false);
+    expect(row('leftover beef chili').haveInInventory).toBe(true);
+  });
+
+  it('are used up by the meal made from them', () => {
+    const patches = planInventoryDecrements(
+      makeMealPlanEntry({
+        recipeName: 'Chili Mac',
+        usesIngredients: [
+          { name: 'leftover beef chili', normalized: 'leftover beef chili', quantity: 2 },
+        ],
+      }),
+      [leftover]
+    );
+    expect(patches).toEqual([{ id: 'left', quantity: 0, name: 'Leftover Beef Chili' }]);
+  });
+});
+
 describe('groupBatchTasks', () => {
   it('groups meals the planner tagged as one cooking session', () => {
     const tips = groupBatchTasks([

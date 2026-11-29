@@ -2,7 +2,7 @@
 // other thing you can do to the meal.
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 
@@ -152,5 +152,73 @@ describe('MealPreviewSheet', () => {
     renderSheet({ entry, recipe });
     await userEvent.click(screen.getByRole('button', { name: /Start cooking/ }));
     expect(screen.queryByRole('button', { name: /Mark cooked/ })).not.toBeInTheDocument();
+  });
+
+  describe('leftovers, once it is cooked', () => {
+    const cooked = { ...entry, recipeName: 'Beef Chili', status: 'cooked', cookedAt: null };
+
+    it('offers to put the rest in the fridge, with the eat-by and freeze-by days', async () => {
+      const onSaveLeftovers = jest.fn().mockResolvedValue(undefined);
+      renderSheet({
+        entry: cooked,
+        recipe,
+        leftoverServings: 2,
+        onSaveLeftovers,
+        onFinishLeftovers: jest.fn(),
+      });
+      const offer = screen.getByTestId('leftovers-offer');
+      expect(offer).toHaveTextContent(
+        /Cooked Beef Chili keeps until \w{3}, \w{3} \d+ in the fridge/
+      );
+      expect(offer).toHaveTextContent(/Freeze it by \w{3}, \w{3} \d+ and it keeps 2 to 3 months/);
+      expect(offer).toHaveTextContent(/within 2 hours/);
+      await userEvent.click(screen.getByRole('button', { name: 'More servings left' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Put in the fridge' }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Put in the fridge' })).not.toBeDisabled()
+      );
+      expect(onSaveLeftovers).toHaveBeenCalledWith(cooked, 3);
+    });
+
+    it('shows the leftovers once they are in the fridge', async () => {
+      const onFinishLeftovers = jest.fn().mockResolvedValue({ success: true });
+      renderSheet({
+        entry: cooked,
+        recipe,
+        leftoverItem: {
+          id: 'i1',
+          quantity: 2,
+          unit: 'servings',
+          expiresAt: new Date(2026, 11, 3, 12),
+          notes: 'Not eating it by then? Freeze it by Mon, Nov 30 and it keeps 2 to 3 months.',
+        },
+        onSaveLeftovers: jest.fn(),
+        onFinishLeftovers,
+      });
+      expect(screen.getByTestId('leftovers-saved')).toHaveTextContent(
+        '2 servings in the fridge. Eat by Thu, Dec 3.'
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Finished the leftovers' }));
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Finished the leftovers' })).not.toBeDisabled()
+      );
+      expect(onFinishLeftovers).toHaveBeenCalledWith('i1');
+    });
+
+    it('says fried food is for today instead', () => {
+      renderSheet({
+        entry: { ...cooked, recipeName: 'Fried Chicken' },
+        recipe,
+        onSaveLeftovers: jest.fn(),
+        onFinishLeftovers: jest.fn(),
+      });
+      expect(screen.getByText(/Best the day it is made/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Put in the fridge' })).not.toBeInTheDocument();
+    });
+
+    it('is not offered before the meal is cooked', () => {
+      renderSheet({ entry, recipe, onSaveLeftovers: jest.fn(), onFinishLeftovers: jest.fn() });
+      expect(screen.queryByTestId('leftovers-offer')).not.toBeInTheDocument();
+    });
   });
 });
