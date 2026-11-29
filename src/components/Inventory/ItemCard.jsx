@@ -4,7 +4,7 @@
 
 import React, { useState } from 'react';
 import { Card, Badge, Button, Form } from 'react-bootstrap';
-import { Pencil, Trash2, Calendar, AlertTriangle, Minus } from 'lucide-react';
+import { Pencil, Trash2, Calendar, AlertTriangle, Hash } from 'lucide-react';
 import {
   getExpirationLabel,
   getExpirationLevel,
@@ -13,13 +13,6 @@ import {
 import { farmLine } from '../../utils/farmEggs';
 import { itemBatches } from '../../utils/stockBatches';
 import { parseNumberField } from './AddItemModal';
-
-/** The one-tap amounts offered for "Use some", no more than what is there. */
-const QUICK_AMOUNTS = [
-  { value: 0.25, label: '¼' },
-  { value: 0.5, label: '½' },
-  { value: 1, label: '1' },
-];
 
 const shortDate = (date) => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
@@ -36,10 +29,10 @@ const LOCATION_TYPE_ICONS = {
  * @param {object}   location     - Matching storageLocation document (for label/icon)
  * @param {function} onEdit       - (item) => void — open edit modal
  * @param {function} onDelete     - (item) => void — open delete confirm
- * @param {function} onUse        - async (item, amount) => result — used some, ad hoc
+ * @param {function} onUpdateAmount - async (item, quantity) => result — how much is left now
  */
-const ItemCard = ({ item, location, onEdit, onDelete, onUse }) => {
-  const [using, setUsing] = useState(false);
+const ItemCard = ({ item, location, onEdit, onDelete, onUpdateAmount }) => {
+  const [updating, setUpdating] = useState(false);
   const [amount, setAmount] = useState('');
   const [useError, setUseError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -56,25 +49,31 @@ const ItemCard = ({ item, location, onEdit, onDelete, onUse }) => {
   const fromFarm = farmLine(item);
   // Bought more than once: each purchase and when it goes off, soonest first.
   const batches = staple ? [] : itemBatches(item);
-  const onHand = Number(item.quantity) || 0;
-  // A staple's amount is not tracked, so there is nothing to take off.
-  const canUse = Boolean(onUse) && !staple && onHand > 0;
+  // A staple's amount is not tracked, so there is no amount to correct.
+  const canUpdate = Boolean(onUpdateAmount) && !staple;
+  const current = String(Math.round((Number(item.quantity) || 0) * 100) / 100);
 
-  const takeAmount = async (value) => {
-    const used = Math.min(onHand, Number(value));
-    if (!(used > 0)) {
-      setUseError('Enter how much you used, like 1 or ½.');
+  const openUpdate = () => {
+    setAmount(current);
+    setUseError('');
+    setUpdating(true);
+  };
+
+  const saveAmount = async (event) => {
+    event.preventDefault();
+    const left = parseNumberField(amount);
+    if (!Number.isFinite(left) || left < 0) {
+      setUseError('Enter how much is left, like 1 or 0.5. Enter 0 if it is gone.');
       return;
     }
     setBusy(true);
-    const result = await onUse(item, used);
+    const result = await onUpdateAmount(item, left);
     setBusy(false);
     if (result?.success === false) {
       setUseError(result.error || 'Could not save that.');
       return;
     }
-    setUsing(false);
-    setAmount('');
+    setUpdating(false);
     setUseError('');
   };
 
@@ -220,53 +219,24 @@ const ItemCard = ({ item, location, onEdit, onDelete, onUse }) => {
         {/* Spacer */}
         <div className="flex-grow-1" />
 
-        {using ? (
-          <div
-            role="group"
-            aria-label={`How much ${item.name} did you use?`}
-            data-testid="use-some"
+        {updating ? (
+          <Form
+            onSubmit={saveAmount}
+            data-testid="update-amount"
             className="d-flex flex-column gap-2"
             style={{ fontSize: 'var(--mkh-font-size-small)' }}
           >
-            <span style={{ color: 'var(--mkh-text-secondary)' }}>
-              How much did you use? The oldest goes first.
-            </span>
-            <div className="d-flex flex-wrap gap-2">
-              {QUICK_AMOUNTS.filter((q) => q.value < onHand).map((q) => (
-                <Button
-                  key={q.value}
-                  size="sm"
-                  variant="light"
-                  disabled={busy}
-                  aria-label={`Used ${q.label}${item.unit ? ` ${item.unit}` : ''}`}
-                  onClick={() => takeAmount(q.value)}
-                >
-                  {q.label}
-                </Button>
-              ))}
-              <Button
-                size="sm"
-                variant="light"
-                disabled={busy}
-                aria-label={`Used all of the ${item.name}`}
-                onClick={() => takeAmount(onHand)}
-              >
-                All
-              </Button>
-            </div>
-            <Form
-              className="d-flex gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                takeAmount(parseNumberField(amount));
-              }}
-            >
+            <label htmlFor={`left-${item.id}`} style={{ color: 'var(--mkh-text-secondary)' }}>
+              How much is left?
+              {batches.length > 1 ? ' Less comes off the oldest first.' : ''}
+            </label>
+            <div className="d-flex gap-2 align-items-center">
               <Form.Control
+                id={`left-${item.id}`}
                 size="sm"
                 type="text"
                 inputMode="decimal"
-                aria-label={`Amount of ${item.name} used`}
-                placeholder={`Other amount${item.unit ? `, ${item.unit}` : ''}`}
+                aria-label={`How much ${item.name} is left`}
                 value={amount}
                 onChange={(e) => {
                   setAmount(e.target.value);
@@ -274,32 +244,35 @@ const ItemCard = ({ item, location, onEdit, onDelete, onUse }) => {
                 }}
                 maxLength={12}
                 autoComplete="off"
+                autoFocus
+                style={{ maxWidth: '6rem' }}
               />
+              {item.unit ? <span>{item.unit}</span> : null}
               <Button size="sm" type="submit" disabled={busy}>
-                Use
+                Save
               </Button>
               <Button
                 size="sm"
                 variant="link"
                 onClick={() => {
-                  setUsing(false);
+                  setUpdating(false);
                   setUseError('');
                 }}
               >
                 Cancel
               </Button>
-            </Form>
+            </div>
             {useError ? (
               <span role="alert" style={{ color: 'var(--mkh-danger-text)' }}>
                 {useError}
               </span>
             ) : null}
-          </div>
+          </Form>
         ) : null}
 
         {/* Action buttons */}
         <div className="d-flex gap-2 mt-1">
-          {canUse && !using ? (
+          {canUpdate && !updating ? (
             <Button
               size="sm"
               variant="light"
@@ -308,11 +281,11 @@ const ItemCard = ({ item, location, onEdit, onDelete, onUse }) => {
                 fontSize: 'var(--mkh-font-size-tiny)',
                 borderRadius: 'var(--mkh-radius-md)',
               }}
-              aria-label={`Use some ${item.name}`}
-              onClick={() => setUsing(true)}
+              aria-label={`Update how much ${item.name} is left`}
+              onClick={openUpdate}
             >
-              <Minus size={12} />
-              Use some
+              <Hash size={12} />
+              Amount
             </Button>
           ) : null}
           <Button

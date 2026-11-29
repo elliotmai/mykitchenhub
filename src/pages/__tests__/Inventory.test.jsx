@@ -141,27 +141,46 @@ describe('Inventory page — buying more of something already here', () => {
   });
 });
 
-describe('Inventory page — using some, ad hoc', () => {
-  it('takes it off the amount and says what is left', async () => {
+describe('Inventory page — how much is left', () => {
+  it('saves the new amount, notes it was checked, and says what is left', async () => {
     const milk = makeItem({ id: 'item-milk', name: 'Milk', quantity: 2, unit: 'gallons' });
     const { user } = await renderPage({ items: [milk] });
 
-    await user.click(screen.getByRole('button', { name: 'Use some Milk' }));
-    await user.click(screen.getByRole('button', { name: 'Used ½ gallons' }));
+    await user.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    await user.clear(screen.getByLabelText('How much Milk is left'));
+    await user.type(screen.getByLabelText('How much Milk is left'), '1.5');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
-    expect(fs.updateDoc.mock.calls[0][1].quantity).toBe(1.5);
-    expect(await screen.findByText('Used ½ gallons of Milk. 1½ gallons left.')).toBeInTheDocument();
+    const patch = fs.updateDoc.mock.calls[0][1];
+    expect(patch.quantity).toBe(1.5);
+    expect(patch.countedAt).toBeInstanceOf(Date);
+    expect(await screen.findByText('Milk: 1½ gallons left.')).toBeInTheDocument();
   });
 
   it('says so when it is used up', async () => {
     const milk = makeItem({ id: 'item-milk', name: 'Milk', quantity: 1, unit: 'gallons' });
     const { user } = await renderPage({ items: [milk] });
 
-    await user.click(screen.getByRole('button', { name: 'Use some Milk' }));
-    await user.click(screen.getByRole('button', { name: 'Used all of the Milk' }));
+    await user.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    await user.clear(screen.getByLabelText('How much Milk is left'));
+    await user.type(screen.getByLabelText('How much Milk is left'), '0');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText(/Milk is used up/)).toBeInTheDocument();
     expect(fs.updateDoc.mock.calls[0][1].quantity).toBe(0);
+  });
+
+  it('keeps the amount when it is unchanged, and only notes the check', async () => {
+    const milk = makeItem({ id: 'item-milk', name: 'Milk', quantity: 2, unit: 'gallons' });
+    const { user } = await renderPage({ items: [milk] });
+
+    await user.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    const patch = fs.updateDoc.mock.calls[0][1];
+    expect(patch).not.toHaveProperty('quantity');
+    expect(patch.countedAt).toBeInstanceOf(Date);
   });
 });

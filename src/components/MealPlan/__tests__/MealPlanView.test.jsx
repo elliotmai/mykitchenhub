@@ -491,3 +491,40 @@ describe('relativeWeekLabel', () => {
     expect(relativeWeekLabel(weekStart, today)).toBe(label);
   });
 });
+
+describe('MealPlanView — is this how much you still have?', () => {
+  const salmonNight = (overrides = {}) =>
+    makeMealPlanEntry({
+      date: TODAY,
+      usesIngredients: [{ name: 'butter', normalized: 'butter', quantity: 2, unit: 'tbsp' }],
+      ...overrides,
+    });
+  const butter = (overrides = {}) =>
+    makeItem({
+      id: 'item-butter',
+      name: 'Butter',
+      quantity: 1,
+      unit: 'lbs',
+      addedAt: { seconds: Date.now() / 1000 - 5 * 86400 },
+      ...overrides,
+    });
+
+  it("asks about what the week's meals use, before shopping", async () => {
+    await renderBoard({ entries: [salmonNight()], inventory: [butter()] });
+
+    const check = screen.getByTestId('plan-amount-check');
+    expect(check).toHaveTextContent('Butter');
+
+    await userEvent.click(screen.getByRole('button', { name: '1 lbs of Butter is right' }));
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    expect(fs.updateDoc.mock.calls[0][1].countedAt).toBeInstanceOf(Date);
+  });
+
+  it('does not ask about something checked in the last day or two, or a cooked meal', async () => {
+    await renderBoard({
+      entries: [salmonNight({ status: 'cooked' })],
+      inventory: [butter()],
+    });
+    expect(screen.queryByTestId('plan-amount-check')).not.toBeInTheDocument();
+  });
+});

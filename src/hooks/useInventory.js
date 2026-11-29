@@ -689,6 +689,31 @@ const useInventory = () => {
   );
 
   // ---------------------------------------------------------------------------
+  // Amount check: "is this how much you still have?"
+  // ---------------------------------------------------------------------------
+
+  /**
+   * The cook looked and says how much there is (src/utils/amountCheck.js).
+   *
+   * The same number keeps the amount and only notes when it was checked. A
+   * lower one comes off the purchase that goes off soonest, like any use; a
+   * higher one is a correction to the count.
+   */
+  const confirmAmount = useCallback(
+    (itemId, quantity) => {
+      const existing = items.find((i) => i.id === itemId);
+      const next = Math.max(0, Math.round(Number(quantity) * 100) / 100);
+      if (!Number.isFinite(next)) {
+        return Promise.resolve({ success: false, error: 'Enter an amount, like 1 or 0.5.' });
+      }
+      const changes = { countedAt: new Date() };
+      if (!existing || next !== Number(existing.quantity)) changes.quantity = next;
+      return updateItem(itemId, changes);
+    },
+    [items, updateItem]
+  );
+
+  // ---------------------------------------------------------------------------
   // Delete item
   // ---------------------------------------------------------------------------
   const deleteItem = useCallback(
@@ -734,6 +759,7 @@ const useInventory = () => {
     addItem,
     updateItem,
     restockItem,
+    confirmAmount,
     deleteItem,
     getItemById,
     getItemsByLocation,

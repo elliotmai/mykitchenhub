@@ -198,8 +198,15 @@ those two fields need nothing new. Lowering `quantity` takes from the soonest
 batch first; moving the item shifts every batch's date by the same amount.
 The edit form lists the batches of an item bought more than once, and saving
 it sends `batches` itself: those amounts and dates replace the stored ones, and
-`quantity` and `expiresAt` are worked out from them. "Use some" on the item
-card lowers `quantity`, which takes from the soonest batch.
+`quantity` and `expiresAt` are worked out from them.
+
+`countedAt` (Timestamp, optional) is when the cook last said how much is
+there: "Amount" on the item card, the "Is this how much you still have?"
+checks (`src/utils/amountCheck.js`), or saving the edit form. Until it is
+set, `addedAt` stands in. The weekly check asks about items bought more than
+once or used by this week's meals, at the weekend after 5 days unchecked or
+on a weekday after 10. The meal plan check asks about whatever the meals still
+to cook use, after 2 days.
 
 **Shelf Life Defaults by Location Type:**
 - Freezer: 180-365 days (varies by ingredient)

@@ -27,6 +27,7 @@ const Inventory = () => {
     addItem,
     updateItem,
     restockItem,
+    confirmAmount,
     deleteItem,
   } = useInventory();
   const { showSuccess } = useToast();
@@ -86,7 +87,9 @@ const Inventory = () => {
 
   const handleSave = async (data) => {
     if (editItem) {
-      return updateItem(editItem.id, data);
+      // The cook just looked at it, so the amount counts as checked
+      // (src/utils/amountCheck.js).
+      return updateItem(editItem.id, { ...data, countedAt: new Date() });
     }
     // Bought more of something already here: add it to that item as its own
     // purchase, with its own expiry date, rather than a second card.
@@ -110,16 +113,15 @@ const Inventory = () => {
     return addItem(data);
   };
 
-  // Used some outside a planned meal: milk in a coffee, a handful of spinach.
-  // Lowering the amount takes it from the purchase that goes off first.
-  const handleUse = async (item, amount) => {
-    const left = Math.max(0, Math.round((Number(item.quantity) - amount) * 100) / 100);
-    const result = await updateItem(item.id, { quantity: left });
+  // How much is left now, after a splash of milk here and a slice of cheese
+  // there. Less than before comes off the purchase that goes off first.
+  const handleUpdateAmount = async (item, quantity) => {
+    const result = await confirmAmount(item.id, quantity);
     if (result?.success) {
       const unit = item.unit ? ` ${item.unit}` : '';
       showSuccess(
-        left > 0
-          ? `Used ${formatQuantity(amount)}${unit} of ${item.name}. ${formatQuantity(left)}${unit} left.`
+        quantity > 0
+          ? `${item.name}: ${formatQuantity(quantity)}${unit} left.`
           : `${item.name} is used up. It stays here at 0 until you buy more or remove it.`
       );
     }
@@ -180,7 +182,7 @@ const Inventory = () => {
         onAdd={handleOpenAdd}
         onEdit={handleOpenEdit}
         onDelete={handleOpenDelete}
-        onUse={handleUse}
+        onUpdateAmount={handleUpdateAmount}
       />
 
       {/* Add / Edit modal */}

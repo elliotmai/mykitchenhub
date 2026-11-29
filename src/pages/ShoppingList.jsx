@@ -18,12 +18,13 @@ import { useShoppingListActions } from '../components/MealPlan/useShoppingListAc
 import { usePutAway } from '../components/MealPlan/usePutAway';
 import useStores from '../stores/useStores';
 import { useToast } from '../components/Common';
+import AmountCheck from '../components/Inventory/AmountCheck';
 
 const ShoppingListPage = () => {
   // The derived half. useMealPlan is the only thing that computes it, and
   // asking it again here rather than recomputing keeps one definition of what
   // the week still needs.
-  const { shoppingList, setDerivedBought } = useMealPlan();
+  const { shoppingList, setDerivedBought, amountsToCheck, confirmAmount } = useMealPlan();
   const { items: manualItems } = useShoppingList();
   const actions = useShoppingListActions({ setDerivedBought });
   const putAway = usePutAway();
@@ -38,6 +39,15 @@ const ShoppingListPage = () => {
 
   return (
     <Container fluid className="px-0">
+      {confirmAmount ? (
+        <AmountCheck
+          testId="plan-amount-check"
+          title="Is this how much you still have?"
+          intro="This week's meals use these. Check them before you shop, so the list buys only what is missing."
+          items={amountsToCheck || []}
+          onConfirm={(item, quantity) => confirmAmount(item.id, quantity)}
+        />
+      ) : null}
       <ShoppingListPanel
         headingLevel={1}
         putAway={putAway}

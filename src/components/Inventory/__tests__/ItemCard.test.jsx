@@ -206,64 +206,74 @@ describe('ItemCard purchases', () => {
   });
 });
 
-describe('ItemCard "Use some"', () => {
+describe('ItemCard "Amount"', () => {
   const milk = () => makeItem({ name: 'Milk', quantity: 2, unit: 'gallons' });
 
-  it('takes a one-tap amount off', async () => {
-    const onUse = jest.fn().mockResolvedValue({ success: true });
-    render(<ItemCard item={milk()} onUse={onUse} />);
+  it('opens with the amount held, and saves what is really left', async () => {
+    const onUpdateAmount = jest.fn().mockResolvedValue({ success: true });
+    render(<ItemCard item={milk()} onUpdateAmount={onUpdateAmount} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Use some Milk' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Used ½ gallons' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    const field = screen.getByLabelText('How much Milk is left');
+    expect(field).toHaveValue('2');
 
-    expect(onUse).toHaveBeenCalledWith(expect.objectContaining({ name: 'Milk' }), 0.5);
-    expect(screen.queryByTestId('use-some')).not.toBeInTheDocument();
+    await userEvent.clear(field);
+    await userEvent.type(field, '1½');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onUpdateAmount).toHaveBeenCalledWith(expect.objectContaining({ name: 'Milk' }), 1.5);
+    expect(screen.queryByTestId('update-amount')).not.toBeInTheDocument();
   });
 
-  it('takes a typed amount, never more than there is', async () => {
-    const onUse = jest.fn().mockResolvedValue({ success: true });
-    render(<ItemCard item={milk()} onUse={onUse} />);
+  it('takes 0 for something used up', async () => {
+    const onUpdateAmount = jest.fn().mockResolvedValue({ success: true });
+    render(<ItemCard item={milk()} onUpdateAmount={onUpdateAmount} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Use some Milk' }));
-    await userEvent.type(screen.getByLabelText('Amount of Milk used'), '5');
-    await userEvent.click(screen.getByRole('button', { name: 'Use' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    await userEvent.clear(screen.getByLabelText('How much Milk is left'));
+    await userEvent.type(screen.getByLabelText('How much Milk is left'), '0');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(onUse).toHaveBeenCalledWith(expect.anything(), 2);
+    expect(onUpdateAmount).toHaveBeenCalledWith(expect.anything(), 0);
   });
 
-  it('uses it all up', async () => {
-    const onUse = jest.fn().mockResolvedValue({ success: true });
-    render(<ItemCard item={milk()} onUse={onUse} />);
-
-    await userEvent.click(screen.getByRole('button', { name: 'Use some Milk' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Used all of the Milk' }));
-
-    expect(onUse).toHaveBeenCalledWith(expect.anything(), 2);
+  it('says the oldest goes first when there is more than one purchase', async () => {
+    const item = makeItem({
+      name: 'Milk',
+      quantity: 2,
+      batches: [
+        { quantity: 1, addedAt: daysFromNow(-6), expiresAt: daysFromNow(1) },
+        { quantity: 1, addedAt: daysFromNow(-1), expiresAt: daysFromNow(6) },
+      ],
+    });
+    render(<ItemCard item={item} onUpdateAmount={jest.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    expect(screen.getByTestId('update-amount')).toHaveTextContent('oldest first');
   });
 
-  it('asks for an amount it can read, and keeps the panel open on a failed save', async () => {
-    const onUse = jest.fn().mockResolvedValue({ success: false, error: 'Offline.' });
-    render(<ItemCard item={milk()} onUse={onUse} />);
+  it('asks for an amount it can read, and stays open on a failed save', async () => {
+    const onUpdateAmount = jest.fn().mockResolvedValue({ success: false, error: 'Offline.' });
+    render(<ItemCard item={milk()} onUpdateAmount={onUpdateAmount} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Use some Milk' }));
-    await userEvent.click(screen.getByRole('button', { name: 'Use' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter how much you used');
-    expect(onUse).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    await userEvent.clear(screen.getByLabelText('How much Milk is left'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter how much is left');
+    expect(onUpdateAmount).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Used 1 gallons' }));
+    await userEvent.type(screen.getByLabelText('How much Milk is left'), '1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Offline.');
-    expect(screen.getByTestId('use-some')).toBeInTheDocument();
+    expect(screen.getByTestId('update-amount')).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByTestId('use-some')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('update-amount')).not.toBeInTheDocument();
   });
 
-  it('is not offered for a staple, or for something already used up', () => {
-    const { rerender } = render(
-      <ItemCard item={makeItem({ name: 'Salt', alwaysHave: true })} onUse={jest.fn()} />
+  it('is not offered for a staple', () => {
+    render(
+      <ItemCard item={makeItem({ name: 'Salt', alwaysHave: true })} onUpdateAmount={jest.fn()} />
     );
-    expect(screen.queryByRole('button', { name: /Use some/ })).not.toBeInTheDocument();
-    rerender(<ItemCard item={makeItem({ name: 'Milk', quantity: 0 })} onUse={jest.fn()} />);
-    expect(screen.queryByRole('button', { name: /Use some/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /how much/ })).not.toBeInTheDocument();
   });
 });
