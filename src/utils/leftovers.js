@@ -15,11 +15,11 @@
 // Leftovers in the kitchen are ordinary inventory items, in the fridge, with
 // an expiry on the eat-by day, so the inventory list and Waste Alerts show
 // them with no extra machinery. What marks one is `leftoverOf`
-// ({ entryId, recipeId, recipeName, cookedOn }). Named "Leftover Beef
-// Chili", it covers a recipe that asks for leftover chili (chili mac) and
-// nothing else; the planner's looser name match leaves it out
-// (functions/src/mealPlan/planContext.js), or "leftover rice" would count as
-// rice in the kitchen.
+// ({ entryId, recipeId, recipeName, cookedOn }). They are there to be eaten
+// by a day, not matched to recipes: named "Leftover Beef Chili", they cover
+// no ingredient on the shopping list, and the planner's looser name match
+// leaves them out (functions/src/mealPlan/planContext.js), or "leftover
+// rice" would count as rice in the kitchen.
 //
 // Pure. Day keys are local YYYY-MM-DD days.
 
@@ -75,7 +75,7 @@ const RULES = [
   },
   { test: /\b(melon|watermelon|cantaloupe|honeydew|fruit salad)\b/, days: 3, freezer: null },
   {
-    test: /\b((?<!stir-)fried(?! rice)|fries|tempura|crispy|katsu|schnitzel|fritters?|salad|slaw)\b/,
+    test: /\b((?<!stir[- ])fried(?! rice)|fries|tempura|crispy|katsu|schnitzel|fritters?|salad|slaw)\b/,
     days: 1,
     freezer: null,
     keeps: false,
@@ -83,7 +83,7 @@ const RULES = [
   },
   { test: /\bgravy\b/, days: 2, freezer: null },
   {
-    test: /\b(fish|salmon|cod|tilapia|halibut|haddock|trout|snapper|sea bass|tuna|shrimp|prawns?|scallops?|crab|lobster|mussels|clams|seafood)\b/,
+    test: /\b(fish|salmon|cod|tilapia|halibut|haddock|trout|snapper|sea bass|tuna|shrimp|prawns?|scallops?|crab|lobster|mussels?|clams?|oysters?|seafood)\b/,
     days: 2,
     freezer: null,
     note: 'Cooked fish is best within 2 days.',
@@ -203,7 +203,9 @@ export const leftoverItemFor = (entry, { servings, cookedOn, today, location }) 
     locationType: location.type || 'fridge',
     expiresAt: expires,
     shelfLifeDays: Math.max(0, daysFrom(today, plan.eatBy)),
-    shelfLifeSource: 'custom',
+    // Ours, not the cook's: moved to the freezer, the freezer's own shelf life
+    // applies instead of the days the fridge had left.
+    shelfLifeSource: 'default',
     notes: [plan.freezeHint, plan.note].filter(Boolean).join(' '),
     alwaysHave: false,
     alsoCovers: [],
@@ -219,14 +221,16 @@ export const leftoverItemFor = (entry, { servings, cookedOn, today, location }) 
   };
 };
 
-const sameDish = (a, b) =>
-  (a.recipeId && a.recipeId === b.recipeId) ||
-  String(a.recipeName || '')
+const dishName = (entry) =>
+  String(entry?.recipeName || '')
     .trim()
-    .toLowerCase() ===
-    String(b.recipeName || '')
-      .trim()
-      .toLowerCase();
+    .toLowerCase();
+
+/** The same recipe: by id when both have one, else by a name both carry. */
+const sameDish = (a, b) => {
+  if (a.recipeId && b.recipeId) return a.recipeId === b.recipeId;
+  return Boolean(dishName(a)) && dishName(a) === dishName(b);
+};
 
 const servingsText = (n) => `${n} serving${n === 1 ? '' : 's'}`;
 
@@ -256,9 +260,17 @@ export const leftoverNotes = ({
   const add = (key, note) => {
     if (notes[key]) notes[key].push(note);
   };
+  // Advice about cooking belongs to days still to come.
+  const plan = (key, note) => {
+    if (!today || key >= today) add(key, note);
+  };
 
   const fridge = inventory.filter(
-    (item) => isLeftoverItem(item) && Number(item.quantity) > 0 && !item.deletedAt
+    (item) =>
+      isLeftoverItem(item) &&
+      item.locationType !== 'freezer' &&
+      Number(item.quantity) > 0 &&
+      !item.deletedAt
   );
   fridge.forEach((item) => {
     const eatBy = dayKeyOf(item.expiresAt);
@@ -295,7 +307,6 @@ export const leftoverNotes = ({
     });
   });
 
-  const saved = new Set(fridge.map((item) => item.leftoverOf.entryId).filter(Boolean));
   const meals = entries
     .filter((e) => e && e.date && e.status !== 'skipped')
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -309,29 +320,28 @@ export const leftoverNotes = ({
     const life = leftoverLife(first.recipeName, { servings: first.servings });
     if (!second || !life.keeps) return;
     paired.add(second.id);
-    // Once cooked and put away, the fridge note says it all.
-    if (first.status === 'cooked' && saved.has(first.id)) return;
+    // Once cooked, only what was put away is real, and the fridge note says
+    // it; leftovers that were never saved, or are finished, promise nothing.
+    if (first.status === 'cooked') return;
     const gap = daysFrom(first.date, second.date);
     const eatBy = addDays(first.date, life.days);
     if (gap <= life.days) {
-      if (first.status !== 'cooked') {
-        add(first.date, {
-          id: `twice:${first.id}`,
-          kind: 'planned',
-          entryId: first.id,
-          text: `Cook once for ${weekdayOf(second.date)} too: make ${servingsText(
-            (Number(first.servings) || 0) + (Number(second.servings) || 0)
-          )}. The rest keeps until ${dayLabel(eatBy)}.`,
-        });
-      }
-      add(second.date, {
+      plan(first.date, {
+        id: `twice:${first.id}`,
+        kind: 'planned',
+        entryId: first.id,
+        text: `Cook once for ${weekdayOf(second.date)} too: make ${servingsText(
+          (Number(first.servings) || 0) + (Number(second.servings) || 0)
+        )}. The rest keeps until ${dayLabel(eatBy)}.`,
+      });
+      plan(second.date, {
         id: `twice:${second.id}`,
         kind: 'planned',
         entryId: second.id,
         text: `Leftovers from ${weekdayOf(first.date)}'s ${first.recipeName} are good until ${dayLabel(eatBy)}.`,
       });
-    } else if (life.freezer && first.status !== 'cooked') {
-      add(first.date, {
+    } else if (life.freezer) {
+      plan(first.date, {
         id: `twice:${first.id}`,
         kind: 'planned',
         entryId: first.id,
@@ -345,14 +355,14 @@ export const leftoverNotes = ({
     if (paired.has(meal.id) || notes[meal.date]?.some((n) => n.entryId === meal.id)) return;
     const extra = (Number(meal.servings) || 0) - (Number(defaultServings) || 0);
     if (extra < 2) return;
-    const plan = leftoverPlan(meal.recipeName, meal.date, { servings: meal.servings });
-    if (!plan.keeps) return;
-    add(meal.date, {
+    const kept = leftoverPlan(meal.recipeName, meal.date, { servings: meal.servings });
+    if (!kept.keeps) return;
+    plan(meal.date, {
       id: `extra:${meal.id}`,
       kind: 'planned',
       entryId: meal.id,
-      text: `${meal.recipeName} makes ${servingsText(extra)} more than you usually eat. They keep until ${dayLabel(plan.eatBy)}.${
-        plan.freezeHint ? ` ${plan.freezeHint}` : ''
+      text: `${meal.recipeName} makes ${servingsText(extra)} more than you usually eat. They keep until ${dayLabel(kept.eatBy)}.${
+        kept.freezeHint ? ` ${kept.freezeHint}` : ''
       }`,
     });
   });

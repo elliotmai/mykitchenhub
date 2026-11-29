@@ -28,6 +28,7 @@ describe('how long a cooked dish keeps', () => {
     ['Melon and Mint', 3, null],
     ['Chicken Salad', 3, null],
     ['Turkey Gravy', 2, null],
+    ['Clam Chowder', 2, null],
     ['Weeknight Something', 4, '2 to 3 months'],
   ])('%s: %i days in the fridge, freezer %s', (name, days, freezer) => {
     const life = leftoverLife(name);
@@ -39,6 +40,7 @@ describe('how long a cooked dish keeps', () => {
     expect(leftoverLife('Chicken Katsu').keeps).toBe(false);
     expect(leftoverLife('Caesar Salad').keeps).toBe(false);
     expect(leftoverLife('Tuna Salad').keeps).toBe(true);
+    expect(leftoverLife('Stir Fried Noodles').keeps).toBe(true);
   });
 
   it('asks for a big pot to be cooled fast', () => {
@@ -93,6 +95,8 @@ describe('the leftovers of one meal', () => {
         cookedOn: '2026-11-29',
       },
     });
+    // A default shelf life, so moving it to the freezer gives it the freezer's.
+    expect(item.shelfLifeSource).toBe('default');
     expect(item.expiresAt.getDate()).toBe(3);
     expect(item.notes).toMatch(/Freeze it by Mon, Nov 30/);
     expect(isLeftoverItem(item)).toBe(true);
@@ -239,5 +243,56 @@ describe('what the week says about leftovers', () => {
       ],
     });
     expect(notes['2026-12-02'].map((n) => n.kind)).toEqual(['fridge']);
+  });
+
+  it('promises nothing once the first meal is cooked and nothing was put away', () => {
+    const notes = leftoverNotes({
+      days: DAYS,
+      today: '2026-11-30',
+      entries: [
+        { id: 'e1', date: '2026-11-30', recipeName: 'Beef Chili', servings: 4, status: 'cooked' },
+        { id: 'e2', date: '2026-12-02', recipeName: 'Beef Chili', servings: 2, status: 'planned' },
+      ],
+    });
+    expect(Object.values(notes).flat()).toEqual([]);
+  });
+
+  it('pairs only the same recipe', () => {
+    const notes = leftoverNotes({
+      days: DAYS,
+      today: '2026-11-30',
+      entries: [
+        { id: 'a', date: '2026-11-30', recipeId: 'r1', recipeName: 'Chili', status: 'planned' },
+        { id: 'b', date: '2026-12-01', recipeId: 'r2', recipeName: 'Chili', status: 'planned' },
+        { id: 'c', date: '2026-12-02', status: 'planned' },
+        { id: 'd', date: '2026-12-03', status: 'planned' },
+      ],
+    });
+    expect(Object.values(notes).flat()).toEqual([]);
+  });
+
+  it('leaves leftovers in the freezer out of the fridge notes', () => {
+    const notes = leftoverNotes({
+      days: DAYS,
+      inventory: [chili({ locationType: 'freezer' })],
+      today: '2026-11-30',
+    });
+    expect(Object.values(notes).flat()).toEqual([]);
+  });
+
+  it('gives no cooking advice for days already past', () => {
+    const notes = leftoverNotes({
+      days: DAYS,
+      today: '2026-12-03',
+      defaultServings: 2,
+      entries: [
+        { id: 'a', date: '2026-11-30', recipeName: 'Pot Roast', servings: 6, status: 'planned' },
+        { id: 'b', date: '2026-12-01', recipeName: 'Beef Chili', servings: 2, status: 'planned' },
+        { id: 'c', date: '2026-12-04', recipeName: 'Beef Chili', servings: 2, status: 'planned' },
+      ],
+    });
+    expect(notes['2026-11-30']).toEqual([]);
+    expect(notes['2026-12-01']).toEqual([]);
+    expect(notes['2026-12-04'].map((n) => n.entryId)).toEqual(['c']);
   });
 });

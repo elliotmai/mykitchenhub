@@ -268,6 +268,8 @@ describe('collectPlanContext', () => {
             expiresAt: daysFromNow(1),
             leftoverOf: { entryId: 'e1', recipeName: 'Fried Rice', cookedOn: DAYS[0] },
           }),
+          // Half of it, split off into the freezer without its leftoverOf.
+          item({ id: 'half', name: 'Leftover Fried Rice', expiresAt: daysFromNow(2) }),
         ],
       }),
       UID,

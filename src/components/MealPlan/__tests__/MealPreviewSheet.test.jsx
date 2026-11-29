@@ -205,6 +205,19 @@ describe('MealPreviewSheet', () => {
       expect(onFinishLeftovers).toHaveBeenCalledWith('i1');
     });
 
+    it('does not offer them again once they are finished', () => {
+      renderSheet({
+        entry: { ...cooked, leftoversSavedAt: new Date(2026, 10, 29, 20) },
+        recipe,
+        onSaveLeftovers: jest.fn(),
+        onFinishLeftovers: jest.fn(),
+      });
+      expect(screen.getByTestId('leftovers-done')).toHaveTextContent(
+        'All eaten or cleared out of the fridge.'
+      );
+      expect(screen.queryByRole('button', { name: 'Put in the fridge' })).not.toBeInTheDocument();
+    });
+
     it('says fried food is for today instead', () => {
       renderSheet({
         entry: { ...cooked, recipeName: 'Fried Chicken' },

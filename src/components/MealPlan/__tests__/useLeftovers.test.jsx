@@ -8,13 +8,8 @@ import * as fs from '../../../test-utils/mocks/firestore';
 import { toDayKey } from '../../../hooks/useMealPlan';
 import { addDays } from '../../../utils/leftovers';
 
-const mockInventory = { deleteItem: jest.fn() };
 const mockLocations = { locations: [] };
 
-jest.mock('../../../hooks/useInventory', () => ({
-  __esModule: true,
-  default: () => mockInventory,
-}));
 jest.mock('../../../hooks/useStorageLocations', () => ({
   __esModule: true,
   default: () => mockLocations,
@@ -32,7 +27,6 @@ beforeEach(() => {
     { id: 'fridge-2', type: 'fridge', isDefault: false },
     { id: 'fridge', type: 'fridge', isDefault: true },
   ];
-  mockInventory.deleteItem.mockResolvedValue({ success: true });
 });
 
 const save = async (entry, servings) => {
@@ -64,6 +58,11 @@ it('writes the leftovers to the main fridge, eat by four days after cooking', as
   });
   expect(toDayKey(data.expiresAt)).toBe(addDays(today, 4));
   expect(data.addedAt).toBeDefined();
+  // The meal remembers, so the sheet does not offer them again once finished.
+  expect(fs.updateDoc).toHaveBeenCalledTimes(1);
+  const [entryRef, patch] = fs.updateDoc.mock.calls[0];
+  expect(fs.pathOf(entryRef)).toBe('users/u1/mealPlanEntries/e1');
+  expect(patch.leftoversSavedAt).toBeDefined();
 });
 
 it('counts from the day it was cooked, not the day it was saved', async () => {
@@ -100,5 +99,6 @@ it('takes finished leftovers out of the kitchen', async () => {
   await act(async () => {
     await result.current.finishLeftovers('i1');
   });
-  expect(mockInventory.deleteItem).toHaveBeenCalledWith('i1');
+  expect(fs.deleteDoc).toHaveBeenCalledTimes(1);
+  expect(fs.pathOf(fs.deleteDoc.mock.calls[0][0])).toBe('users/u1/inventory/i1');
 });

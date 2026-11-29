@@ -42,9 +42,10 @@ const NOT_AHEAD =
 const WHOLE_DISH =
   /\b(stew|braise|braised|chili|chilli|curry|soup|chowder|ragu|ragù|bolognese|pot roast|pulled pork)\b/;
 const ASSEMBLE =
-  /\b(lasagna|lasagne|enchiladas|casserole|mac and cheese|macaroni and cheese|baked ziti|shepherd'?s pie|cottage pie|strata)\b/;
+  /\b(lasagna|lasagne|enchiladas|casserole|mac and cheese|macaroni and cheese|baked ziti|shepherd'?s pie|cottage pie|pot pie|chicken pie|steak pie|meat pie|strata)\b/;
+// Sweet ones only: a savory pie or tart is assembled, or made on the night.
 const DESSERT =
-  /\b(cheesecake|panna cotta|custard|mousse|pots? de cr[eè]me|pudding|tiramisu|trifle|pie|tart)\b/;
+  /\b(cheesecake|panna cotta|custard|mousse|pots? de cr[eè]me|tiramisu|trifle|(rice|bread|chocolate|banana) pudding|(apple|cherry|peach|berry|blueberry|pumpkin|pecan|key lime|lemon|chocolate|cream|fruit|custard|plum|pear|rhubarb) (pie|tart))\b/;
 
 /** Step-level components, checked in order, one tip per component. */
 const STEP_COMPONENTS = [
@@ -107,6 +108,17 @@ const STEP_COMPONENTS = [
 /** Steps a component is made of, never chopping alone. */
 const CHOP_ONLY = /^\W*(chop|dice|mince|slice|julienne|grate|shred|peel|trim|cut|measure)\b/i;
 
+/**
+ * A step that only cuts or measures: it starts with a knife verb, and what
+ * follows does none of the component's own work ("Cut in the butter to form
+ * a dough" makes the dough; "Chop the onions for the sauce" is chopping).
+ */
+const onlyChopping = (step, component) => {
+  if (!CHOP_ONLY.test(step)) return false;
+  const rest = step.replace(CHOP_ONLY, ' ');
+  return !(component.also || component.test).test(rest);
+};
+
 /** Hands-on minutes of a few steps. */
 const stepsMinutes = (steps) =>
   Math.round(steps.reduce((sum, s) => sum + stepTask(s).minutes * stepTask(s).attention, 0));
@@ -165,7 +177,7 @@ export const makeAheadParts = (recipe) => {
         component.test.test(s) &&
         (!component.also || component.also.test(s)) &&
         (!component.not || !component.not.test(s)) &&
-        !CHOP_ONLY.test(s)
+        !onlyChopping(s, component)
     );
     if (!matching.length) return;
     const saves = stepsMinutes(matching);

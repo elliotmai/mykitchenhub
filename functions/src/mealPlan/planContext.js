@@ -189,9 +189,13 @@ async function collectPlanContext(db, uid, weekStart, days = 7, now = new Date()
 
   const profile = profileSnap && profileSnap.exists ? profileSnap.data() : {};
   // Cooked leftovers (src/utils/leftovers.js) are meals, not ingredients a
-  // recipe could be picked to use up.
+  // recipe could be picked to use up. A half split off into the freezer
+  // keeps the name but not `leftoverOf`, so the name counts too.
+  const isLeftover = (item) =>
+    Boolean(item.leftoverOf) ||
+    [item.name, item.normalized].some((n) => /^leftover\b/.test(normalize(n)));
   const inventory = docsOf(inventorySnap)
-    .filter((item) => !item.leftoverOf)
+    .filter((item) => !isLeftover(item))
     .map((item) => ({
       name: item.name,
       normalized: normalize(item.normalized || item.name),

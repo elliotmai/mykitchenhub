@@ -58,6 +58,16 @@ const LeftoversPanel = ({ entry, item = null, suggested = 1, onSave, onFinish })
     );
   }
 
+  // Put away once and since finished or thrown out: nothing left to offer.
+  if (entry.leftoversSavedAt) {
+    return (
+      <section className="meal-sheet__section leftovers" data-testid="leftovers-done">
+        <h3>Leftovers</h3>
+        <p className="meal-sheet__note">All eaten or cleared out of the fridge.</p>
+      </section>
+    );
+  }
+
   if (!plan.keeps) {
     return (
       <section className="meal-sheet__section leftovers">

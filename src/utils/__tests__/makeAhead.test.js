@@ -80,6 +80,36 @@ describe('what can be done ahead', () => {
     expect(makeAheadParts(recipe('x', 'Pasta', ['Toss the pasta with the sauce.']))).toEqual([]);
   });
 
+  it('assembles a savory pie, and makes only a sweet one whole', () => {
+    const [pot] = makeAheadParts(
+      recipe('pp', 'Chicken Pot Pie', [
+        'Cook the filling for 20 minutes.',
+        'Bake at 400°F for 30 minutes.',
+      ])
+    );
+    expect(pot).toMatchObject({ key: 'assemble', keeps: 1 });
+    const [apple] = makeAheadParts(recipe('ap', 'Apple Pie', ['Bake at 375°F for 50 minutes.']));
+    expect(apple).toMatchObject({ key: 'dessert', keeps: 2 });
+    expect(
+      makeAheadParts(recipe('yp', 'Yorkshire Pudding', ['Bake at 450°F for 20 minutes.']))
+    ).toEqual([]);
+  });
+
+  it('counts a knife verb that does the work, and skips one that only cuts', () => {
+    const pastry = makeAheadParts(
+      recipe('q', 'Galette', [
+        'Cut in the butter to form a pastry dough, about 10 minutes.',
+        'Bake at 400°F for 35 minutes.',
+      ])
+    );
+    expect(pastry.map((p) => p.key)).toContain('dough');
+    expect(
+      makeAheadParts(
+        recipe('t', 'Tacos', ['Chop the onions for the salsa.', 'Warm the tortillas.'])
+      )
+    ).toEqual([]);
+  });
+
   it('never moves fish, fried food or a salad', () => {
     expect(makeAheadParts(salmon)).toEqual([]);
     expect(
