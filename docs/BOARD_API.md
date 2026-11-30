@@ -304,3 +304,18 @@ to the shopping list.
 - **`DELETE /meals/{id}`** takes a meal off the plan; `{ removed }` is what it was.
 - **`DELETE /shopping/item:{id}`** deletes a typed item; meal lines go with
   their meal, or are ticked off.
+
+### Putting a shop away from a receipt (Hive's chatbot)
+
+`netlify/lib/boardInventory.mjs`, same authentication as above:
+
+- **`POST /inventory`** `{ items: [{ name, quantity?, unit?, price?, itemId?, location?, receipt? }], store?, key, dryRun?, shoppingIds? }`
+  adds a shop to the kitchen the way the shopping list's cart does
+  (`src/utils/putAway.js`): food the kitchen already keeps is topped up where
+  it lives as a new batch, a staple that matches by name or `alsoCovers` gets
+  the purchase without an expiry, and anything else becomes a new item in the
+  default storage it keeps best in. `itemId` picks the item to top up;
+  `location` (a label or fridge, freezer, pantry) says where a new item goes.
+  Pending typed shopping items for the same food are ticked off as bought
+  (only `shoppingIds`, when given). `dryRun` answers `{ lines, shopping }` with
+  what each line would do; a retry with the same `key` adds nothing again.

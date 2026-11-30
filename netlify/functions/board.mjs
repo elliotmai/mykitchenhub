@@ -14,6 +14,8 @@
  *   DELETE /api/board/meals/{id}    → take it off the plan
  *   DELETE /api/board/shopping/{id} → delete a typed item
  *                                   (all: ../lib/boardMeals.mjs, for Hive's chatbot)
+ *   POST   /api/board/inventory    { items, store?, key, dryRun?, shoppingIds? } → put a shop away
+ *                                   (../lib/boardInventory.mjs, receipts through Hive's chatbot)
  * Routes and answers are functions/src/board/board.js (timers: below); who is
  * calling is ../lib/kitchenAuth.mjs. Server to server: no CORS on purpose.
  */
@@ -23,6 +25,7 @@ import { service } from '../lib/kitchen.mjs';
 import { fromRow, newTimerRow } from '../../src/timers/timerLogic.js';
 import { addRecipe, sameRecipe } from '../lib/boardRecipes.mjs';
 import { mealsRoute } from '../lib/boardMeals.mjs';
+import { addInventory } from '../lib/boardInventory.mjs';
 import fieldValueModule from '../../functions/src/utils/fieldValue.js';
 import { recipeFromUrl } from './recipe-web.mjs';
 
@@ -151,9 +154,37 @@ async function meals(req, rest) {
   return reply(out.status, out.body);
 }
 
+/** Putting a shop away (a receipt), for the caller's own household. */
+async function inventory(req) {
+  if (req.method !== 'POST') return reply(404, { error: 'Not found.' });
+  let who;
+  try {
+    who = await authenticateBoard(req.headers.get('authorization') || '');
+  } catch {
+    return reply(401, { error: 'Unauthorized' });
+  }
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object') return reply(400, { error: 'Body must be a JSON object.' });
+  const out = await addInventory({
+    db: who.db,
+    uid: who.uid,
+    body,
+    serverTimestamp: FieldValue.serverTimestamp,
+  });
+  return reply(out.status, out.body);
+}
+
 export default async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/api\/board/, '') || '/';
+  if (/^\/inventory\/?$/.test(path)) {
+    try {
+      return await inventory(req);
+    } catch (err) {
+      console.error('board inventory failed:', err.message);
+      return reply(500, { error: 'Internal error.' });
+    }
+  }
   const mealRoute = path.match(/^\/meals(?:\/([^/]+))?\/?$/);
   const shoppingDelete = req.method === 'DELETE' && path.match(/^\/shopping\/([^/]+)\/?$/);
   if (mealRoute || shoppingDelete) {
