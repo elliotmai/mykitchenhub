@@ -256,6 +256,28 @@ response says where the item actually went:
 
 ---
 
+### `POST /recipe-page` — read a recipe page or a reel
+
+Body `{ "url": "https://…" }`. Answers `{ recipe, title, caption, imageUrl, pageUrl }`:
+`recipe` is the page's schema.org Recipe (name, ingredients, instructions,
+servings, prepTime, cookTime, tags, description) or `null`; for a reel, a
+TikTok or a post with none, `caption` is its og:description, where the
+recipe usually is. Hive's chatbot reads it and writes the recipe out as
+Markdown for `POST /recipes`. 422 when the page can't be loaded.
+
+### `POST /recipes` — add a recipe
+
+Body `{ "markdown": "# Name …", "key"?: "…", "imageUrl"?: "https://…", "dryRun"?: true }`.
+`markdown` is one recipe in the app's import format (`RECIPE_FORMAT_PROMPT` in
+`src/utils/recipeImport.js`), parsed and built exactly as a paste in Import
+is. With `dryRun` nothing is saved: the answer is `{ recipe, duplicateOf? }`,
+the document it would save and a recipe already in the library with the
+same name. Without it the recipe goes into the caller's household library
+and the answer is `{ id, name, created }`. `key` (8 to 40 letters, digits,
+`_` or `-`) makes a retry safe: the same key is always the same recipe id,
+and a second save leaves the first alone (`created: false`). 400 with the
+reason when the Markdown has no name or no ingredients.
+
 ## Who calls it
 
 Fridge Board's Netlify function, with the token in its environment. Keep the

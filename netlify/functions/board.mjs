@@ -6,6 +6,9 @@
  *   GET  /api/board/timers          the household's cooking timers
  *   POST /api/board/timers          { label, minutes, key? } → start one
  *   POST /api/board/timers/{id}     { stop: true } → stop (or silence) one
+ *   POST /api/board/recipe-page     { url } → a page's recipe, or a reel's caption
+ *   POST /api/board/recipes         { markdown, key?, imageUrl?, dryRun? } → add one
+ *                                   (both: ../lib/boardRecipes.mjs, for Hive's chatbot)
  * Routes and answers are functions/src/board/board.js (timers: below); who is
  * calling is ../lib/kitchenAuth.mjs. Server to server: no CORS on purpose.
  */
@@ -13,6 +16,8 @@ import boardModule from '../../functions/src/board/board.js';
 import { authenticateBoard } from '../lib/kitchenAuth.mjs';
 import { service } from '../lib/kitchen.mjs';
 import { fromRow, newTimerRow } from '../../src/timers/timerLogic.js';
+import { addRecipe, sameRecipe } from '../lib/boardRecipes.mjs';
+import { recipeFromUrl } from './recipe-web.mjs';
 
 const { handleBoardRequest } = boardModule;
 
@@ -66,9 +71,69 @@ async function timers(req, rest) {
   return reply(200, { ok: true });
 }
 
+/** The recipe routes, for the caller's own household only. */
+async function recipes(req, route) {
+  if (req.method !== 'POST') return reply(404, { error: 'Not found.' });
+  let who;
+  try {
+    who = await authenticateBoard(req.headers.get('authorization') || '');
+  } catch {
+    return reply(401, { error: 'Unauthorized' });
+  }
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object') return reply(400, { error: 'Body must be a JSON object.' });
+
+  if (route === 'recipe-page') {
+    try {
+      return reply(200, await recipeFromUrl({ data: { url: body.url } }));
+    } catch (err) {
+      return reply(422, { error: err.message || 'That page could not be read.' });
+    }
+  }
+
+  const hid = who.db.householdId;
+  const docs = () => service().schema('kitchen').from('docs');
+  const store = {
+    async findByName(name) {
+      const { data, error } = await docs()
+        .select('path, data->>name')
+        .eq('household_id', hid)
+        .like('path', 'recipes/%')
+        .ilike('data->>name', `%${String(name).replace(/[%_\\]/g, ' ').trim().slice(0, 60)}%`)
+        .limit(20);
+      if (error) throw new Error(error.message);
+      const hit = (data || []).find((r) => sameRecipe(r.name, name));
+      return hit ? { id: hit.path.slice('recipes/'.length), name: hit.name } : null;
+    },
+    async insert(id, data) {
+      const { data: rows, error } = await docs()
+        .upsert({ household_id: hid, path: `recipes/${id}`, data }, { onConflict: 'household_id,path', ignoreDuplicates: true })
+        .select('path');
+      if (error) throw new Error(error.message);
+      return (rows || []).length > 0;
+    },
+  };
+  const out = await addRecipe({
+    body,
+    uid: who.uid,
+    store,
+    newId: () => crypto.randomUUID().replace(/-/g, '').slice(0, 20),
+  });
+  return reply(out.status, out.body);
+}
+
 export default async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/api\/board/, '') || '/';
+  const recipeRoute = path.match(/^\/(recipe-page|recipes)\/?$/);
+  if (recipeRoute) {
+    try {
+      return await recipes(req, recipeRoute[1]);
+    } catch (err) {
+      console.error('board recipes failed:', err.message);
+      return reply(500, { error: 'Internal error.' });
+    }
+  }
   const timerRoute = path.match(/^\/timers(?:\/([^/]+))?\/?$/);
   if (timerRoute) {
     try {
