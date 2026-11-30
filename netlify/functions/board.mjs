@@ -9,6 +9,11 @@
  *   POST /api/board/recipe-page     { url } → a page's recipe, or a reel's caption
  *   POST /api/board/recipes         { markdown, key?, imageUrl?, dryRun? } → add one
  *                                   (both: ../lib/boardRecipes.mjs, for Hive's chatbot)
+ *   POST   /api/board/meals         { date, mealType?, recipeId?, recipeName?, servings?, key } → plan one
+ *   POST   /api/board/meals/{id}    { date?, mealType?, servings?, notes?, status? } → change one
+ *   DELETE /api/board/meals/{id}    → take it off the plan
+ *   DELETE /api/board/shopping/{id} → delete a typed item
+ *                                   (all: ../lib/boardMeals.mjs, for Hive's chatbot)
  * Routes and answers are functions/src/board/board.js (timers: below); who is
  * calling is ../lib/kitchenAuth.mjs. Server to server: no CORS on purpose.
  */
@@ -17,9 +22,12 @@ import { authenticateBoard } from '../lib/kitchenAuth.mjs';
 import { service } from '../lib/kitchen.mjs';
 import { fromRow, newTimerRow } from '../../src/timers/timerLogic.js';
 import { addRecipe, sameRecipe } from '../lib/boardRecipes.mjs';
+import { mealsRoute } from '../lib/boardMeals.mjs';
+import fieldValueModule from '../../functions/src/utils/fieldValue.js';
 import { recipeFromUrl } from './recipe-web.mjs';
 
 const { handleBoardRequest } = boardModule;
+const { FieldValue } = fieldValueModule;
 
 const reply = (status, body) =>
   Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -122,9 +130,46 @@ async function recipes(req, route) {
   return reply(out.status, out.body);
 }
 
+/** The meal plan routes, and deleting a typed shopping item, for the caller's own household. */
+async function meals(req, rest) {
+  let who;
+  try {
+    who = await authenticateBoard(req.headers.get('authorization') || '');
+  } catch {
+    return reply(401, { error: 'Unauthorized' });
+  }
+  const body = req.method === 'POST' ? await req.json().catch(() => null) : {};
+  if (!body || typeof body !== 'object') return reply(400, { error: 'Body must be a JSON object.' });
+  const out = await mealsRoute({
+    db: who.db,
+    uid: who.uid,
+    method: req.method,
+    rest,
+    body,
+    serverTimestamp: FieldValue.serverTimestamp,
+  });
+  return reply(out.status, out.body);
+}
+
 export default async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/api\/board/, '') || '/';
+  const mealRoute = path.match(/^\/meals(?:\/([^/]+))?\/?$/);
+  const shoppingDelete = req.method === 'DELETE' && path.match(/^\/shopping\/([^/]+)\/?$/);
+  if (mealRoute || shoppingDelete) {
+    let id;
+    try {
+      id = decodeURIComponent((mealRoute || shoppingDelete)[1] || '');
+    } catch {
+      return reply(404, { error: 'Not found.' });
+    }
+    try {
+      return await meals(req, mealRoute ? { kind: 'meals', id } : { kind: 'shopping', id });
+    } catch (err) {
+      console.error('board meals failed:', err.message);
+      return reply(500, { error: 'Internal error.' });
+    }
+  }
   const recipeRoute = path.match(/^\/(recipe-page|recipes)\/?$/);
   if (recipeRoute) {
     try {

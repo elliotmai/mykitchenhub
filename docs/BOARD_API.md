@@ -287,3 +287,20 @@ reason when the Markdown has no name or no ingredients.
 Fridge Board's Netlify function, with the token in its environment. Keep the
 token server-side: it grants read access to the whole kitchen and write access
 to the shopping list.
+
+### Meal plan and removing items (Hive's chatbot)
+
+`netlify/lib/boardMeals.mjs`, same authentication as above:
+
+- **`POST /meals`** `{ date, mealType?, recipeId?, recipeName?, servings?, notes?, key, dryRun? }`
+  plans a meal exactly as the Schedule sheet does, with the shopping it needs
+  (`usesIngredients`, scaled to the servings), so the week's list picks it up.
+  `recipeId` takes the name and shopping from the library recipe; without it,
+  `recipeName` is a free-text meal. The saved id is `hive_<key>`, so a retry
+  adds nothing. `dryRun` answers with the meal it would save.
+- **`POST /meals/{id}`** `{ date?, mealType?, servings?, notes?, status? }`
+  moves, resizes or retypes a meal, or marks it `cooked`, `skipped` or
+  `planned`. A new serving count rescales its shopping. Answers `{ meal, before }`.
+- **`DELETE /meals/{id}`** takes a meal off the plan; `{ removed }` is what it was.
+- **`DELETE /shopping/item:{id}`** deletes a typed item; meal lines go with
+  their meal, or are ticked off.
