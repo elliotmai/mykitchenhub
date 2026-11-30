@@ -234,6 +234,10 @@ response says where the item actually went:
 { "item": { "id": "item:3fK9…", "name": "Oat milk", "qty": "", "section": "Dairy & Eggs", "why": null, "bought": false } }
 ```
 
+An optional `key` (8 to 40 letters, digits, `_` or `-`) makes a retry safe:
+the same key is always the same item, so sending it twice adds it once.
+Hive's chatbot sends one with every item.
+
 ### `POST /shopping/{id}` — tick off, or put back
 
 ```json

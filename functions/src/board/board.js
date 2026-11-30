@@ -4,7 +4,7 @@
 //
 //   GET  /                 today's board: meals, their recipes, expiring food,
 //                          and the shopping list as KitchenHub shows it
-//   POST /shopping         { name, section? } → add a typed item
+//   POST /shopping         { name, section?, key? } → add a typed item
 //   POST /shopping/{id}    { bought: true|false } → tick a typed item off, or back
 //
 // Served at https://kitchen.flyingdoublemranch.com/api/board
@@ -103,12 +103,23 @@ const addItem = async ({ db, uid, body }) => {
     throw new HttpError(400, 'section must be a string.');
   }
 
+  // `key` (Hive's chatbot): the same key is the same item, so a retry
+  // doesn't put it on the list twice.
+  if (body.key !== undefined && !/^[A-Za-z0-9_-]{8,40}$/.test(String(body.key))) {
+    throw new HttpError(400, 'key must be 8 to 40 letters, digits, _ or -.');
+  }
+
   const document = buildShoppingItem({ name });
-  const ref = await db
-    .collection('users')
-    .doc(uid)
-    .collection('shoppingItems')
-    .add({ ...document, createdAt: FieldValue.serverTimestamp() });
+  const items = db.collection('users').doc(uid).collection('shoppingItems');
+  const fields = { ...document, createdAt: FieldValue.serverTimestamp() };
+  let ref;
+  if (body.key) {
+    ref = items.doc(`hive_${body.key}`);
+    const seen = await ref.get();
+    if (!seen.exists) await ref.set(fields);
+  } else {
+    ref = await items.add(fields);
+  }
 
   return { status: 200, body: { item: manualRow({ id: ref.id, ...document }) } };
 };
