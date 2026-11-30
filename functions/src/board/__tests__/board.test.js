@@ -223,6 +223,25 @@ describe('POST /shopping', () => {
     expect(db.__writes).toHaveLength(0);
   });
 
+  it('with a key, adds the item once however often it is sent', async () => {
+    const send = () =>
+      call(db, { method: 'POST', path: '/shopping', body: { name: 'Eggs', key: 'abcdef1234' } });
+    const first = await send();
+    const second = await send();
+
+    expect(first.status).toBe(200);
+    expect(first.body.item.id).toBe('item:hive_abcdef1234');
+    expect(second.body.item.id).toBe('item:hive_abcdef1234');
+    const writes = db.__writes.filter((w) => w.path.endsWith('/shoppingItems/hive_abcdef1234'));
+    expect(writes).toHaveLength(1);
+  });
+
+  it('refuses a malformed key with 400', async () => {
+    const result = await call(db, { method: 'POST', path: '/shopping', body: { name: 'Eggs', key: 'no' } });
+    expect(result.status).toBe(400);
+    expect(db.__writes).toHaveLength(0);
+  });
+
   it('refuses a body that is not JSON', async () => {
     const result = await call(db, { method: 'POST', path: '/shopping', body: 'name=Milk' });
     expect(result).toEqual({ status: 400, body: { error: 'Body must be a JSON object.' } });

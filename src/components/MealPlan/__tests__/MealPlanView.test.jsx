@@ -2,7 +2,7 @@
 // what happens to the kitchen when dinner gets ticked off.
 
 import React from 'react';
-import { act, fireEvent, waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 
 import MealPlanView, { weekRangeLabel, relativeWeekLabel } from '../MealPlanView';
 import {
@@ -541,7 +541,12 @@ describe('MealPlanView: leftovers, live', () => {
 
   it('takes finished leftovers out of the kitchen', async () => {
     await renderBoard({ inventory: [leftover] });
-    await userEvent.click(screen.getByRole('button', { name: 'Finished: Leftover Beef Chili' }));
+    // The leftover keeps until tomorrow, so it shows on more than one day: finish today's.
+    await userEvent.click(
+      within(screen.getByTestId(`day-card-${TODAY}`)).getByRole('button', {
+        name: 'Finished: Leftover Beef Chili',
+      })
+    );
     await waitFor(() => expect(fs.deleteDoc).toHaveBeenCalled());
     expect(fs.pathOf(fs.deleteDoc.mock.calls.at(-1)[0])).toBe(`${INVENTORY_PATH}/left-1`);
   });

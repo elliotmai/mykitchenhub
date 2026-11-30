@@ -44,6 +44,22 @@ export function metaImage(html) {
   return null;
 }
 
+/** og:description / description: where a reel or a post keeps its caption. */
+export function metaDescription(html) {
+  for (const name of ['og:description', 'twitter:description', 'description']) {
+    const esc = name.replace(/[:]/g, '\\:');
+    const a = html.match(
+      new RegExp(`<meta[^>]+(?:property|name)=["']${esc}["'][^>]*content=["']([^"']*)["']`, 'i')
+    );
+    const b = html.match(
+      new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${esc}["']`, 'i')
+    );
+    const hit = a?.[1] || b?.[1];
+    if (hit) return decode(hit).slice(0, 4000);
+  }
+  return '';
+}
+
 const titleOf = (html) => decode(html.match(/<title[^>]*>([^<]{1,200})<\/title>/i)?.[1] || '');
 
 const absolute = (value, base) => {
@@ -54,7 +70,7 @@ const absolute = (value, base) => {
   }
 };
 
-async function recipeFromUrl({ data }) {
+export async function recipeFromUrl({ data }) {
   let page;
   try {
     page = await publicFetch(data.url, {
@@ -75,7 +91,9 @@ async function recipeFromUrl({ data }) {
     pageUrl
   );
   if (!node) {
-    return { recipe: null, title: titleOf(html), imageUrl: image, pageUrl };
+    // No schema.org recipe (a reel, a TikTok, a post): its caption, for the
+    // caller to read a recipe out of.
+    return { recipe: null, title: titleOf(html), caption: metaDescription(html), imageUrl: image, pageUrl };
   }
   const raw = parseJsonLdRecipe(node, pageUrl);
   return {
