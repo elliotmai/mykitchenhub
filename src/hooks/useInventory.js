@@ -11,6 +11,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   query,
   orderBy,
   serverTimestamp,
@@ -25,6 +26,7 @@ import {
   resolveShelfLifeDays,
 } from '../utils/shelfLife';
 import { friendlyError } from '../utils/firebaseErrors';
+import { typedItemsCoveredBy } from '../utils/shoppingMatch';
 import {
   addBatch,
   batchSummary,
@@ -366,6 +368,40 @@ const useInventory = () => {
   // ---------------------------------------------------------------------------
   // Add item
   // ---------------------------------------------------------------------------
+  /**
+   * Tick off typed shopping items the new stock takes care of: buying yellow
+   * onions is the "onions" someone typed (src/utils/shoppingMatch.js, the
+   * same matching Hive's receipt route uses). Lines from the week's meals
+   * need nothing; the list subtracts the kitchen every time it is read.
+   *
+   * Best effort: the food is in the kitchen whatever happens here, so a
+   * failure is logged rather than turned into an error about the add.
+   * Returns the names it ticked off.
+   */
+  const tickTypedItems = useCallback(
+    async (names) => {
+      if (!user?.uid) return [];
+      try {
+        const snap = await getDocs(collection(db, 'users', user.uid, 'shoppingItems'));
+        const pending = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        const covered = typedItemsCoveredBy(names, pending);
+        await Promise.all(
+          covered.map((item) =>
+            updateDoc(doc(db, 'users', user.uid, 'shoppingItems', item.id), {
+              status: 'bought',
+              boughtAt: serverTimestamp(),
+            })
+          )
+        );
+        return covered.map((item) => item.name);
+      } catch (err) {
+        console.error('Error ticking off the shopping list:', err);
+        return [];
+      }
+    },
+    [user?.uid]
+  );
+
   const addItem = useCallback(
     async ({
       name,
@@ -426,13 +462,14 @@ const useInventory = () => {
           totalTimesPurchased: 1,
         });
 
-        return { success: true };
+        const ticked = await tickTypedItems([name.trim()]);
+        return { success: true, ticked };
       } catch (err) {
         console.error('Error adding inventory item:', err);
         return { success: false, error: friendlyError(err, { action: 'add that item' }) };
       }
     },
-    [user?.uid]
+    [user?.uid, tickTypedItems]
   );
 
   // ---------------------------------------------------------------------------
@@ -618,13 +655,14 @@ const useInventory = () => {
         if (note && !kept.includes(note)) patch.notes = kept ? `${kept}\n${note}` : note;
 
         await updateDoc(itemRef, patch);
-        return { success: true, restocked: true, item: existing };
+        const ticked = await tickTypedItems([existing.name]);
+        return { success: true, restocked: true, item: existing, ticked };
       } catch (err) {
         console.error('Error restocking inventory item:', err);
         return { success: false, error: friendlyError(err, { action: 'add to that item' }) };
       }
     },
-    [user?.uid, items]
+    [user?.uid, items, tickTypedItems]
   );
 
   // ---------------------------------------------------------------------------

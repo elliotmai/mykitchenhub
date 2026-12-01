@@ -33,6 +33,7 @@ const {
   ingredientCore,
   ingredientKey,
   largerUnit,
+  lineKey,
   measureKey,
 } = require('./ingredientMeasure');
 
@@ -41,35 +42,6 @@ const { makeFrom } = require('./homemade');
 const { ancestorsOf, canonicalKey, standInFor } = require('./ingredientOntology');
 
 const capitalizeFirst = (text) => (text ? text[0].toUpperCase() + text.slice(1) : text);
-
-/**
- * Units a kitchen counts produce and packets in. A bunch of parsley or a bag
- * of spinach covers the spoonful a recipe asks for, though neither converts to
- * cups.
- */
-const PACKAGE_UNITS = new Set([
-  'bunch',
-  'bunches',
-  'bushel',
-  'bushels',
-  'bag',
-  'bags',
-  'box',
-  'boxes',
-  'package',
-  'packages',
-  'pkg',
-  'head',
-  'heads',
-  'jar',
-  'jars',
-  'bottle',
-  'bottles',
-  'can',
-  'cans',
-  'container',
-  'containers',
-]);
 
 const indexStock = (inventoryItems) => {
   const byName = new Map();
@@ -138,12 +110,10 @@ const indexStock = (inventoryItems) => {
       else onHand += converted;
     });
 
-    // Some of it, counted in bunches or bags: enough for a recipe's spoonful.
-    const packaged =
-      onHand === 0 &&
-      otherUnits.some(
-        (entry) => entry.quantity > 0 && PACKAGE_UNITS.has(String(entry.unit).toLowerCase())
-      );
+    // Some of it in a measure that won't convert (a bunch, a bag, "2 cans"
+    // against "1½ cups"): the kitchen has it, so the list counts it as had
+    // rather than send someone out for more of what is on the shelf.
+    const packaged = onHand === 0 && otherUnits.some((entry) => entry.quantity > 0);
     return {
       onHand: Math.round(onHand * 100) / 100,
       otherUnits,
@@ -191,7 +161,7 @@ const buildShoppingList = (entries = [], inventoryItems = [], boughtKeys = []) =
   const needed = new Map();
   entries.filter(isUpcoming).forEach((entry) => {
     (entry.usesIngredients || []).forEach((ingredient) => {
-      const normalized = ingredientKey(ingredient.normalized || ingredient.name);
+      const normalized = lineKey(ingredient);
       // Nobody buys tap water, whatever the recipe says.
       if (!normalized || NEVER_BOUGHT.has(normalized)) return;
       const unit = canonicalUnit(ingredient.unit);

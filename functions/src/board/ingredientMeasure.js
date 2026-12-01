@@ -64,6 +64,68 @@ const TRAILING_NOTE =
   /\s+(?:for|to)\s+(?:serving|serve|garnish|garnishing|taste|drizzling|drizzle|dusting|frying|greasing)\b.*$/;
 
 /**
+ * Notes that follow the ingredient once a recipe's punctuation is gone: a
+ * stored `normalized` like "kosher salt plus more for pasta water" or "salt
+ * for the pasta water" has lost the comma that used to end the name.
+ */
+const TRAILING_EXTRA =
+  /\s+(?:plus\s+(?:more|extra|additional)\b|for\s+(?:the\s+)?(?:pasta\s+|cooking\s+|boiling\s+)?water\b|of\s+(?:your\s+)?choice\b|if\s+(?:needed|desired)\b|as\s+needed\b|optional\b|divided\b).*$/;
+
+/**
+ * Prep words that, once they appear after the ingredient, start a note rather
+ * than name a product: "onion chopped", "garlic cloves minced", "potatoes
+ * peeled and quartered", "vegetables diced carrots corn peas". The name is cut
+ * at the first one. Only past the first word, so "diced tomatoes" is still a
+ * tin of diced tomatoes.
+ */
+const TRAILING_PREP = new Set([
+  'chopped',
+  'minced',
+  'diced',
+  'sliced',
+  'cubed',
+  'peeled',
+  'quartered',
+  'halved',
+  'finely',
+  'roughly',
+  'coarsely',
+  'thinly',
+  'drained',
+  'rinsed',
+  'softened',
+  'melted',
+  'beaten',
+  'trimmed',
+  'julienned',
+  'torn',
+  'cut',
+  'divided',
+  'separated',
+  'cored',
+  'seeded',
+  'deveined',
+  'thawed',
+  'cooked',
+  'crumbled',
+  'zested',
+  'juiced',
+]);
+
+/** Products named for how they were prepped: "crushed tomatoes", "diced chilies". */
+const PREPPED_PRODUCT = /^(?:tomato|tomatoes|chile|chiles|chili|chilies|green chiles?)$/;
+
+/** Cut a name at the first prep word that follows the ingredient itself. */
+const cutTrailingPrep = (words) => {
+  for (let i = 1; i < words.length; i += 1) {
+    if (TRAILING_PREP.has(words[i]) && !PREPPED_PRODUCT.test(words.slice(i + 1).join(' '))) {
+      return words.slice(0, i);
+    }
+  }
+  return words;
+};
+
+/**
  * What to buy, without the prep notes: lower case, no parentheses, nothing
  * after the first comma ("steak, such as sirloin" → "steak"), no leading prep
  * words ("grated parmesan cheese" → "parmesan cheese").
@@ -102,7 +164,8 @@ const cleanIngredientName = (name) => {
   }
   // "fresh and chopped …" is rare enough; "and" left dangling at the front is not.
   if (words.length > 1 && (words[0] === 'and' || words[0] === 'or')) words = words.slice(1);
-  text = words.join(' ');
+  words = cutTrailingPrep(words);
+  text = words.join(' ').replace(TRAILING_EXTRA, '').trim();
 
   return text;
 };
@@ -162,6 +225,12 @@ const SAME_THING = {
   'extra lean ground beef': 'ground beef',
   'chicken cutlet': 'chicken breast',
   'chicken breast cutlet': 'chicken breast',
+  'bow tie pasta': 'bowtie pasta',
+  'bow-tie pasta': 'bowtie pasta',
+  'bow tie': 'bowtie pasta',
+  bowtie: 'bowtie pasta',
+  farfalle: 'bowtie pasta',
+  'farfalle pasta': 'bowtie pasta',
 };
 
 /**
@@ -176,6 +245,14 @@ const ingredientKey = (name) => {
   const key = words.join(' ');
   return SAME_THING[key] || key;
 };
+
+/**
+ * The key of one recipe line (`{ name, normalized }`). From the name first:
+ * a recipe's stored `normalized` has had its punctuation stripped, so
+ * "Salt, pepper, other seasonings of choice" arrives as one long phrase with
+ * nothing to say where the ingredient ends. The name still has its comma.
+ */
+const lineKey = (line) => ingredientKey(line?.name) || ingredientKey(line?.normalized);
 
 /**
  * The things an "or" ingredient could be bought as, each as an ingredient key:
@@ -227,6 +304,7 @@ const KIND_WORDS = new Set([
   'sharp',
   'mild',
   'extra-sharp',
+  'extra',
   'shredded',
   'grated',
   'block',
@@ -433,6 +511,7 @@ module.exports = {
   cleanIngredientName,
   singularize,
   ingredientKey,
+  lineKey,
   ingredientAlternatives,
   ingredientCore,
   canonicalUnit,

@@ -462,7 +462,7 @@ describe('useInventory.addItem', () => {
       response = await result.current.addItem(validItem);
     });
 
-    expect(response).toEqual({ success: true });
+    expect(response).toEqual({ success: true, ticked: [] });
     expect(fs.addDoc).toHaveBeenCalledTimes(1);
 
     const [ref, payload] = fs.addDoc.mock.calls[0];
@@ -473,6 +473,38 @@ describe('useInventory.addItem', () => {
     expect(payload.shelfLifeDays).toBe(SHELF_LIFE_DEFAULTS.fridge);
     expect(payload.source).toBe('manual');
     expect(payload.totalTimesPurchased).toBe(1);
+  });
+
+  it('ticks off a typed shopping item the new stock covers, by food not exact name', async () => {
+    const { result } = await renderInventory([]);
+    fs.getDocs.mockResolvedValueOnce(
+      fs.__querySnapshot([
+        fs.__doc('typed-onions', { name: 'Onions', normalized: 'onions', status: 'pending' }),
+        fs.__doc('typed-batteries', {
+          name: 'Batteries',
+          normalized: 'batteries',
+          status: 'pending',
+        }),
+        fs.__doc('typed-old', { name: 'onion', normalized: 'onion', status: 'bought' }),
+      ])
+    );
+
+    let response;
+    await act(async () => {
+      response = await result.current.addItem({
+        ...validItem,
+        name: 'Yellow onions',
+        locationType: 'pantry',
+      });
+    });
+
+    expect(response).toEqual({ success: true, ticked: ['Onions'] });
+    const ticks = fs.updateDoc.mock.calls.filter(([ref]) =>
+      fs.pathOf(ref).includes('shoppingItems')
+    );
+    expect(ticks).toHaveLength(1);
+    expect(fs.pathOf(ticks[0][0])).toBe(`users/${UID}/shoppingItems/typed-onions`);
+    expect(ticks[0][1]).toMatchObject({ status: 'bought' });
   });
 
   it('dates a new item from the ingredient, not just the location', async () => {

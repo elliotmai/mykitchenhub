@@ -100,6 +100,13 @@ export const IS_A = {
   'fresh mozzarella': 'mozzarella',
   'low-moisture mozzarella': 'mozzarella',
   'baby carrot': 'carrot',
+  // A recipe's "vegetables" (diced carrots, corn, peas) is met by any of them.
+  carrot: 'vegetable',
+  corn: 'vegetable',
+  pea: 'vegetable',
+  'green bean': 'vegetable',
+  broccoli: 'vegetable',
+  cauliflower: 'vegetable',
   'lacinato kale': 'kale',
   'curly kale': 'kale',
 };

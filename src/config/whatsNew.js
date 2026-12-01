@@ -14,6 +14,14 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.01.2',
+    date: 'December 2026',
+    items: [
+      '\u{1F6D2} The shopping list keeps up with your kitchen: once you put food away, meal ingredients you now have come off the list, even when the recipe calls them something else (onion and yellow onions, garlic cloves and minced garlic, kosher salt and salt).',
+      '\u{2705} Adding food to your kitchen ticks off anything you typed on the list for the same food, so buying yellow onions crosses off "onions".',
+    ],
+  },
+  {
     version: '2026.12.01.1',
     date: 'December 2026',
     items: [

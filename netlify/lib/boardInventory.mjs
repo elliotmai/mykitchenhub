@@ -24,10 +24,10 @@
  * the name alone wouldn't find it; `location` (a storage location's label or
  * a type: fridge, freezer, pantry) overrides where a new item goes.
  *
- * Typed shopping items for the same food are ticked off as bought, as their
- * checkbox does (functions/src/board/board.js tickItem). Lines the week's
- * meals put on the list need nothing: with the food in the kitchen the list
- * counts it as had.
+ * Typed shopping items for the same food (src/utils/shoppingMatch.js) are
+ * ticked off as bought, as their checkbox does (functions/src/board/board.js
+ * tickItem). Lines the week's meals put on the list need nothing: the list is
+ * worked out on every read, so with the food in the kitchen it counts as had.
  *
  * `key` makes a retry safe: new items get ids from it and a top-up records
  * it in the purchase, so the same key never adds the same line twice.
@@ -36,6 +36,7 @@ import { batchSummary, addBatch, itemBatches } from '../../src/utils/stockBatche
 import { defaultLocationFor, locationName, putAwayDefaults } from '../../src/utils/putAway.js';
 import { canonicalUnit, convertQuantity, ingredientKey } from '../../src/utils/ingredientMeasure.js';
 import { SHELF_LIFE_SOURCES, calcExpiresAt, resolveShelfLifeDays } from '../../src/utils/shelfLife.js';
+import { typedItemsCoveredBy } from '../../src/utils/shoppingMatch.js';
 
 const KEY = /^[A-Za-z0-9_-]{8,40}$/;
 const ID = /^[A-Za-z0-9_-]{1,80}$/;
@@ -145,18 +146,20 @@ export function planLine(line, { inventory = [], locations = [] } = {}) {
   return { action: 'new', quantity: line.quantity, unit: line.unit, location: locationName(location), locationId: location.id, locationType: location.type, note: '' };
 }
 
-/** Pending typed shopping items for the same food as any line. */
+/**
+ * Pending typed shopping items for the same food as any line: by the
+ * receipt's name or the inventory item it joins, matched the way the shopping
+ * list matches food (src/utils/shoppingMatch.js), so "yellow onions" ticks a
+ * typed "onions".
+ */
 export function shoppingMatches(lines, plans, manualItems = []) {
-  const keys = new Set();
+  const names = [];
   lines.forEach((line, n) => {
-    keys.add(ingredientKey(line.name));
+    names.push(line.name);
     const item = plans[n]?.item;
-    if (item) keys.add(ingredientKey(item.normalized || item.name));
+    if (item) names.push(item.normalized || item.name);
   });
-  keys.delete('');
-  return manualItems
-    .filter((s) => s && s.status !== 'bought' && keys.has(ingredientKey(s.normalized || s.name)))
-    .map((s) => ({ id: `item:${s.id}`, name: s.name }));
+  return typedItemsCoveredBy(names, manualItems).map((s) => ({ id: `item:${s.id}`, name: s.name }));
 }
 
 /** The line as the chatbot shows it. */

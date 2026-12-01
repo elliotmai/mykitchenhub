@@ -183,3 +183,25 @@ test('a location by label or type', () => {
   expect(locationFrom(locs, 'freezer').id).toBe('b');
   expect(locationFrom(locs, 'garage')).toBeNull();
 });
+
+test('a receipt line ticks typed items for the same food, not only the same name', async () => {
+  const db = fakeDb({
+    ...seed(),
+    [`${U}/shoppingItems/c`]: { name: 'Onions', normalized: 'onions', status: 'pending' },
+    [`${U}/shoppingItems/d`]: {
+      name: 'green onions',
+      normalized: 'green onions',
+      status: 'pending',
+    },
+  });
+  const out = await addInventory({
+    db,
+    uid: 'u',
+    body: { items: [{ name: 'Yellow onions', quantity: 3, unit: 'lb' }], key: 'onions1234' },
+    serverTimestamp: ts,
+  });
+  expect(out.status).toBe(200);
+  expect(out.body.shopping).toEqual([{ id: 'item:c', name: 'Onions' }]);
+  expect(db.docs.get(`${U}/shoppingItems/c`).status).toBe('bought');
+  expect(db.docs.get(`${U}/shoppingItems/d`).status).toBe('pending');
+});
