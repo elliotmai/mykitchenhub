@@ -369,7 +369,7 @@ const useInventory = () => {
   // Add item
   // ---------------------------------------------------------------------------
   /**
-   * Tick off typed shopping items the new stock takes care of: buying yellow
+   * Take typed shopping items the new stock takes care of off the list: buying yellow
    * onions is the "onions" someone typed (src/utils/shoppingMatch.js, the
    * same matching Hive's receipt route uses). Lines from the week's meals
    * need nothing; the list subtracts the kitchen every time it is read.
@@ -386,12 +386,10 @@ const useInventory = () => {
         const pending = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         const covered = typedItemsCoveredBy(names, pending);
         await Promise.all(
-          covered.map((item) =>
-            updateDoc(doc(db, 'users', user.uid, 'shoppingItems', item.id), {
-              status: 'bought',
-              boughtAt: serverTimestamp(),
-            })
-          )
+          // Off the list, not into the Cart: the Cart is "picked up, not yet
+          // put away", and this food is already in the kitchen. The same as
+          // "Add to kitchen" does with a typed line (usePutAway).
+          covered.map((item) => deleteDoc(doc(db, 'users', user.uid, 'shoppingItems', item.id)))
         );
         return covered.map((item) => item.name);
       } catch (err) {

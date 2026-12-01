@@ -24,9 +24,9 @@
  * the name alone wouldn't find it; `location` (a storage location's label or
  * a type: fridge, freezer, pantry) overrides where a new item goes.
  *
- * Typed shopping items for the same food (src/utils/shoppingMatch.js) are
- * ticked off as bought, as their checkbox does (functions/src/board/board.js
- * tickItem). Lines the week's meals put on the list need nothing: the list is
+ * Typed shopping items for the same food (src/utils/shoppingMatch.js) come
+ * off the list, as "Add to kitchen" takes them off in the app; ticking them
+ * as bought would park food that is already put away in the Cart. Lines the week's meals put on the list need nothing: the list is
  * worked out on every read, so with the food in the kitchen it counts as had.
  *
  * `key` makes a retry safe: new items get ids from it and a top-up records
@@ -292,10 +292,10 @@ export async function addInventory({ db, uid, body, serverTimestamp }) {
     : matched;
   for (const s of toTick) {
     // eslint-disable-next-line no-await-in-loop
-    await me
-      .collection('shoppingItems')
-      .doc(s.id.slice('item:'.length))
-      .update({ status: 'bought', boughtAt: serverTimestamp() });
+    // Off the list rather than ticked into the Cart, which holds what was
+    // picked up but not yet put away: this food is in the kitchen now, as
+    // the app's "Add to kitchen" treats a typed line (usePutAway).
+    await me.collection('shoppingItems').doc(s.id.slice('item:'.length)).delete();
   }
 
   return { status: 200, body: { lines: views, shopping: toTick, written } };
