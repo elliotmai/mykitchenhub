@@ -19,7 +19,9 @@ test.describe('navigation', () => {
     test(`renders ${path}`, async ({ authedPage: page }) => {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
 
-      await expect(page.getByText(heading).first()).toBeVisible();
+      // Visible text only: on a phone the sidebar stays in the DOM but hidden,
+      // and its label would otherwise be the first match for most routes.
+      await expect(page.getByText(heading).filter({ visible: true }).first()).toBeVisible();
       // The shared layout — and therefore the version label — is always present.
       await expect(page.locator('.app-footer__version')).toBeVisible();
     });
