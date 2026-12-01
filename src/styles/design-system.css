@@ -1,63 +1,81 @@
 /* ==========================================================================
    MyKitchenHub Design System
-   Muted Pastel Theme with Bootstrap 5.3.x
+   Kitchen garden theme with Bootstrap 5.3.x
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
    CSS Variables / Design Tokens
    -------------------------------------------------------------------------- */
+/* Direction (2026-12): "kitchen garden". One dominant herb green for
+   everything you act on, saffron for the one thing that is today, tomato for
+   what has gone off. Paper and ink are neutral, so food photos and the
+   freshness colours carry the warmth. Every text pairing below is >= 4.5:1. */
 :root {
-  /* Primary Colors - Muted Pastels */
-  --mkh-primary: #a8d5e2;
-  --mkh-primary-hover: #8fc5d6;
-  --mkh-primary-active: #76b5ca;
+  /* Primary: bay leaf green. White text on it is 7.6:1. */
+  --mkh-primary: #2f5d46;
+  --mkh-primary-hover: #264d3a;
+  --mkh-primary-active: #1e3f2f;
+  --mkh-primary-soft: #e4eee7;
+  --mkh-primary-ring: rgb(47 93 70 / 0.28);
 
-  --mkh-secondary: #b8d4b8;
-  --mkh-secondary-hover: #a3c9a3;
-  --mkh-secondary-active: #8ebe8e;
+  /* Secondary: a quiet surface button, not a second colour. */
+  --mkh-secondary: #eceae4;
+  --mkh-secondary-hover: #e2dfd7;
+  --mkh-secondary-active: #d7d3c9;
 
-  --mkh-accent: #f5c6aa;
-  --mkh-accent-hover: #f0b594;
-  --mkh-accent-active: #eba47e;
+  /* Accent: saffron. Only for "today" and the one thing to look at. */
+  --mkh-accent: #e3a43a;
+  --mkh-accent-hover: #d6962b;
+  --mkh-accent-active: #c4861f;
+  --mkh-accent-soft: #fbefd5;
 
-  /* Background Colors */
-  --mkh-bg-primary: #faf8f3;
+  /* Grounds */
+  --mkh-bg-primary: #f5f4ef;
   --mkh-bg-card: #ffffff;
-  --mkh-bg-hover: #f5f3ee;
+  --mkh-bg-hover: #efede7;
+  --mkh-bg-sunken: #ecebe5;
 
-  /* Text Colors */
-  --mkh-text-primary: #2c3e50;
-  --mkh-text-secondary: #7f8c8d;
-  --mkh-text-muted: #95a5a6;
+  /* Ink. Secondary text was #7f8c8d (3.2:1); these are 6.1:1 and 4.7:1. */
+  --mkh-text-primary: #1c2420;
+  --mkh-text-secondary: #535c56;
+  --mkh-text-muted: #66706a;
   --mkh-text-inverse: #ffffff;
 
-  /* Border & Dividers */
-  --mkh-border: #e0ded9;
-  --mkh-border-light: #eceae5;
+  /* Alpha borders adapt to any surface */
+  --mkh-border: rgb(28 36 32 / 0.13);
+  --mkh-border-light: rgb(28 36 32 / 0.08);
+  --mkh-border-strong: rgb(28 36 32 / 0.22);
 
-  /* State Colors */
-  --mkh-danger: #e8b4b8;
-  --mkh-danger-hover: #e09ea3;
-  --mkh-danger-text: #c0392b;
+  /* State colours: a strong text colour plus a soft wash for each */
+  --mkh-danger: #fbe4df;
+  --mkh-danger-hover: #f6d2ca;
+  --mkh-danger-text: #b23a24;
+  --mkh-danger-solid: #b23a24;
 
-  --mkh-warning: #f5c6aa;
-  --mkh-warning-text: #e67e22;
+  --mkh-warning: #fbefd5;
+  --mkh-warning-text: #85570a;
+  --mkh-warning-solid: #e3a43a;
 
-  --mkh-success: #b8d4b8;
-  --mkh-success-text: #27ae60;
+  --mkh-success: #e4eee7;
+  --mkh-success-text: #2a6a45;
+  --mkh-success-solid: #3f8a5f;
 
-  --mkh-info: #d4c5e2;
-  --mkh-info-text: #8e44ad;
+  --mkh-info: #e6eef3;
+  --mkh-info-text: #2c5872;
 
-  /* Expiration Status Colors */
-  --mkh-expiring-critical: #e8b4b8; /* 0-2 days */
-  --mkh-expiring-warning: #f5c6aa; /* 3-5 days */
-  --mkh-expiring-safe: #b8d4b8; /* 6+ days */
+  /* Freshness: used as a strip and a chip, never a full-card flood */
+  --mkh-expiring-critical: #b23a24; /* expired / today */
+  --mkh-expiring-warning: #d08a1c; /* within 5 days */
+  --mkh-expiring-safe: #3f8a5f; /* fine */
 
   /* Typography */
-  --mkh-font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mkh-font-family:
+    'Figtree Variable', 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --mkh-font-display:
+    'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Figtree Variable', -apple-system,
+    sans-serif;
 
-  --mkh-font-size-tiny: 0.75rem; /* 12px */
+  --mkh-font-size-tiny: 0.8125rem; /* 13px */
   --mkh-font-size-small: 0.875rem; /* 14px */
   --mkh-font-size-base: 1rem; /* 16px */
   --mkh-font-size-lg: 1.125rem; /* 18px */
@@ -68,39 +86,40 @@
   --mkh-font-weight-semibold: 600;
   --mkh-font-weight-bold: 700;
 
-  /* Heading Sizes */
-  --mkh-h1-size: 2.5rem; /* 40px */
-  --mkh-h2-size: 2rem; /* 32px */
-  --mkh-h3-size: 1.5rem; /* 24px */
-  --mkh-h4-size: 1.25rem; /* 20px */
-  --mkh-h5-size: 1.125rem; /* 18px */
-  --mkh-h6-size: 1rem; /* 16px */
+  /* Heading sizes */
+  --mkh-h1-size: 2.25rem;
+  --mkh-h2-size: 1.75rem;
+  --mkh-h3-size: 1.5rem;
+  --mkh-h4-size: 1.25rem;
+  --mkh-h5-size: 1.0625rem;
+  --mkh-h6-size: 1rem;
 
   /* Spacing */
-  --mkh-spacing-xs: 0.25rem; /* 4px */
-  --mkh-spacing-sm: 0.5rem; /* 8px */
-  --mkh-spacing-md: 1rem; /* 16px */
-  --mkh-spacing-lg: 1.5rem; /* 24px */
-  --mkh-spacing-xl: 2rem; /* 32px */
-  --mkh-spacing-2xl: 3rem; /* 48px */
+  --mkh-spacing-xs: 0.25rem;
+  --mkh-spacing-sm: 0.5rem;
+  --mkh-spacing-md: 1rem;
+  --mkh-spacing-lg: 1.5rem;
+  --mkh-spacing-xl: 2rem;
+  --mkh-spacing-2xl: 3rem;
 
-  /* Border Radius */
-  --mkh-radius-sm: 0.375rem; /* 6px */
-  --mkh-radius-md: 0.5rem; /* 8px */
-  --mkh-radius-lg: 0.75rem; /* 12px */
-  --mkh-radius-xl: 1rem; /* 16px */
+  /* Radius: cards 14, controls 10, chips 8 */
+  --mkh-radius-sm: 0.5rem;
+  --mkh-radius-md: 0.625rem;
+  --mkh-radius-lg: 0.875rem;
+  --mkh-radius-xl: 1.125rem;
   --mkh-radius-full: 9999px;
 
-  /* Shadows */
-  --mkh-shadow-sm: 0 1px 2px rgba(44, 62, 80, 0.05);
-  --mkh-shadow-md: 0 4px 6px rgba(44, 62, 80, 0.07);
-  --mkh-shadow-lg: 0 10px 15px rgba(44, 62, 80, 0.1);
-  --mkh-shadow-xl: 0 20px 25px rgba(44, 62, 80, 0.15);
+  /* Layered shadows, low and close */
+  --mkh-shadow-sm: 0 1px 1px rgb(28 36 32 / 0.04), 0 1px 3px rgb(28 36 32 / 0.05);
+  --mkh-shadow-md: 0 1px 2px rgb(28 36 32 / 0.05), 0 4px 10px rgb(28 36 32 / 0.06);
+  --mkh-shadow-lg: 0 2px 4px rgb(28 36 32 / 0.05), 0 10px 24px rgb(28 36 32 / 0.09);
+  --mkh-shadow-xl: 0 4px 8px rgb(28 36 32 / 0.06), 0 24px 48px rgb(28 36 32 / 0.14);
 
-  /* Transitions */
-  --mkh-transition-fast: 150ms ease;
-  --mkh-transition-base: 200ms ease;
-  --mkh-transition-slow: 300ms ease;
+  /* Motion: strong ease-out, short */
+  --mkh-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --mkh-transition-fast: 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  --mkh-transition-base: 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  --mkh-transition-slow: 280ms cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Z-Index Scale */
   --mkh-z-dropdown: 1000;
@@ -182,11 +201,13 @@ h6,
 .h4,
 .h5,
 .h6 {
-  font-family: var(--mkh-font-family);
+  font-family: var(--mkh-font-display);
   font-weight: var(--mkh-font-weight-bold);
-  line-height: 1.3;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
   color: var(--mkh-text-primary);
   margin-bottom: var(--mkh-spacing-md);
+  text-wrap: balance;
 }
 
 h1,
@@ -287,94 +308,155 @@ a:hover {
 }
 
 /* --------------------------------------------------------------------------
-   Buttons - Custom MyKitchenHub Styles
+   Buttons
    -------------------------------------------------------------------------- */
 .btn {
   font-family: var(--mkh-font-family);
-  font-weight: var(--mkh-font-weight-medium);
+  font-weight: var(--mkh-font-weight-semibold);
   border-radius: var(--mkh-radius-md);
   padding: 0.5rem 1rem;
-  transition: all var(--mkh-transition-fast);
-  border: none;
+  border: 1px solid transparent;
+  transition:
+    background-color var(--mkh-transition-fast),
+    border-color var(--mkh-transition-fast),
+    color var(--mkh-transition-fast),
+    transform 120ms var(--mkh-ease-out);
 }
 
-.btn:focus {
-  box-shadow: 0 0 0 3px rgba(168, 213, 226, 0.4);
+.btn:active {
+  transform: scale(0.97);
 }
 
-/* Primary Button */
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--mkh-primary-ring);
+}
+
 .btn-primary {
   background-color: var(--mkh-primary);
-  color: var(--mkh-text-primary);
+  border-color: var(--mkh-primary);
+  color: var(--mkh-text-inverse);
 }
 
-.btn-primary:hover {
+.btn-primary:hover,
+.btn-primary:focus-visible {
   background-color: var(--mkh-primary-hover);
-  color: var(--mkh-text-primary);
+  border-color: var(--mkh-primary-hover);
+  color: var(--mkh-text-inverse);
 }
 
-.btn-primary:active {
-  background-color: var(--mkh-primary-active);
+.btn-primary:active,
+.btn-primary.active {
+  background-color: var(--mkh-primary-active) !important;
+  border-color: var(--mkh-primary-active) !important;
+  color: var(--mkh-text-inverse) !important;
 }
 
-/* Secondary Button */
-.btn-secondary {
+.btn-primary:disabled,
+.btn-primary.disabled {
+  background-color: var(--mkh-primary);
+  border-color: var(--mkh-primary);
+  color: var(--mkh-text-inverse);
+  opacity: 0.5;
+}
+
+.btn-secondary,
+.btn-light {
   background-color: var(--mkh-secondary);
+  border-color: transparent;
   color: var(--mkh-text-primary);
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover,
+.btn-light:hover {
   background-color: var(--mkh-secondary-hover);
+  border-color: transparent;
   color: var(--mkh-text-primary);
 }
 
-/* Success Button */
 .btn-success {
-  background-color: var(--mkh-success);
-  color: var(--mkh-text-primary);
+  background-color: var(--mkh-success-solid);
+  border-color: var(--mkh-success-solid);
+  color: var(--mkh-text-inverse);
 }
 
 .btn-success:hover {
-  background-color: var(--mkh-secondary-hover);
+  background-color: var(--mkh-success-text);
+  border-color: var(--mkh-success-text);
+  color: var(--mkh-text-inverse);
 }
 
-/* Danger Button */
 .btn-danger {
-  background-color: var(--mkh-danger);
-  color: var(--mkh-text-primary);
+  background-color: var(--mkh-danger-solid);
+  border-color: var(--mkh-danger-solid);
+  color: var(--mkh-text-inverse);
 }
 
 .btn-danger:hover {
-  background-color: var(--mkh-danger-hover);
+  background-color: #9a3020;
+  border-color: #9a3020;
+  color: var(--mkh-text-inverse);
 }
 
-/* Warning Button */
 .btn-warning {
-  background-color: var(--mkh-warning);
+  background-color: var(--mkh-accent);
+  border-color: var(--mkh-accent);
   color: var(--mkh-text-primary);
 }
 
 .btn-warning:hover {
   background-color: var(--mkh-accent-hover);
+  border-color: var(--mkh-accent-hover);
+  color: var(--mkh-text-primary);
 }
 
-/* Info Button */
 .btn-info {
   background-color: var(--mkh-info);
+  color: var(--mkh-info-text);
+}
+
+.btn-outline-primary,
+.btn-outline-secondary {
+  border: 1px solid var(--mkh-border-strong);
+  color: var(--mkh-text-primary);
+  background-color: var(--mkh-bg-card);
+}
+
+.btn-outline-primary:hover,
+.btn-outline-secondary:hover {
+  background-color: var(--mkh-bg-hover);
+  border-color: var(--mkh-border-strong);
   color: var(--mkh-text-primary);
 }
 
-/* Outline Buttons */
-.btn-outline-primary {
-  border: 2px solid var(--mkh-primary);
-  color: var(--mkh-text-primary);
-  background-color: transparent;
+.btn-outline-primary.active,
+.btn-outline-secondary.active,
+.btn-check:checked + .btn-outline-primary,
+.btn-check:checked + .btn-outline-secondary {
+  background-color: var(--mkh-primary-soft) !important;
+  border-color: var(--mkh-primary) !important;
+  color: var(--mkh-primary-active) !important;
 }
 
-.btn-outline-primary:hover {
-  background-color: var(--mkh-primary);
-  border-color: var(--mkh-primary);
-  color: var(--mkh-text-primary);
+.btn-outline-danger {
+  border: 1px solid rgb(178 58 36 / 0.35);
+  color: var(--mkh-danger-text);
+  background-color: var(--mkh-bg-card);
+}
+
+.btn-outline-danger:hover {
+  background-color: var(--mkh-danger);
+  border-color: rgb(178 58 36 / 0.5);
+  color: var(--mkh-danger-text);
+}
+
+.btn-link {
+  color: var(--mkh-primary);
+  font-weight: var(--mkh-font-weight-semibold);
+}
+
+.btn-link:hover {
+  color: var(--mkh-primary-active);
 }
 
 /* --------------------------------------------------------------------------
@@ -403,7 +485,7 @@ a:hover {
 .form-control:focus,
 .form-select:focus {
   border-color: var(--mkh-primary);
-  box-shadow: 0 0 0 3px rgba(168, 213, 226, 0.3);
+  box-shadow: 0 0 0 3px var(--mkh-primary-ring);
   outline: none;
 }
 
@@ -418,76 +500,78 @@ a:hover {
 }
 
 /* --------------------------------------------------------------------------
-   Badges
+   Badges: soft wash + strong text, so the label is always readable
    -------------------------------------------------------------------------- */
 .badge {
-  font-weight: var(--mkh-font-weight-medium);
-  padding: 0.35em 0.65em;
-  border-radius: var(--mkh-radius-full);
+  font-weight: var(--mkh-font-weight-semibold);
+  padding: 0.3em 0.6em;
+  border-radius: var(--mkh-radius-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .badge.bg-primary {
   background-color: var(--mkh-primary) !important;
-  color: var(--mkh-text-primary);
+  color: var(--mkh-text-inverse);
 }
 
-.badge.bg-secondary {
-  background-color: var(--mkh-secondary) !important;
-  color: var(--mkh-text-primary);
+.badge.bg-secondary,
+.badge.bg-light {
+  background-color: var(--mkh-bg-sunken) !important;
+  color: var(--mkh-text-primary) !important;
 }
 
 .badge.bg-danger {
   background-color: var(--mkh-danger) !important;
-  color: var(--mkh-text-primary);
+  color: var(--mkh-danger-text);
 }
 
 .badge.bg-warning {
   background-color: var(--mkh-warning) !important;
-  color: var(--mkh-text-primary);
+  color: var(--mkh-warning-text) !important;
 }
 
 .badge.bg-success {
   background-color: var(--mkh-success) !important;
-  color: var(--mkh-text-primary);
+  color: var(--mkh-success-text);
 }
 
 .badge.bg-info {
   background-color: var(--mkh-info) !important;
-  color: var(--mkh-text-primary);
+  color: var(--mkh-info-text) !important;
 }
 
 /* --------------------------------------------------------------------------
    Alerts
    -------------------------------------------------------------------------- */
 .alert {
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--mkh-radius-lg);
   padding: var(--mkh-spacing-md) var(--mkh-spacing-lg);
 }
 
-.alert-primary {
-  background-color: var(--mkh-primary);
-  color: var(--mkh-text-primary);
-}
-
+.alert-primary,
 .alert-success {
   background-color: var(--mkh-success);
-  color: var(--mkh-text-primary);
+  border-color: rgb(47 93 70 / 0.15);
+  color: var(--mkh-success-text);
 }
 
 .alert-danger {
   background-color: var(--mkh-danger);
-  color: var(--mkh-text-primary);
+  border-color: rgb(178 58 36 / 0.18);
+  color: var(--mkh-danger-text);
 }
 
 .alert-warning {
   background-color: var(--mkh-warning);
-  color: var(--mkh-text-primary);
+  border-color: rgb(133 87 10 / 0.18);
+  color: var(--mkh-warning-text);
 }
 
 .alert-info {
   background-color: var(--mkh-info);
-  color: var(--mkh-text-primary);
+  border-color: rgb(44 88 114 / 0.15);
+  color: var(--mkh-info-text);
 }
 
 /* --------------------------------------------------------------------------
@@ -613,19 +697,24 @@ a:hover {
 /* --------------------------------------------------------------------------
    Expiration Status Utilities
    -------------------------------------------------------------------------- */
+/* Freshness is a strip down the card's edge plus a labelled chip, not a
+   flooded card: a whole fridge of pink and peach cards hid which one was
+   actually off, and the washed colours were too faint to read at a glance. */
 .expiration-critical {
-  background-color: var(--mkh-expiring-critical) !important;
-  border-left: 4px solid var(--mkh-danger-text);
+  box-shadow:
+    inset 4px 0 0 var(--mkh-expiring-critical),
+    var(--mkh-shadow-sm) !important;
 }
 
 .expiration-warning {
-  background-color: var(--mkh-expiring-warning) !important;
-  border-left: 4px solid var(--mkh-warning-text);
+  box-shadow:
+    inset 4px 0 0 var(--mkh-expiring-warning),
+    var(--mkh-shadow-sm) !important;
 }
 
+/* Fine food carries no strip, so the two that do stand out. */
 .expiration-safe {
-  background-color: var(--mkh-expiring-safe) !important;
-  border-left: 4px solid var(--mkh-success-text);
+  box-shadow: var(--mkh-shadow-sm) !important;
 }
 
 /* --------------------------------------------------------------------------
@@ -756,4 +845,160 @@ a:hover {
     box-shadow: none;
     border: 1px solid #ddd;
   }
+}
+
+/* --------------------------------------------------------------------------
+   Bootstrap controls that otherwise fall back to Bootstrap's own blue
+   -------------------------------------------------------------------------- */
+:root {
+  --bs-link-color: var(--mkh-primary);
+  --bs-link-color-rgb: 47, 93, 70;
+  --bs-link-hover-color: var(--mkh-primary-active);
+  --bs-primary-rgb: 47, 93, 70;
+  --bs-focus-ring-color: var(--mkh-primary-ring);
+  --bs-secondary-color: var(--mkh-text-secondary);
+}
+
+.form-check-input:checked {
+  background-color: var(--mkh-primary);
+  border-color: var(--mkh-primary);
+}
+
+.form-check-input:focus {
+  border-color: var(--mkh-primary);
+  box-shadow: 0 0 0 3px var(--mkh-primary-ring);
+}
+
+.form-switch .form-check-input:focus {
+  --bs-form-switch-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%232f5d46'/%3e%3c/svg%3e");
+}
+
+.nav-pills .nav-link.active,
+.nav-pills .show > .nav-link {
+  background-color: var(--mkh-primary);
+  color: var(--mkh-text-inverse);
+}
+
+.progress {
+  background-color: var(--mkh-bg-sunken);
+}
+
+.progress-bar {
+  background-color: var(--mkh-primary);
+}
+
+.dropdown-item.active,
+.dropdown-item:active {
+  background-color: var(--mkh-primary-soft);
+  color: var(--mkh-primary-active);
+}
+
+.list-group-item.active {
+  background-color: var(--mkh-primary);
+  border-color: var(--mkh-primary);
+}
+
+.page-link {
+  color: var(--mkh-primary);
+}
+
+/* Numbers that sit in columns or count things line up */
+.badge,
+.mkh-num,
+table td {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: rgb(227 164 58 / 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   Page header: title on the left, actions on the right; on a phone the
+   actions wrap under the title instead of squeezing it.
+   -------------------------------------------------------------------------- */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: var(--mkh-spacing-lg);
+}
+
+.page-header h1,
+h1.h3 {
+  font-size: clamp(1.625rem, 3vw + 0.75rem, 2.125rem);
+}
+
+.page-header__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (max-width: 575.98px) {
+  .page-header__actions {
+    width: 100%;
+  }
+
+  .page-header__actions > .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+/* Tabs: an underline for the current one, not a box */
+.nav-tabs {
+  border-bottom: 1px solid var(--mkh-border) !important;
+  gap: 0.25rem;
+}
+
+.nav-tabs .nav-link {
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  padding: 0.625rem 0.75rem;
+  font-weight: var(--mkh-font-weight-medium);
+}
+
+.nav-tabs .nav-link.active {
+  border-bottom-color: var(--mkh-primary);
+  color: var(--mkh-text-primary);
+  font-weight: var(--mkh-font-weight-semibold);
+}
+
+/* Location tabs scroll sideways on a phone; no scrollbar strip under them */
+.nav-tabs.overflow-auto {
+  scrollbar-width: none;
+}
+
+/* A rarely used tool next to the main actions: text, not a button shape. */
+.page-header__quiet.btn {
+  color: var(--mkh-text-secondary);
+  font-weight: var(--mkh-font-weight-medium);
+  white-space: nowrap;
+}
+
+.page-header__quiet.btn:hover {
+  color: var(--mkh-text-primary);
+}
+
+@media (max-width: 575.98px) {
+  .page-header__actions > .page-header__quiet.btn {
+    flex: 0 0 auto;
+  }
+}
+
+.page-header__quiet.btn {
+  text-decoration: none;
 }

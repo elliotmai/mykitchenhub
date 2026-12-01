@@ -42,7 +42,7 @@ test.describe('inventory', () => {
     const badge = (label) => page.locator('.card .badge').filter({ hasText: label });
 
     await expect(badge('Expired').first()).toBeVisible();
-    await expect(badge('Critical').first()).toBeVisible();
+    await expect(badge('Use today').first()).toBeVisible();
     await expect(badge('Fresh').first()).toBeVisible();
   });
 

@@ -120,7 +120,6 @@ it('says so when the timers cannot be loaded', async () => {
 
 it('starts a typed-in or quick timer from the tray, and stops a running one after asking', async () => {
   backend.listTimers.mockResolvedValue([row('Rice', 300)]);
-  jest.spyOn(window, 'confirm').mockReturnValue(true);
   renderAt(NOW);
   fireEvent.click(await screen.findByRole('button', { name: 'Start a timer' }));
   fireEvent.change(screen.getByLabelText('Timer name'), { target: { value: 'Tea' } });
@@ -137,6 +136,7 @@ it('starts a typed-in or quick timer from the tray, and stops a running one afte
   await waitFor(() => expect(backend.addTimer).toHaveBeenCalledTimes(2));
 
   fireEvent.click(screen.getByRole('button', { name: /Rice, 5:00 left/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Stop timer' }));
   await waitFor(() => expect(backend.removeTimer).toHaveBeenCalledWith('Rice'));
 });
 

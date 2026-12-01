@@ -4,7 +4,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { Row, Col, Form, Nav, Spinner, Alert, Button, Badge, InputGroup } from 'react-bootstrap';
-import { Search, Plus, Package, X } from 'lucide-react';
+import { Search, Plus, Package, Upload, X } from 'lucide-react';
 import ItemCard from './ItemCard';
 
 const ALL_TAB = '__all__';
@@ -24,6 +24,7 @@ const EXPIRY_FILTERS = [
  * @param {array}    locations   - All storage locations from useStorageLocations
  * @param {boolean}  loading     - True while data is loading
  * @param {function} onAdd       - () => void — opens AddItemModal
+ * @param {function} onImport    - () => void, opens the CSV importer (optional)
  * @param {function} onEdit      - (item) => void
  * @param {function} onDelete    - (item) => void
  * @param {function} onUpdateAmount - async (item, quantity) => result, how much is left now
@@ -33,6 +34,7 @@ const InventoryList = ({
   locations = [],
   loading,
   onAdd,
+  onImport,
   onEdit,
   onDelete,
   onUpdateAmount,
@@ -125,7 +127,7 @@ const InventoryList = ({
   return (
     <div className="inventory-list">
       {/* ── Page header ── */}
-      <div className="d-flex justify-content-between align-items-center mb-3">
+      <div className="page-header">
         <div>
           <h1 className="h3 mb-0">Inventory</h1>
           <small className="text-muted">
@@ -133,10 +135,22 @@ const InventoryList = ({
             {locations.length !== 1 ? 's' : ''}
           </small>
         </div>
-        <Button variant="primary" className="d-flex align-items-center gap-2" onClick={onAdd}>
-          <Plus size={18} />
-          Add Item
-        </Button>
+        <div className="page-header__actions">
+          {onImport ? (
+            <Button
+              variant="outline-secondary"
+              className="d-flex align-items-center gap-2"
+              onClick={onImport}
+            >
+              <Upload size={16} aria-hidden="true" />
+              Import CSV
+            </Button>
+          ) : null}
+          <Button variant="primary" className="d-flex align-items-center gap-2" onClick={onAdd}>
+            <Plus size={18} aria-hidden="true" />
+            Add Item
+          </Button>
+        </div>
       </div>
 
       {/* ── No locations warning ── */}

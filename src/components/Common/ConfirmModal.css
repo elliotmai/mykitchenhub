@@ -72,7 +72,7 @@
 }
 
 .confirm-modal__icon--question {
-  background-color: var(--mkh-primary);
+  background-color: var(--mkh-primary-soft);
   color: var(--mkh-primary-active);
 }
 
@@ -126,21 +126,22 @@
 
 /* Danger confirm button */
 .confirm-modal__btn--confirm.btn-danger {
-  background-color: var(--mkh-danger);
-  border-color: var(--mkh-danger);
-  color: var(--mkh-danger-text);
+  background-color: var(--mkh-danger-solid);
+  border-color: var(--mkh-danger-solid);
+  color: #fff;
 }
 
 .confirm-modal__btn--confirm.btn-danger:hover {
-  background-color: var(--mkh-danger-hover);
-  border-color: var(--mkh-danger-hover);
+  background-color: #9a3020;
+  border-color: #9a3020;
+  color: #fff;
 }
 
 /* Warning confirm button */
 .confirm-modal__btn--confirm.btn-warning {
-  background-color: var(--mkh-warning);
-  border-color: var(--mkh-warning);
-  color: var(--mkh-warning-text);
+  background-color: var(--mkh-accent);
+  border-color: var(--mkh-accent);
+  color: var(--mkh-text-primary);
 }
 
 .confirm-modal__btn--confirm.btn-warning:hover {

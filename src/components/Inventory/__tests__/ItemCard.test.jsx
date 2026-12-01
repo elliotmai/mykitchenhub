@@ -51,7 +51,7 @@ describe('ItemCard content', () => {
 describe('ItemCard expiration colour-coding', () => {
   it.each([
     ['Expired', -1],
-    ['Critical', 1],
+    ['Use today', 1],
     ['Soon', 4],
     ['Fresh', 60],
   ])('badges an item as %s when it expires in %i days', (label, days) => {

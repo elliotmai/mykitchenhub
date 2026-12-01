@@ -8,7 +8,7 @@
 import React from 'react';
 import { Card, Badge } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CheckCircle2, ArrowRight } from 'lucide-react';
+import { CheckCircle2, ArrowRight } from 'lucide-react';
 import { getExpirationStatus, getExpirationLabel } from '../../hooks/useInventory';
 
 /** Urgent means expired or within the two-day critical window. */
@@ -71,10 +71,7 @@ const UrgentAlerts = ({ items = [], loading = false, max = 5 }) => {
   return (
     <Card className="h-100 urgent-alerts">
       <Card.Header className="bg-transparent d-flex align-items-center justify-content-between">
-        <h5 className="mb-0 d-flex align-items-center">
-          <AlertTriangle size={18} className="me-2 text-warning" aria-hidden="true" />
-          Urgent Alerts
-        </h5>
+        <h2 className="dashboard-section-title mb-0">Use these first</h2>
         {totalUrgent > 0 ? (
           <Badge bg="danger" className="urgent-alerts__count">
             {totalUrgent}
@@ -99,10 +96,9 @@ const UrgentAlerts = ({ items = [], loading = false, max = 5 }) => {
                   key={alert.id}
                   className={`urgent-alert ${STATUS_META[alert.status].className}`}
                 >
-                  <AlertTriangle size={16} className="urgent-alert__icon" aria-hidden="true" />
                   <span className="urgent-alert__name">{alert.name}</span>
-                  <span className="urgent-alert__status">{alert.statusLabel}</span>
                   <span className="urgent-alert__detail">{alert.detail}</span>
+                  <span className="urgent-alert__status">{alert.statusLabel}</span>
                 </li>
               ))}
             </ul>

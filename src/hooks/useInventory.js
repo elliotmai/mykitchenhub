@@ -219,17 +219,17 @@ export const EXPIRATION_LEVELS = {
     rank: 0,
     cardClass: 'expiration-critical',
     variant: 'danger',
-    background: 'var(--mkh-expiring-critical)',
+    background: 'var(--mkh-danger)',
     foreground: 'var(--mkh-danger-text)',
     warning: 'Past its date — check it before you cook with it.',
   },
   critical: {
     status: 'critical',
-    label: 'Critical',
+    label: 'Use today',
     rank: 1,
     cardClass: 'expiration-critical',
     variant: 'danger',
-    background: 'var(--mkh-expiring-critical)',
+    background: 'var(--mkh-danger)',
     foreground: 'var(--mkh-danger-text)',
     warning: 'Use it in the next day or two, or move it to the freezer.',
   },
@@ -239,7 +239,7 @@ export const EXPIRATION_LEVELS = {
     rank: 2,
     cardClass: 'expiration-warning',
     variant: 'warning',
-    background: 'var(--mkh-expiring-warning)',
+    background: 'var(--mkh-warning)',
     foreground: 'var(--mkh-warning-text)',
     warning: 'Plan a meal around this one this week.',
   },
@@ -249,7 +249,7 @@ export const EXPIRATION_LEVELS = {
     rank: 3,
     cardClass: 'expiration-safe',
     variant: 'success',
-    background: 'var(--mkh-expiring-safe)',
+    background: 'var(--mkh-success)',
     foreground: 'var(--mkh-success-text)',
     warning: null,
   },
@@ -265,7 +265,7 @@ export const getExpirationBadgeStyle = (expiresAt) => {
   return {
     background: level.background,
     color: level.foreground,
-    border: `1px solid ${level.foreground}`,
+    border: '1px solid transparent',
   };
 };
 

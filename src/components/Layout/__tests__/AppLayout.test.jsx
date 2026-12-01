@@ -53,8 +53,8 @@ describe('AppLayout alert count', () => {
   it('badges the bell with how much food is about to go off', async () => {
     await renderLayout({ items: KITCHEN_WITH_TWO_URGENT });
 
-    const bell = screen.getByRole('button', { name: 'View notifications' });
-    expect(await within(bell).findByText('2')).toBeInTheDocument();
+    const bell = await screen.findByRole('button', { name: /2 items going off/i });
+    expect(within(bell).getByText('2')).toBeInTheDocument();
   });
 
   it('tells the sidebar the same number', async () => {
@@ -63,20 +63,12 @@ describe('AppLayout alert count', () => {
     expect(await screen.findByText(/2 items expiring soon/i)).toBeInTheDocument();
   });
 
-  it('badges the bottom bar too, so a phone sees it without opening anything', async () => {
-    await renderLayout({ items: KITCHEN_WITH_TWO_URGENT });
-
-    const bar = screen.getByRole('navigation', { name: 'Primary' });
-    const alerts = within(bar).getByRole('link', { name: 'Alerts' });
-    expect(await within(alerts).findByText('2')).toBeInTheDocument();
-  });
-
   it('shows no badge at all when nothing is going off', async () => {
     await renderLayout({
       items: [makeItem({ id: 'c', name: 'Rice', expiresAt: daysFromNow(300) })],
     });
 
-    const bell = screen.getByRole('button', { name: 'View notifications' });
+    const bell = screen.getByRole('button', { name: 'Waste alerts' });
     expect(within(bell).queryByText(/\d/)).not.toBeInTheDocument();
     expect(screen.queryByText(/expiring soon/i)).not.toBeInTheDocument();
   });

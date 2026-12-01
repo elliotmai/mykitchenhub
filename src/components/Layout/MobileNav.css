@@ -13,7 +13,9 @@
   /* Above the home indicator on a notched phone. src/pwa-safe-area.css sets
      the fallback for browsers without env(). */
   padding-bottom: var(--safe-bottom);
-  box-shadow: 0 -1px 3px rgb(0 0 0 / 8%);
+  box-shadow:
+    0 -1px 0 rgb(28 36 32 / 4%),
+    0 -6px 16px rgb(28 36 32 / 5%);
 }
 
 /* Desktop keeps the permanent sidebar; a second copy of the same links there
@@ -59,21 +61,40 @@
   transition: color var(--mkh-transition-fast);
 }
 
-.mobile-nav__link:hover,
+.mobile-nav__link:hover {
+  color: var(--mkh-text-primary);
+}
+
 .mobile-nav__link:focus-visible {
-  color: var(--mkh-primary);
+  outline: 2px solid var(--mkh-primary);
+  outline-offset: -4px;
+  border-radius: var(--mkh-radius-md);
 }
 
 .mobile-nav__link--active {
-  color: var(--mkh-primary);
+  color: var(--mkh-primary-active);
   font-weight: var(--mkh-font-weight-semibold);
 }
 
+/* The lit tab gets a soft green lozenge behind its icon, so "where am I" does
+   not rest on colour alone. */
 .mobile-nav__icon-wrap {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
+  width: 52px;
+  height: 30px;
+  border-radius: 15px;
+  transition: background-color 180ms var(--mkh-ease-out);
+}
+
+.mobile-nav__link--active .mobile-nav__icon-wrap {
+  background-color: var(--mkh-primary-soft);
+}
+
+.mobile-nav__link:active .mobile-nav__icon-wrap {
+  transform: scale(0.94);
 }
 
 .mobile-nav__label {
@@ -94,7 +115,7 @@
   min-width: 16px;
   padding: 0 4px;
   border-radius: var(--mkh-radius-full);
-  background-color: var(--mkh-danger-text);
+  background-color: var(--mkh-danger-solid);
   color: #fff;
   font-size: 10px;
   font-weight: var(--mkh-font-weight-semibold);

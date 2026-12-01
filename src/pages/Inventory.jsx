@@ -5,8 +5,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, Button } from 'react-bootstrap';
-import { Upload } from 'lucide-react';
+import { Alert } from 'react-bootstrap';
 
 import useInventory from '../hooks/useInventory';
 import useStorageLocations from '../hooks/useStorageLocations';
@@ -161,19 +160,6 @@ const Inventory = () => {
         </Alert>
       )}
 
-      {/* Bulk import */}
-      <div className="d-flex justify-content-end mb-2">
-        <Button
-          variant="outline-primary"
-          size="sm"
-          className="d-flex align-items-center gap-2"
-          onClick={() => setShowImportModal(true)}
-        >
-          <Upload size={16} />
-          Import CSV
-        </Button>
-      </div>
-
       {/* Main list */}
       <InventoryList
         items={items}
@@ -183,6 +169,7 @@ const Inventory = () => {
         onEdit={handleOpenEdit}
         onDelete={handleOpenDelete}
         onUpdateAmount={handleUpdateAmount}
+        onImport={() => setShowImportModal(true)}
       />
 
       {/* Add / Edit modal */}

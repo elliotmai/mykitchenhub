@@ -66,9 +66,10 @@ const AppLayout = () => {
       </main>
 
       {/* Bottom tab bar — phones only, hidden above the sidebar breakpoint.
-          The four pages a cook moves between are one tap away; "More" opens
-          the same drawer the hamburger does. */}
-      <MobileNav onOpenMore={toggleSidebar} alertCount={alertCount} />
+          The five pages a cook moves between are one tap away; the header's
+          menu button opens the drawer for the rest, and its bell carries the
+          count of food going off. */}
+      <MobileNav />
 
       {/* Accumulating "What's New" popup */}
       <WhatsNew />

@@ -3,7 +3,7 @@
 // quantity, location, and edit/delete controls.
 
 import React, { useState } from 'react';
-import { Card, Badge, Button, Form } from 'react-bootstrap';
+import { Card, Button, Form } from 'react-bootstrap';
 import { Pencil, Trash2, Calendar, AlertTriangle, Hash } from 'lucide-react';
 import {
   getExpirationLabel,
@@ -13,6 +13,7 @@ import {
 import { farmLine } from '../../utils/farmEggs';
 import { itemBatches } from '../../utils/stockBatches';
 import { parseNumberField } from './AddItemModal';
+import './ItemCard.css';
 
 const shortDate = (date) => date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
@@ -78,57 +79,28 @@ const ItemCard = ({ item, location, onEdit, onDelete, onUpdateAmount }) => {
   };
 
   return (
-    <Card
-      className={`h-100 shadow-sm ${level.cardClass}`}
-      style={{
-        borderRadius: 'var(--mkh-radius-lg)',
-        border: '1px solid var(--mkh-border)',
-        transition: 'box-shadow var(--mkh-transition-fast)',
-        cursor: 'default',
-      }}
-    >
-      <Card.Body className="p-3 d-flex flex-column gap-2">
+    <Card className={`h-100 item-card ${staple ? 'item-card--staple' : level.cardClass}`}>
+      <Card.Body className="item-card__body">
         {/* Top row: name + status badge */}
         <div className="d-flex justify-content-between align-items-start gap-2">
-          <span
-            className="fw-semibold text-truncate"
-            style={{
-              fontSize: 'var(--mkh-font-size-base)',
-              color: 'var(--mkh-text-primary)',
-              textTransform: 'capitalize',
-            }}
-            title={item.name}
-          >
+          <span className="item-card__name" title={item.name}>
             {item.name}
           </span>
-          <Badge
-            style={{
-              ...badgeStyle,
-              borderRadius: 'var(--mkh-radius-full)',
-              fontWeight: 'var(--mkh-font-weight-medium)',
-              fontSize: 'var(--mkh-font-size-tiny)',
-              whiteSpace: 'nowrap',
-              flexShrink: 0,
-            }}
-          >
+          <span className="badge item-card__chip" style={staple ? undefined : badgeStyle}>
             {staple ? 'Always have' : level.label}
-          </Badge>
+          </span>
         </div>
 
         {/* Quantity row */}
-        <div
-          style={{
-            fontSize: 'var(--mkh-font-size-small)',
-            color: 'var(--mkh-text-secondary)',
-          }}
-        >
-          <span
-            className="fw-semibold"
-            style={{ color: 'var(--mkh-text-primary)', fontSize: '1.1rem' }}
-          >
-            {item.quantity}
-          </span>
-          {item.unit && <span className="ms-1">{item.unit}</span>}
+        <div className="item-card__row">
+          <div className="item-card__qty">
+            <span className="item-card__qty-num">{item.quantity}</span>
+            {item.unit && <span className="ms-1">{item.unit}</span>}
+          </div>
+          <div className="item-card__line item-card__where">
+            <span aria-hidden="true">{locationIcon}</span>
+            <span className="text-truncate">{locationLabel}</span>
+          </div>
         </div>
 
         {fromFarm ? (
@@ -140,15 +112,6 @@ const ItemCard = ({ item, location, onEdit, onDelete, onUpdateAmount }) => {
           </div>
         ) : null}
 
-        {/* Location row */}
-        <div
-          className="d-flex align-items-center gap-1"
-          style={{ fontSize: 'var(--mkh-font-size-tiny)', color: 'var(--mkh-text-secondary)' }}
-        >
-          <span>{locationIcon}</span>
-          <span className="text-truncate">{locationLabel}</span>
-        </div>
-
         {/* Expiration row — or, for a staple, what else it stands in for */}
         {staple ? (
           item.alsoCovers?.length ? (
@@ -159,11 +122,8 @@ const ItemCard = ({ item, location, onEdit, onDelete, onUpdateAmount }) => {
             </div>
           ) : null
         ) : (
-          <div
-            className="d-flex align-items-center gap-1"
-            style={{ fontSize: 'var(--mkh-font-size-tiny)', color: 'var(--mkh-text-secondary)' }}
-          >
-            <Calendar size={12} />
+          <div className="item-card__line">
+            <Calendar size={14} aria-hidden="true" />
             <span>{getExpirationLabel(item.expiresAt)}</span>
           </div>
         )}
@@ -188,15 +148,15 @@ const ItemCard = ({ item, location, onEdit, onDelete, onUpdateAmount }) => {
         {/* Expiration warning — what to do about it, not just that it's red */}
         {showWarning && level.warning ? (
           <div
-            className="d-flex align-items-start gap-1"
             data-testid="expiration-warning"
-            style={{
-              fontSize: 'var(--mkh-font-size-tiny)',
-              color: level.foreground,
-              fontWeight: 'var(--mkh-font-weight-medium)',
-            }}
+            className="item-card__warning"
+            style={{ color: level.foreground }}
           >
-            <AlertTriangle size={12} style={{ flexShrink: 0, marginTop: '0.1rem' }} />
+            <AlertTriangle
+              size={14}
+              aria-hidden="true"
+              style={{ flexShrink: 0, marginTop: '0.15rem' }}
+            />
             <span>{level.warning}</span>
           </div>
         ) : null}
@@ -271,45 +231,36 @@ const ItemCard = ({ item, location, onEdit, onDelete, onUpdateAmount }) => {
         ) : null}
 
         {/* Action buttons */}
-        <div className="d-flex gap-2 mt-1">
+        <div className="item-card__actions">
           {canUpdate && !updating ? (
             <Button
               size="sm"
               variant="light"
-              className="flex-grow-1 d-flex align-items-center justify-content-center gap-1"
-              style={{
-                fontSize: 'var(--mkh-font-size-tiny)',
-                borderRadius: 'var(--mkh-radius-md)',
-              }}
+              className="item-card__action"
               aria-label={`Update how much ${item.name} is left`}
               onClick={openUpdate}
             >
-              <Hash size={12} />
+              <Hash size={14} aria-hidden="true" />
               Amount
             </Button>
           ) : null}
           <Button
             size="sm"
             variant="light"
-            className="flex-grow-1 d-flex align-items-center justify-content-center gap-1"
-            style={{ fontSize: 'var(--mkh-font-size-tiny)', borderRadius: 'var(--mkh-radius-md)' }}
+            className="item-card__action"
             onClick={() => onEdit?.(item)}
           >
-            <Pencil size={12} />
+            <Pencil size={14} aria-hidden="true" />
             Edit
           </Button>
           <Button
             size="sm"
-            variant="light"
-            className="d-flex align-items-center justify-content-center"
-            style={{
-              fontSize: 'var(--mkh-font-size-tiny)',
-              borderRadius: 'var(--mkh-radius-md)',
-              color: 'var(--mkh-danger-text)',
-            }}
+            variant="link"
+            className="item-card__delete"
+            aria-label={`Delete ${item.name}`}
             onClick={() => onDelete?.(item)}
           >
-            <Trash2 size={12} />
+            <Trash2 size={16} aria-hidden="true" />
           </Button>
         </div>
       </Card.Body>

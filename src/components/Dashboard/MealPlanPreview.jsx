@@ -9,7 +9,7 @@
 import React from 'react';
 import { Card } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { Calendar, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 
 /**
  * One row per day of the week, with the meals scheduled on it.
@@ -60,10 +60,7 @@ const MealPlanPreview = ({ weekDays = [], entriesByDay = {}, weekLabel = '', loa
   return (
     <Card className="h-100 meal-plan-preview">
       <Card.Header className="bg-transparent d-flex align-items-center justify-content-between">
-        <h5 className="mb-0 d-flex align-items-center">
-          <Calendar size={18} className="me-2" aria-hidden="true" />
-          This Week's Meals
-        </h5>
+        <h2 className="dashboard-section-title mb-0">This week</h2>
         {weekLabel ? <span className="text-muted small">{weekLabel}</span> : null}
       </Card.Header>
 

@@ -367,10 +367,10 @@ test.describe('mobile navigation', () => {
       '/dashboard': 'Home',
       '/inventory': 'Inventory',
       '/recipes': 'Recipes',
-      '/waste-alerts': 'Alerts',
+      '/meal-plan': 'Plan',
       // On the bar's own terms these are "somewhere else" — reached through
-      // More, and correctly leaving every tab unlit.
-      '/meal-plan': null,
+      // the header's menu or bell, and correctly leaving every tab unlit.
+      '/waste-alerts': null,
       '/hellofresh': null,
       '/analytics': null,
       '/settings': null,
@@ -509,7 +509,7 @@ test.describe('mobile navigation', () => {
       );
 
       // And every tab is still the thing under your thumb, not the banner.
-      const labels = ['Home', 'Inventory', 'Recipes', 'Alerts'];
+      const labels = ['Home', 'Inventory', 'Recipes', 'Plan', 'Shopping'];
       const underThumb = {};
 
       for (const label of labels) {

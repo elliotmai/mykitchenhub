@@ -1,0 +1,123 @@
+/* Inventory item card: name and freshness chip first, then how much and where,
+   then when it goes. Freshness is the card's left strip (design-system.css,
+   .expiration-*) plus the chip, never a flooded background. */
+
+.item-card.card {
+  border: 1px solid var(--mkh-border);
+  border-radius: var(--mkh-radius-lg);
+  overflow: hidden;
+}
+
+.item-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.875rem 1rem 0.75rem 1.125rem;
+}
+
+.item-card__name {
+  min-width: 0;
+  font-weight: var(--mkh-font-weight-semibold);
+  font-size: 1.0625rem;
+  line-height: 1.3;
+  color: var(--mkh-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.item-card__chip.badge {
+  flex-shrink: 0;
+  font-size: var(--mkh-font-size-tiny);
+  font-weight: var(--mkh-font-weight-semibold);
+  white-space: nowrap;
+}
+
+.item-card--staple .item-card__chip.badge {
+  background: var(--mkh-bg-sunken);
+  color: var(--mkh-text-secondary);
+}
+
+.item-card__qty {
+  font-size: var(--mkh-font-size-small);
+  color: var(--mkh-text-secondary);
+}
+
+.item-card__qty-num {
+  font-family: var(--mkh-font-display);
+  font-weight: var(--mkh-font-weight-bold);
+  font-size: 1.25rem;
+  color: var(--mkh-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.item-card__line {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: var(--mkh-font-size-small);
+  color: var(--mkh-text-secondary);
+}
+
+.item-card__line svg {
+  flex-shrink: 0;
+}
+
+.item-card__warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  font-size: var(--mkh-font-size-small);
+  font-weight: var(--mkh-font-weight-medium);
+}
+
+.item-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--mkh-border-light);
+}
+
+.item-card__action.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  flex: 1 1 0;
+  font-size: var(--mkh-font-size-small);
+}
+
+/* Delete is plain red, apart from the others, never a filled button. */
+.item-card__delete.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 0.25rem;
+  padding: 0.375rem 0.5rem;
+  color: var(--mkh-danger-text);
+  text-decoration: none;
+}
+
+.item-card__delete.btn:hover {
+  background: var(--mkh-danger);
+  color: var(--mkh-danger-text);
+}
+
+/* How much and where share a row: amount left, place right. */
+.item-card__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.item-card__where {
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.item-card__chip.badge {
+  border: 1px solid transparent;
+}

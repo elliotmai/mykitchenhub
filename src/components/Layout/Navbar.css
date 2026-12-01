@@ -67,12 +67,14 @@
   justify-content: center;
   width: 40px;
   height: 40px;
-  background: linear-gradient(135deg, var(--mkh-primary) 0%, var(--mkh-secondary) 100%);
+  background: var(--mkh-primary);
   border-radius: var(--mkh-radius-md);
-  color: var(--mkh-text-primary);
+  color: var(--mkh-text-inverse);
 }
 
 .app-navbar__name {
+  font-family: var(--mkh-font-display);
+  letter-spacing: -0.01em;
   font-size: var(--mkh-font-size-lg);
   font-weight: var(--mkh-font-weight-bold);
   color: var(--mkh-text-primary);
@@ -102,7 +104,9 @@
   border-radius: var(--mkh-radius-md);
   color: var(--mkh-text-secondary);
   cursor: pointer;
-  transition: all var(--mkh-transition-fast);
+  transition:
+    background-color var(--mkh-transition-fast),
+    color var(--mkh-transition-fast);
 }
 
 .app-navbar__icon-btn:hover {
@@ -134,7 +138,9 @@
   border: 1px solid transparent;
   border-radius: var(--mkh-radius-md);
   cursor: pointer;
-  transition: all var(--mkh-transition-fast);
+  transition:
+    background-color var(--mkh-transition-fast),
+    color var(--mkh-transition-fast);
 }
 
 .app-navbar__user-btn:hover,
@@ -154,7 +160,8 @@
   justify-content: center;
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, var(--mkh-primary) 0%, var(--mkh-info) 100%);
+  background: var(--mkh-accent-soft);
+  color: var(--mkh-warning-text);
   border-radius: var(--mkh-radius-full);
   color: var(--mkh-text-primary);
   font-size: var(--mkh-font-size-small);
@@ -193,7 +200,8 @@
   justify-content: center;
   width: 48px;
   height: 48px;
-  background: linear-gradient(135deg, var(--mkh-primary) 0%, var(--mkh-info) 100%);
+  background: var(--mkh-accent-soft);
+  color: var(--mkh-warning-text);
   border-radius: var(--mkh-radius-full);
   color: var(--mkh-text-primary);
   font-size: var(--mkh-font-size-base);
@@ -275,4 +283,11 @@
     width: 32px;
     height: 32px;
   }
+}
+
+/* A count on the bell is a call to look, so it is solid, not a wash. */
+.app-navbar__badge.badge.bg-danger {
+  background-color: var(--mkh-danger-solid) !important;
+  color: #fff;
+  border-radius: var(--mkh-radius-full);
 }

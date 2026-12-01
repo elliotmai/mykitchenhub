@@ -128,7 +128,7 @@ const RecipeList = ({
   return (
     <div className="recipe-list">
       {/* ── Header ── */}
-      <div className="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+      <div className="page-header">
         <div>
           <h1 className="h3 mb-0">Recipes</h1>
           <small className="text-muted">
@@ -138,14 +138,14 @@ const RecipeList = ({
               `, as ${visibleDishes.length} dish${visibleDishes.length === 1 ? '' : 'es'}`}
           </small>
         </div>
-        <div className="d-flex gap-2">
+        <div className="page-header__actions">
           {onOpenSync && (
             <Button
-              variant="outline-secondary"
-              className="d-flex align-items-center gap-2"
+              variant="link"
+              className="d-flex align-items-center gap-2 page-header__quiet"
               onClick={onOpenSync}
             >
-              <RefreshCw size={16} />
+              <RefreshCw size={16} aria-hidden="true" />
               Legacy Sync
             </Button>
           )}

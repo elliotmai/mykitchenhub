@@ -116,7 +116,7 @@
   .mkh-tickbox .form-check-input:focus-visible {
     box-shadow:
       inset 0 0 0 1.5px var(--mkh-text-muted),
-      0 0 0 3px rgba(168, 213, 226, 0.6);
+      0 0 0 3px var(--mkh-primary-ring);
   }
 
   /* ------------------------------------------------------------------------

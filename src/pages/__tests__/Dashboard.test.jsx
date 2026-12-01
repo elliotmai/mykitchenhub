@@ -147,7 +147,7 @@ describe('Dashboard', () => {
     await renderDashboard();
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-      /good (morning|afternoon|evening), Sam!/i
+      /good (morning|afternoon|evening), Sam$/i
     );
   });
 
@@ -186,7 +186,7 @@ describe('Dashboard', () => {
       fs.__emit(INVENTORY_PATH, []);
     });
 
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/, there!/);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/, there$/);
   });
 
   it('fills in every stat from real data', async () => {
@@ -240,7 +240,9 @@ describe('Dashboard', () => {
       entries: [makeMealPlanEntry({ recipeName: 'Sheet Pan Salmon' })],
     });
 
-    expect(screen.getByText('Sheet Pan Salmon')).toBeInTheDocument();
+    // Today's meal also leads the page in the Today card, so it appears there
+    // and in the week list.
+    expect(screen.getAllByText('Sheet Pan Salmon').length).toBeGreaterThan(0);
     expect(screen.getAllByRole('listitem')).toHaveLength(7);
   });
 

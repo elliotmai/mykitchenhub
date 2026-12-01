@@ -5,7 +5,7 @@
 // rest. A dish with no photos gets a plain placeholder.
 
 import React from 'react';
-import { BookOpen } from 'lucide-react';
+import CoverPlaceholder from '../components/Common/CoverPlaceholder';
 
 import { dishCover } from './dishLogic';
 
@@ -56,13 +56,12 @@ const DishCollage = ({ dish, height = 140, radius = 0 }) => {
   const frame = { height, borderRadius: radius, overflow: 'hidden' };
   if (!images.length) {
     return (
-      <div
-        aria-hidden="true"
-        className="dish-collage d-flex align-items-center justify-content-center"
-        style={{ ...frame, background: 'var(--mkh-bg-hover)', color: 'var(--mkh-text-muted)' }}
-      >
-        <BookOpen size={28} />
-      </div>
+      <CoverPlaceholder
+        name={dish?.name}
+        height={height}
+        radius={radius}
+        className="dish-collage"
+      />
     );
   }
   const layout = LAYOUTS[images.length];

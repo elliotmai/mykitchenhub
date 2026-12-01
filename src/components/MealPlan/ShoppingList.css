@@ -9,8 +9,11 @@
 
 .sl {
   --sl-line: var(--mkh-border-light, #eceae5);
-  --sl-cart-bg: rgba(184, 212, 184, 0.22);
-  --sl-cart-edge: rgba(39, 174, 96, 0.35);
+  --sl-cart-bg: rgb(47 93 70 / 0.07);
+  --sl-cart-edge: rgb(47 93 70 / 0.3);
+
+  container-type: inline-size;
+  container-name: shopping-list;
 
   background: var(--mkh-bg-card, #fff);
   border: 1px solid var(--mkh-border, #e0ded9);
@@ -44,9 +47,9 @@
   margin-left: auto;
   min-width: 2rem;
   padding: 0.125rem 0.625rem;
-  border-radius: var(--mkh-radius-full);
-  background: var(--mkh-primary, #a8d5e2);
-  color: var(--mkh-text-primary);
+  border-radius: var(--mkh-radius-sm);
+  background: var(--mkh-primary-soft);
+  color: var(--mkh-primary-active);
   font-weight: var(--mkh-font-weight-semibold, 600);
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -105,7 +108,9 @@
   white-space: nowrap;
 }
 
-@media (max-width: 575.98px) {
+/* Narrow, whether a phone or the meal plan's side column: the name gets its
+   own line, so it is never squeezed to two letters. */
+@container shopping-list (max-width: 460px) {
   .sl-add,
   .sl-add:has(.sl-add__store) {
     grid-template-columns: 4.5rem minmax(0, 1fr) auto;
