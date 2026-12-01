@@ -475,7 +475,7 @@ describe('useInventory.addItem', () => {
     expect(payload.totalTimesPurchased).toBe(1);
   });
 
-  it('ticks off a typed shopping item the new stock covers, by food not exact name', async () => {
+  it('takes a typed shopping item the new stock covers off the list, by food not exact name', async () => {
     const { result } = await renderInventory([]);
     fs.getDocs.mockResolvedValueOnce(
       fs.__querySnapshot([
@@ -499,12 +499,13 @@ describe('useInventory.addItem', () => {
     });
 
     expect(response).toEqual({ success: true, ticked: ['Onions'] });
+    // Off the list, not ticked into the Cart: the food is already put away.
+    const removed = fs.deleteDoc.mock.calls.map(([ref]) => fs.pathOf(ref));
+    expect(removed).toEqual([`users/${UID}/shoppingItems/typed-onions`]);
     const ticks = fs.updateDoc.mock.calls.filter(([ref]) =>
       fs.pathOf(ref).includes('shoppingItems')
     );
-    expect(ticks).toHaveLength(1);
-    expect(fs.pathOf(ticks[0][0])).toBe(`users/${UID}/shoppingItems/typed-onions`);
-    expect(ticks[0][1]).toMatchObject({ status: 'bought' });
+    expect(ticks).toHaveLength(0);
   });
 
   it('dates a new item from the ingredient, not just the location', async () => {

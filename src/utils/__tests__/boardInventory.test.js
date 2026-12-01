@@ -16,6 +16,9 @@ function fakeDb(seed = {}) {
     async update(v) {
       docs.set(path, { ...docs.get(path), ...v });
     },
+    async delete() {
+      docs.delete(path);
+    },
   });
   const coll = (base) => ({
     doc: (id) => ({ ...ref(`${base}/${id}`), collection: (c) => coll(`${base}/${id}/${c}`) }),
@@ -125,7 +128,8 @@ test('confirming tops up, records the staple, adds the new item and ticks the li
     locationId: 'z',
     locationType: 'freezer',
   });
-  expect(db.docs.get(`${U}/shoppingItems/a`)).toMatchObject({ status: 'bought', boughtAt: 'TS' });
+  // Off the list, not parked in the Cart: the milk is in the fridge now.
+  expect(db.docs.has(`${U}/shoppingItems/a`)).toBe(false);
   expect(db.docs.get(`${U}/shoppingItems/b`).status).toBe('pending');
 
   const again = await addInventory({ db, uid: 'u', body, serverTimestamp: ts });
@@ -202,6 +206,6 @@ test('a receipt line ticks typed items for the same food, not only the same name
   });
   expect(out.status).toBe(200);
   expect(out.body.shopping).toEqual([{ id: 'item:c', name: 'Onions' }]);
-  expect(db.docs.get(`${U}/shoppingItems/c`).status).toBe('bought');
+  expect(db.docs.has(`${U}/shoppingItems/c`)).toBe(false);
   expect(db.docs.get(`${U}/shoppingItems/d`).status).toBe('pending');
 });
