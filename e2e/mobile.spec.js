@@ -305,15 +305,21 @@ test.describe('mobile navigation', () => {
     );
   });
 
-  test('keeps the drawer for everything the bar has no room for', async ({ authedPage: page }) => {
+  test('keeps everything the bar has no room for in the avatar menu', async ({
+    authedPage: page,
+  }) => {
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
 
-    await page.getByRole('button', { name: 'Toggle sidebar' }).click();
+    // One way round the app on a phone: no hamburger beside the bottom bar.
+    await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveCount(0);
 
-    const drawer = page.getByRole('navigation', { name: 'Main navigation' });
-    await expect(drawer.getByRole('link', { name: 'HelloFresh' })).toBeVisible();
-    await expect(drawer.getByRole('link', { name: 'Analytics' })).toBeVisible();
-    await expect(drawer.getByRole('link', { name: 'Settings' })).toBeVisible();
+    await page.getByRole('button', { name: 'Menu' }).click();
+
+    const menu = page.locator('.app-navbar__dropdown');
+    await expect(menu.getByRole('link', { name: 'Waste Alerts' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'HelloFresh' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Analytics' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
   });
 
   test('does not cover the footer it sits above', async ({ authedPage: page }) => {
