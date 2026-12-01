@@ -77,7 +77,7 @@
 }
 
 /* The lit tab gets a soft green lozenge behind its icon, so "where am I" does
-   not rest on colour alone. */
+   not rest on color alone. */
 .mobile-nav__icon-wrap {
   position: relative;
   display: flex;

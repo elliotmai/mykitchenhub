@@ -1,5 +1,5 @@
 // SMS preferences. There is no SMS provider key configured, so the important
-// behaviours are: the switch saves, the number is validated, and nothing here
+// behaviors are: the switch saves, the number is validated, and nothing here
 // implies texts are already going out.
 
 import React from 'react';

@@ -165,7 +165,7 @@ describe('clampLimit', () => {
     expect(clampLimit(10_000)).toBe(MAX_LIMIT);
   });
 
-  it('honours a sensible request', () => {
+  it('honors a sensible request', () => {
     expect(clampLimit(25)).toBe(25);
   });
 });

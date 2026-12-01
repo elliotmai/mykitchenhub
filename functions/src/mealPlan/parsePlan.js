@@ -164,7 +164,7 @@ function cleanNewRecipe(entry) {
 }
 
 /**
- * Validate and normalise a generated plan.
+ * Validate and normalize a generated plan.
  *
  * @param {object|string} raw       - parsed JSON or raw response text
  * @param {object}        context   - from collectPlanContext()

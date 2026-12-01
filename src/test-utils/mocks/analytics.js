@@ -21,7 +21,7 @@ export const setUserProperties = jest.fn();
 export const setUserId = jest.fn();
 export const setAnalyticsCollectionEnabled = jest.fn();
 
-/** Every analytics handle created so far, for asserting single-initialisation. */
+/** Every analytics handle created so far, for asserting single-initialization. */
 export const __handles = () => [...analyticsHandles];
 
 export const __reset = () => {

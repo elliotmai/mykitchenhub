@@ -91,7 +91,7 @@ const useWasteAlerts = ({ withinDays = DEFAULT_ALERT_WINDOW_DAYS } = {}) => {
     [items, withinDays]
   );
 
-  /** The same items, split into the buckets the colour-coding uses. */
+  /** The same items, split into the buckets the color-coding uses. */
   const buckets = useMemo(() => {
     const grouped = { expired: [], critical: [], warning: [] };
     expiringItems.forEach((item) => {

@@ -85,7 +85,7 @@ describe('Kiosk board', () => {
   });
 
   // The panel scrolls, so nothing is cut off. What it must not do is quietly
-  // show a subset — the old behaviour — because a board that hides two items
+  // show a subset — the old behavior — because a board that hides two items
   // behind a count sends you to another device to read them.
   it('keeps every expiring item on the board, however many there are', async () => {
     const many = Array.from({ length: KIOSK_VISIBLE_ROWS + 4 }, (_, i) =>
@@ -100,7 +100,7 @@ describe('Kiosk board', () => {
     );
   });
 
-  // A scrollbar is not visible from two metres away, so the panel says it.
+  // A scrollbar is not visible from two meters away, so the panel says it.
   it('says how many more are below the fold', async () => {
     const many = Array.from({ length: KIOSK_VISIBLE_ROWS + 4 }, (_, i) =>
       makeItem({ id: `x${i}`, name: `Item ${i}`, expiresAt: daysFromNow(1) })

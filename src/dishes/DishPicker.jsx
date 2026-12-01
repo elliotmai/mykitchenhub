@@ -67,7 +67,7 @@ const DishPicker = ({ entry }) => {
       {dish.recipes.map((r) => (
         <option key={r.id} value={r.id}>
           {r.name}
-          {r.id === dish.favoriteId ? ' (favourite)' : ''}
+          {r.id === dish.favoriteId ? ' (favorite)' : ''}
         </option>
       ))}
     </Form.Select>

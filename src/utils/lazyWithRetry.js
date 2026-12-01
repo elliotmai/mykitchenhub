@@ -49,7 +49,7 @@ export const lazyWithRetry = (factory, name = 'page') =>
       attempts: 4,
       backoffMs: 300,
       // A dynamic import rejects with a plain Error carrying no Firebase code,
-      // so the default retryable test would not recognise it. Every failure
+      // so the default retryable test would not recognize it. Every failure
       // here is worth another attempt: the module either arrives or it does
       // not, and asking again costs nothing when it is already cached.
       shouldRetry: (err) => !isStaleChunkError(err),

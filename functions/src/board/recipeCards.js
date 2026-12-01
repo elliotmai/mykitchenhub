@@ -266,7 +266,7 @@ const subtitle = (recipe) => {
  * The full card for one recipe document.
  *
  * @param {object} recipe       the stored `recipes/{id}` document
- * @param {string} [fallbackName]  the meal's denormalised recipeName
+ * @param {string} [fallbackName]  the meal's denormalized recipeName
  */
 const toRecipeCard = (recipe = {}, fallbackName = '') => {
   const servings = Number(recipe.servings);

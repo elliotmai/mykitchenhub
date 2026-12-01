@@ -225,12 +225,12 @@ export const findIngredients = (searchTerm) => {
  *
  * Shelf-life questions only — "how long does this keep, and where?".
  *
- * How close an item is to its date, what colour that makes it, and what to
+ * How close an item is to its date, what color that makes it, and what to
  * call it all live in `useInventory`: `getDaysUntilExpiration`,
  * `getExpirationStatus`, `getExpirationLevel`, `getExpirationLabel`. This hook
  * used to answer those too, with a second set of thresholds (`soon` at seven
  * days against the app's five), a second set of status names, and hardcoded
- * hex colours where the rest of the app uses design-system tokens. Nothing
+ * hex colors where the rest of the app uses design-system tokens. Nothing
  * imported them and nothing tested them, but the next person adding a badge
  * could easily have reached for the wrong pair.
  */

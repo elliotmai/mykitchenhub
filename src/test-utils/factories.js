@@ -108,7 +108,7 @@ export const makeItem = (overrides = {}) => {
   };
 };
 
-/** One item per expiration bucket — handy for colour-coding assertions. */
+/** One item per expiration bucket — handy for color-coding assertions. */
 export const makeItemsAcrossExpirationStates = () => [
   makeItem({ name: 'Old Yogurt', expiresAt: daysFromNow(-2) }), // expired
   makeItem({ name: 'Fresh Fish', expiresAt: daysFromNow(1) }), // critical

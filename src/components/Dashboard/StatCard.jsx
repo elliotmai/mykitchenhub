@@ -1,6 +1,6 @@
 // src/components/Dashboard/StatCard.jsx
 // One number on the dashboard: a label, the value, and an icon that repeats the
-// meaning so a tile never leans on colour alone.
+// meaning so a tile never leans on color alone.
 
 import React from 'react';
 import { Card } from 'react-bootstrap';

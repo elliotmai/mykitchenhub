@@ -27,7 +27,7 @@ describe('dishCover', () => {
     expect(dishCover(d)).toEqual({ images: [{ url: 'chosen.jpg', alt: 'Lasagna' }], more: 0 });
   });
 
-  it('skips recipes without a photo; favourite first, then the newest; +N for the rest', () => {
+  it('skips recipes without a photo; favorite first, then the newest; +N for the rest', () => {
     const d = dish(
       [
         r('r1', { imageUrl: '1.jpg' }),

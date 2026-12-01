@@ -5,7 +5,7 @@
 // counts are not editable: `mealCount` and `itemsAdded` describe what the
 // import actually put in the kitchen, and letting them be typed over would
 // leave the history disagreeing with the inventory it produced. `source` is
-// pinned by the rules for the same reason — relabelling a delivery would take
+// pinned by the rules for the same reason — relabeling a delivery would take
 // it out of the record the HelloFresh screen counts.
 //
 // So: when it came, which week it was, whether it has been cooked, and a note.

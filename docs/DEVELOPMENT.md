@@ -88,7 +88,7 @@ src/
   config/
     version.js              APP_VERSION / ROADMAP_STEP — the footer
     whatsNew.js             the changelog the popup renders
-  styles/design-system.css  colour and spacing tokens; charts read these too
+  styles/design-system.css  color and spacing tokens; charts read these too
   test-utils/               render helpers, factories, and the Firebase mocks
 
 functions/
@@ -173,7 +173,7 @@ request. [TESTING.md](../TESTING.md) is the how-to; this is the why.
 
 | Suite | Command | Covers what nothing else can |
 | --- | --- | --- |
-| Frontend unit/component | `npm run test:ci` | Behaviour of hooks and components in isolation, including error paths that are hard to provoke for real |
+| Frontend unit/component | `npm run test:ci` | Behavior of hooks and components in isolation, including error paths that are hard to provoke for real |
 | Cloud Functions | `npm run test:functions` | Backend logic and reference data, against mocked `firebase-admin` and mocked HTTP — no emulator, no network, no spend |
 | Firestore rules | `npm run test:rules` | What the deployed database will actually allow. The only suite that runs the real `firestore.rules` |
 | End-to-end | `npm run test:e2e` | The real production bundle, the service worker, and the real rules, all at once |

@@ -4,7 +4,7 @@
 // Built for a phone in one hand and a tablet on the fridge: one box to type
 // what you're cooking, which searches the whole library as you type (name,
 // ingredient and tag, typos forgiven); chips for meat and allergens; your
-// favourites and recently planned meals up top before you type anything; and
+// favorites and recently planned meals up top before you type anything; and
 // a footer that always says what is about to be added. Picking a recipe and
 // pressing Add is two taps. Typing something that isn't a recipe ("Takeout")
 // and pressing Add plans it as it is.
@@ -100,7 +100,7 @@ const shortDayLabel = (key) =>
       })
     : '';
 
-const capitalise = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** "35 min", "1 h 10", or null. */
 const timeLabel = (recipe) => {
@@ -125,7 +125,7 @@ const RECENT_DAYS = 60;
 /** Forget the cached library (tests). */
 export const resetRecipePickerCache = resetRecipeLibrary;
 
-/** Touch screens get no autofocus: the keyboard would hide favourites and recents. */
+/** Touch screens get no autofocus: the keyboard would hide favorites and recents. */
 const finePointer = () => {
   try {
     return window.matchMedia?.('(pointer: fine)')?.matches ?? false;
@@ -307,9 +307,9 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
     try {
       await updateDoc(doc(db, 'recipes', recipe.id), { favorite: next });
     } catch (err) {
-      console.error('Error saving favourite:', err);
+      console.error('Error saving favorite:', err);
       patchCachedRecipe(recipe.id, { favorite: !next });
-      setError('Could not save that favourite. Please try again.');
+      setError('Could not save that favorite. Please try again.');
     }
   };
 
@@ -375,7 +375,7 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
     const cooked = Number(recipe.timesCooked) || 0;
     const meta = [
       time,
-      meat.length ? meat.map(capitalise).join(', ') : null,
+      meat.length ? meat.map(capitalize).join(', ') : null,
       cooked ? `Cooked ${cooked}×` : null,
     ].filter(Boolean);
     return (
@@ -402,7 +402,7 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
           type="button"
           className={`meal-pick__star${recipe.favorite ? ' is-on' : ''}`}
           aria-pressed={Boolean(recipe.favorite)}
-          aria-label={`Favourite ${recipeLabel(recipe)}`}
+          aria-label={`Favorite ${recipeLabel(recipe)}`}
           onClick={() => toggleFavorite(recipe)}
         >
           <Star size={18} aria-hidden="true" fill={recipe.favorite ? 'currentColor' : 'none'} />
@@ -520,7 +520,7 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
                   className={`meal-pick__meal${mealType === type ? ' is-on' : ''}`}
                   onClick={() => setMealType(type)}
                 >
-                  {capitalise(type)}
+                  {capitalize(type)}
                 </button>
               ))}
             </div>
@@ -564,7 +564,7 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
             {anyFavorites &&
               chip(
                 <>
-                  <Star size={12} aria-hidden="true" fill="currentColor" /> Favourites
+                  <Star size={12} aria-hidden="true" fill="currentColor" /> Favorites
                 </>,
                 filters.favorites,
                 () => setFilters((f) => ({ ...f, favorites: !f.favorites })),
@@ -607,7 +607,7 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
             <div className="meal-pick__results" aria-live="polite">
               {browsing && favorites.length > 0 && (
                 <section>
-                  <h3 className="meal-pick__heading">Favourites</h3>
+                  <h3 className="meal-pick__heading">Favorites</h3>
                   <ul className="meal-pick__list">{favorites.map(renderRow)}</ul>
                 </section>
               )}
@@ -662,7 +662,7 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
               <>
                 <strong className="meal-pick__summary-name">{chosen.name}</strong>
                 <span className="text-muted">
-                  {[shortDayLabel(day), capitalise(mealType), chosen.custom ? 'no recipe' : null]
+                  {[shortDayLabel(day), capitalize(mealType), chosen.custom ? 'no recipe' : null]
                     .filter(Boolean)
                     .join(' · ')}
                 </span>
@@ -706,7 +706,7 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
   );
 };
 
-/** A row is a favourite when its recipe is, or any recipe of its dish is. */
+/** A row is a favorite when its recipe is, or any recipe of its dish is. */
 function rowFavorite(row) {
   return row.kind === 'recipe'
     ? Boolean(row.recipe.favorite)

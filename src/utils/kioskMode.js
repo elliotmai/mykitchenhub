@@ -18,7 +18,7 @@ export const isKioskDevice = () => {
   }
 };
 
-/** Turn fridge-display behaviour on or off for this device. */
+/** Turn fridge-display behavior on or off for this device. */
 export const setKioskDevice = (enabled) => {
   try {
     if (enabled) window.localStorage.setItem(KIOSK_MODE_KEY, 'true');

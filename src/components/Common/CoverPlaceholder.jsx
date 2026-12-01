@@ -1,10 +1,10 @@
 // src/components/Common/CoverPlaceholder.jsx
 // What a recipe or dish shows when it has no photo.
 //
-// It used to be a grey box with a faint book icon, which across a library of
-// mostly photo-less recipes made the grid a wall of identical grey. This sets
+// It used to be a gray box with a faint book icon, which across a library of
+// mostly photo-less recipes made the grid a wall of identical gray. This sets
 // the name's first letter large on one of four kitchen tints, picked from the
-// name so a recipe keeps its colour, and the grid gets rhythm back without
+// name so a recipe keeps its color, and the grid gets rhythm back without
 // pretending to be a photo.
 
 import React from 'react';

@@ -245,7 +245,7 @@ describe('applyUpdate', () => {
    reads from the fridge as "it keeps asking me to update".
    -------------------------------------------------------------------------- */
 
-describe('recognising an update that did not take', () => {
+describe('recognizing an update that did not take', () => {
   /** A worker still sitting in the waiting slot — the mark of a real stall. */
   const stillWaiting = () => mockServiceWorker({ waiting: { postMessage: jest.fn() } });
 

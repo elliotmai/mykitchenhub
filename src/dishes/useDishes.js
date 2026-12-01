@@ -1,7 +1,7 @@
 // src/dishes/useDishes.js
 // The household's dishes: its recipes grouped by what they make
 // (./dishLogic.js), plus what someone decided about them, kept in
-// kitchen.docs 'dishes/<id>' (a name, a favourite recipe, a merge). Moving a
+// kitchen.docs 'dishes/<id>' (a name, a favorite recipe, a merge). Moving a
 // recipe stores its dish on the recipe itself (`dishId`).
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -59,7 +59,7 @@ const useDishes = (recipes = []) => {
 
   const setFavorite = useCallback(
     (dishId, recipeId) =>
-      run('choose the favourite', () =>
+      run('choose the favorite', () =>
         setDoc(doc(db, 'dishes', dishId), { favoriteRecipeId: recipeId || null }, { merge: true })
       ),
     [run]

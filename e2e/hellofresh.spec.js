@@ -175,7 +175,7 @@ test.describe('hellofresh import', () => {
 
     const stored = (await hellofreshRecipes()).find((recipe) => recipe.name === correctedName);
     expect(stored.ingredients[0].name).toBe('Chicken Thighs');
-    // The normalised name follows the edit, so inventory matching still works.
+    // The normalized name follows the edit, so inventory matching still works.
     expect(stored.ingredients[0].normalized).toBe('chicken thighs');
   });
 

@@ -108,7 +108,7 @@ describe('ShoppingPatterns', () => {
     expect(screen.getByText('Store shopped')).toBeInTheDocument();
   });
 
-  it('still ranks favourites when no price was ever recorded, and says why', () => {
+  it('still ranks favorites when no price was ever recorded, and says why', () => {
     render(
       <ShoppingPatterns
         analytics={analytics({

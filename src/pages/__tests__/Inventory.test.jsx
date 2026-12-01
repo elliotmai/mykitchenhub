@@ -79,7 +79,7 @@ describe('Inventory page — the "Add Item" app shortcut', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('ignores an action it does not recognise rather than guessing', async () => {
+  it('ignores an action it does not recognize rather than guessing', async () => {
     await renderPage({ route: '/inventory?action=scan' });
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

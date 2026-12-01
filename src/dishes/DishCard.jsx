@@ -1,6 +1,6 @@
 // src/dishes/DishCard.jsx
 // One dish in the recipe library: its name, how many recipes, and the one
-// you'd cook (the favourite, else the most cooked), under a cover made from its
+// you'd cook (the favorite, else the most cooked), under a cover made from its
 // recipes' photos (./DishCollage.jsx).
 
 import React from 'react';
@@ -40,7 +40,7 @@ const DishCard = ({ dish, onOpen }) => {
             className="mt-auto pt-2 d-flex align-items-center gap-1"
             style={{ fontSize: 'var(--mkh-font-size-small)' }}
           >
-            {dish.favoriteId ? <Star size={14} aria-label="Favourite" /> : null}
+            {dish.favoriteId ? <Star size={14} aria-label="Favorite" /> : null}
             <span className="text-truncate">{lead.name}</span>
           </div>
         )}

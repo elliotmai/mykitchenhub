@@ -38,7 +38,7 @@ describe('ExpiringItemsList', () => {
     expect(screen.getByText('Expires tomorrow')).toBeInTheDocument();
   });
 
-  it('colour-codes each row by urgency', () => {
+  it('color-codes each row by urgency', () => {
     const { container } = render(
       <ExpiringItemsList
         items={[

@@ -416,7 +416,7 @@ describe('buildMonthlySpend', () => {
 // ---------------------------------------------------------------------------
 
 describe('buildTotals', () => {
-  it('summarises spend, purchases, items and stores', () => {
+  it('summarizes spend, purchases, items and stores', () => {
     const items = [
       makeItemWithPurchases(
         [makePurchase({ price: 10, store: 'Aldi' }), makePurchase({ price: 5, store: 'Costco' })],
@@ -512,7 +512,7 @@ describe('useShoppingAnalytics', () => {
     expect(result.current.monthlySpend).toHaveLength(TREND_MONTHS);
   });
 
-  it('still ranks favourites when no prices were ever recorded', async () => {
+  it('still ranks favorites when no prices were ever recorded', async () => {
     const { result } = await renderAnalytics([
       makeItem({ name: 'Rice', normalized: 'rice', purchaseHistory: [], totalTimesPurchased: 6 }),
     ]);

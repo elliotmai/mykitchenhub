@@ -118,7 +118,7 @@ function scoreRecipe(recipe, expiring, inventory) {
 /**
  * The library planner's score: share of the recipe already in the kitchen
  * (out of 10), plus what it rescues from going off, plus a nudge for family
- * favourites, plus a little noise so planning twice gives a different week.
+ * favorites, plus a little noise so planning twice gives a different week.
  */
 function scoreForPlan(recipe, lookup, random = Math.random) {
   const ingredients = recipe.ingredients || [];
@@ -129,8 +129,8 @@ function scoreForPlan(recipe, lookup, random = Math.random) {
       rescue += Math.max(1, 8 - Math.max(found.daysUntilExpiry, 0));
     }
   });
-  const favourite = Math.min(Number(recipe.timesCooked) || 0, 5) * 0.3;
-  return coverage(recipe, lookup) * 10 + rescue + favourite + random() * 1.5;
+  const favorite = Math.min(Number(recipe.timesCooked) || 0, 5) * 0.3;
+  return coverage(recipe, lookup) * 10 + rescue + favorite + random() * 1.5;
 }
 
 /** Does this recipe break a restriction, allergy, or dislike written as free text? */
@@ -441,7 +441,7 @@ function buildFallbackPlan(context, { random = Math.random } = {}) {
   });
 
   const notes = [
-    'Picked from your recipes, favouring what is already in your kitchen.',
+    'Picked from your recipes, favoring what is already in your kitchen.',
     loosenedKinds
       ? `None of your recipes matched ${kindLabels(context.options.kinds).join(', ')}, so any kind of dinner was allowed.`
       : '',

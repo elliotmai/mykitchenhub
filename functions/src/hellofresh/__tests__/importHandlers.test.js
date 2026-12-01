@@ -131,7 +131,7 @@ describe('handlePreflight', () => {
 });
 
 describe('successBody', () => {
-  it('returns a normalised recipe plus any warnings, flagged for review', () => {
+  it('returns a normalized recipe plus any warnings, flagged for review', () => {
     const body = successBody(transcription, {});
 
     expect(body.status).toBe('success');

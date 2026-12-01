@@ -1,6 +1,6 @@
 // src/dishes/DishView.jsx
 // A dish and all of its recipes. Each recipe keeps its own ingredients,
-// steps, notes and photo; from here a cook picks the favourite, moves a
+// steps, notes and photo; from here a cook picks the favorite, moves a
 // recipe to another dish (or a new one), renames the dish or merges it into
 // another.
 
@@ -73,7 +73,7 @@ const RecipeTools = ({ recipe, dish, dishes, isFavorite, onFavorite, onMove, onM
       onClick={() => onFavorite(isFavorite ? null : recipe.id)}
     >
       <Star size={14} aria-hidden="true" />
-      {isFavorite ? 'Favourite' : 'Make favourite'}
+      {isFavorite ? 'Favorite' : 'Make favorite'}
     </Button>
     <MoveToDish recipe={recipe} dish={dish} dishes={dishes} onMove={onMove} onMoveNew={onMoveNew} />
   </div>

@@ -19,7 +19,7 @@
 //    refused outright; a good one has its `lastUsedAt` stamped, best-effort.
 // 2. Legacy: the string field `apiTokenHash`, or one entry of the array field
 //    `apiTokenHashes`, on the owner's own user document — the hand-made tokens
-//    from `node functions/scripts/make-api-token.mjs`. Still honoured, so
+//    from `node functions/scripts/make-api-token.mjs`. Still honored, so
 //    tokens already in use keep working; new ones come from the screen.
 //
 // No token, uid or email lives in the environment. The user the token

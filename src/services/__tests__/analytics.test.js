@@ -1,4 +1,4 @@
-// Analytics is optional, and the interesting behaviour is all in the ways it
+// Analytics is optional, and the interesting behavior is all in the ways it
 // declines to switch on. Every one of those has to leave the app working and
 // leave the module safe to call — that is what these assert.
 
@@ -281,7 +281,7 @@ describe('__resetAnalytics', () => {
     __resetAnalytics();
 
     expect(isAnalyticsEnabled()).toBe(false);
-    expect(analyticsDisabledReason()).toBe('not-initialised');
+    expect(analyticsDisabledReason()).toBe('not-initialized');
 
     await initAnalytics();
     expect(analyticsSdk.getAnalytics).toHaveBeenCalledTimes(2);

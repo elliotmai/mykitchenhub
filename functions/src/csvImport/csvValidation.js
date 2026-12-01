@@ -10,7 +10,7 @@
 // accepts and the function rejects is impossible to explain to a person. The
 // contract test at src/components/CSVImport/__tests__/csvValidation.contract.test.js
 // runs one corpus of files through both implementations and fails if any row's
-// verdict or normalised output differs.
+// verdict or normalized output differs.
 //
 // A validated row maps 1:1 onto the inventory document firestore.rules
 // requires: name, normalized, quantity, unit, locationId, locationType,
@@ -106,7 +106,7 @@ const squash = (value) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** Squash a header to its canonical name, or '' when we don't recognise it. */
+/** Squash a header to its canonical name, or '' when we don't recognize it. */
 const canonicalHeader = (header) =>
   HEADER_ALIASES[squash(header).toLowerCase().replace(/[\s_\-.]+/g, '')] || '';
 
@@ -420,7 +420,7 @@ const validateCSV = (text, locations) => {
     return Object.assign({}, empty, {
       headers: parsed.headers,
       fileError: `The file needs a ${missing.join(', ')} column. Found: ${
-        parsed.headers.length ? parsed.headers.join(', ') : 'no recognisable columns'
+        parsed.headers.length ? parsed.headers.join(', ') : 'no recognizable columns'
       }.`,
     });
   }

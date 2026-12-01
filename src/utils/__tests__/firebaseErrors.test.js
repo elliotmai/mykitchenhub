@@ -96,7 +96,7 @@ describe('friendlyError', () => {
   // ---------------------------------------------------------------------------
   // The pass-through, and what it must not let past
   //
-  // An unrecognised code with a message attached is shown verbatim, on the
+  // An unrecognized code with a message attached is shown verbatim, on the
   // grounds that a callable Function wrote it for a person to read. That is the
   // one door in this module a raw string can reach a cook through, so anything
   // that is not curated copy has to be caught on the way.

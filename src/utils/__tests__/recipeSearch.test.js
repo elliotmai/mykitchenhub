@@ -76,7 +76,7 @@ describe('searchRecipes', () => {
     expect(names(idx, 'bread')[0]).toBe('Bread Pudding');
   });
 
-  it('lists favourites, then the most cooked, then A to Z with nothing typed', () => {
+  it('lists favorites, then the most cooked, then A to Z with nothing typed', () => {
     expect(names(index, '').slice(0, 2)).toEqual(['Banana Bread', 'Honey Wheat Bread']);
   });
 

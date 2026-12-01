@@ -21,7 +21,7 @@ You get the days to plan with how many people eat each day, the household's rest
 Priorities, in order:
 1. Respect every restriction and allergy without exception, in library picks and new recipes alike.
 2. Use ingredients that expire soonest before they are wasted.
-3. Favour meals the kitchen can mostly make already. "Always have" staples (spices, oils, flour, broth and the like) are always in stock.
+3. Favor meals the kitchen can mostly make already. "Always have" staples (spices, oils, flour, broth and the like) are always in stock.
 4. Keep to the kinds of food asked for, and vary the week: avoid the same main protein or cuisine two nights running.
 5. Include the number of new recipes asked for. A new recipe is one that is not in the shortlist: a real, well-known dish a home cook can make on a weeknight, written out fully.
 

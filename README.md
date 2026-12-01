@@ -188,7 +188,7 @@ To switch texting on, see
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
-| `SMS_PROVIDER` | no | `textbelt` | `textbelt` or `zixlow`. An unrecognised name logs a warning and skips the text |
+| `SMS_PROVIDER` | no | `textbelt` | `textbelt` or `zixlow`. An unrecognized name logs a warning and skips the text |
 | `TEXTBELT_API_KEY` | to send via Textbelt | — | Textbelt credential |
 | `TEXTBELT_API_URL` | no | `https://textbelt.com/text` | Override, e.g. for a sandbox |
 | `ZIXLOW_API_KEY` | to send via Zixlow | — | Zixlow credential |

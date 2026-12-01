@@ -2,7 +2,7 @@
 // Grocery spend, month by month.
 //
 // A line, because the job is "which way is this going" rather than "compare
-// these six things". Only the last point is labelled — a number on every dot
+// these six things". Only the last point is labeled — a number on every dot
 // stops being read.
 
 import React from 'react';

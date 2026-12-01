@@ -34,7 +34,7 @@ deploy ever has to happen from a laptop.
 
 This section used to list two places that wrote documents the production rules
 would reject. Both are fixed; it is kept because the failure they would have
-caused is worth recognising if anything like it comes back.
+caused is worth recognizing if anything like it comes back.
 
 **1. The client signup fallback wrote the wrong shape.** When `onUserCreated`
 was unreachable — no functions URL, a cold start, a deploy in progress — the

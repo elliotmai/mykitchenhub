@@ -395,7 +395,7 @@ describe('the list itself', () => {
     const { result } = await renderList();
 
     await act(async () => {
-      // An uncatalogued code, so the message falls through to the template that
+      // An uncataloged code, so the message falls through to the template that
       // names what failed — which is what pins the wording to this hook.
       fs.__emitError(listPath(), { code: 'unknown', message: 'FirebaseError: [code=unknown]' });
     });

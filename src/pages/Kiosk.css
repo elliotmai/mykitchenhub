@@ -1,7 +1,7 @@
 /* ==========================================================================
    Kiosk board — a Fire HD 8 on a fridge door
 
-   1280x800, read from a metre or two away by someone with their hands full.
+   1280x800, read from a meter or two away by someone with their hands full.
    Type is sized for that distance rather than for a desk.
 
    The board itself is still one screen — it never scrolls as a page, and the
@@ -183,7 +183,7 @@
    jitter sideways as the number changes under you — this board redraws itself
    whenever the kitchen does, with nobody touching it.
 
-   Weight rather than colour or a filled badge: both panels here were
+   Weight rather than color or a filled badge: both panels here were
    deliberately quietened, and a pill would put the loudest thing on the board
    in the corner meant to be the calmest. */
 .kiosk__count {
@@ -223,7 +223,7 @@
 }
 
 /* Today is what someone glancing over is looking for, so it is the one row
-   that is heavier than the rest rather than merely a different colour —
+   that is heavier than the rest rather than merely a different color —
    weight survives a glance from across the room where a hue may not. */
 .kiosk__day--today {
   font-weight: 700;
@@ -280,7 +280,7 @@
    start dragging the page behind it — on a wall-mounted tablet that shows as
    the whole board sliding and slowly bouncing back, which reads as a fault.
 
-   No scrollbar is drawn. From two metres it is invisible anyway, and it would
+   No scrollbar is drawn. From two meters it is invisible anyway, and it would
    eat width from the names; the "scroll for N more" line in the panel is what
    actually tells a reader there is more, because it is the only thing at this
    distance that can.
@@ -381,8 +381,8 @@
 /* --------------------------------------------------------------------------
    Opening a recipe from the week
 
-   Underlined rather than only coloured: at two metres, and on a tablet whose
-   colour rendering is nobody's idea of accurate, a hue difference is not a
+   Underlined rather than only colored: at two meters, and on a tablet whose
+   color rendering is nobody's idea of accurate, a hue difference is not a
    reliable signal that something can be tapped.
    -------------------------------------------------------------------------- */
 .kiosk__meal-link {

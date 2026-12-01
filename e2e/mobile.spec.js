@@ -333,7 +333,7 @@ test.describe('mobile navigation', () => {
     //
     //  - Scroll instantly. The app sets `html { scroll-behavior: smooth }`,
     //    which applies to scripted scrolls too, so a plain scrollTo animates
-    //    and whatever measures next reads a position still being travelled
+    //    and whatever measures next reads a position still being traveled
     //    through.
     //  - Scroll again on every attempt. The footer renders with the layout, so
     //    it is visible long before the dashboard's data is, and each thing that

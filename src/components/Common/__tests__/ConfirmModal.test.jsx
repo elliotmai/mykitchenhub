@@ -1,4 +1,4 @@
-// ConfirmModal guards every destructive action in the app. The behaviour that
+// ConfirmModal guards every destructive action in the app. The behavior that
 // matters is that it can't be confirmed twice, and can't be confirmed at all
 // while an action is in flight.
 

@@ -26,7 +26,7 @@ const STORE_SECTIONS = [
 /** Section key -> its position in the walk. */
 const ORDER = new Map(STORE_SECTIONS.map((section, index) => [section.key, index]));
 
-/** Where an unrecognised item goes. */
+/** Where an unrecognized item goes. */
 const FALLBACK_SECTION = 'other';
 
 /**

@@ -23,7 +23,7 @@ const isNarrowViewport = () => {
 };
 
 /**
- * A labelled, collapsible group of filter controls.
+ * A labeled, collapsible group of filter controls.
  *
  * @param {string}  [title]        header text
  * @param {number}  [activeCount]  how many filters are currently applied

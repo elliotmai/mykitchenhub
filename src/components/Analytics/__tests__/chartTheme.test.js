@@ -75,7 +75,7 @@ describe('formatters', () => {
     expect(formatCurrencyShort(null)).toBe('');
   });
 
-  it('pluralises purchase counts', () => {
+  it('pluralizes purchase counts', () => {
     expect(formatPurchases(1)).toBe('1 time');
     expect(formatPurchases(4)).toBe('4 times');
     expect(formatPurchases(0)).toBe('0 times');

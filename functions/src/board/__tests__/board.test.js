@@ -150,7 +150,7 @@ describe('GET /', () => {
     expect(db.__writes).toHaveLength(0);
   });
 
-  it('honours a timezone recorded on the user document', async () => {
+  it('honors a timezone recorded on the user document', async () => {
     db = makeFakeFirestore(kitchenDocs({ profile: { timezone: 'Europe/London' } }));
     const { body } = await call(db);
     expect(body.today).toBe('2026-11-18');

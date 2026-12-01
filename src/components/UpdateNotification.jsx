@@ -133,7 +133,7 @@ const UpdateNotification = ({
       width: `${progress * 100}%`,
       backgroundColor: '#2E7D32',
       borderRadius: px(3),
-      // Long enough that the bar is visibly travelling rather than jumping,
+      // Long enough that the bar is visibly traveling rather than jumping,
       // short enough that it has arrived before the next stage begins.
       transition: 'width 0.4s ease-out',
     },

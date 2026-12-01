@@ -72,7 +72,7 @@ describe('Recipes page — dishes', () => {
     expect(screen.getByText('2 recipes')).toBeInTheDocument();
   });
 
-  it('opens a dish to all its recipes, favourite first', async () => {
+  it('opens a dish to all its recipes, favorite first', async () => {
     const { user } = await renderRecipes({
       recipes: LASAGNAS,
       view: 'dishes',
@@ -81,20 +81,20 @@ describe('Recipes page — dishes', () => {
     await user.click(screen.getByRole('button', { name: 'Lasagna' }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Lasagna');
     expect(screen.getByText("Grandma's Lasagna")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Favourite' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Favorite' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
   });
 
-  it('chooses a favourite, renames, moves and merges', async () => {
+  it('chooses a favorite, renames, moves and merges', async () => {
     const { user } = await renderRecipes({
       recipes: LASAGNAS,
       route: '/recipes?dish=lasagna',
       view: 'dishes',
     });
 
-    await user.click(screen.getAllByRole('button', { name: 'Make favourite' })[0]);
+    await user.click(screen.getAllByRole('button', { name: 'Make favorite' })[0]);
     expect(fs.setDoc).toHaveBeenCalledWith(
       expect.objectContaining({ path: 'dishes/lasagna' }),
       expect.objectContaining({ favoriteRecipeId: expect.any(String) }),

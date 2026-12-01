@@ -48,8 +48,8 @@ export const SHOPPING_ITEM_STATUSES = ['pending', 'bought'];
 /**
  * Lowercased and trimmed, for matching one name against another.
  *
- * The same normalisation `buildShoppingList` uses, so a typed "Milk" and a
- * derived "milk" recognise each other.
+ * The same normalization `buildShoppingList` uses, so a typed "Milk" and a
+ * derived "milk" recognize each other.
  */
 export const normalizeName = (value) =>
   String(value ?? '')

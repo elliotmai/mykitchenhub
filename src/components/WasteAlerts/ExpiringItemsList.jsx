@@ -1,5 +1,5 @@
 // src/components/WasteAlerts/ExpiringItemsList.jsx
-// A compact, colour-coded list of everything about to expire — soonest first.
+// A compact, color-coded list of everything about to expire — soonest first.
 
 import React from 'react';
 import { Badge, Card, ListGroup } from 'react-bootstrap';

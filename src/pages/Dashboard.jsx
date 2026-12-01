@@ -51,7 +51,7 @@ export const weekRangeLabel = (weekStart) => {
 };
 
 /**
- * Items in the five-day window the inventory page colour-codes as at-risk.
+ * Items in the five-day window the inventory page color-codes as at-risk.
  *
  * Shares `isExpiringWithin` with the waste-alerts page so the dashboard tile
  * and that page can never disagree about the same kitchen — the two used to

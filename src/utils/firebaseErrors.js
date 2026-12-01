@@ -15,7 +15,7 @@
  *
  * Firestore reports `permission-denied`, Storage reports `storage/unauthorized`,
  * callable Functions report `functions/permission-denied`, and Auth reports
- * `auth/wrong-password`. Normalising to the last segment lets one table cover
+ * `auth/wrong-password`. Normalizing to the last segment lets one table cover
  * the codes that mean the same thing everywhere, while the prefixed tables below
  * still get first refusal on the ones that don't.
  */
@@ -131,7 +131,7 @@ const SHARED_MESSAGES = {
  * @param {Error|string} err   the caught error, or a bare code
  * @param {object}   [options]
  * @param {string}   [options.action]   verb phrase: 'save that item'
- * @param {string}   [options.fallback] used when the code is unrecognised
+ * @param {string}   [options.fallback] used when the code is unrecognized
  */
 export const friendlyError = (err, { action = DEFAULT_ACTION, fallback } = {}) => {
   const code = errorCode(err);

@@ -1,14 +1,14 @@
 // src/components/Analytics/chartTheme.js
 // The chart half of the design system.
 //
-// The pastel tokens in src/styles/design-system.css are surface colours — as
+// The pastel tokens in src/styles/design-system.css are surface colors — as
 // data marks on a white card they sit far too light to read (--mkh-primary
 // #a8d5e2 is only 1.4:1 against #ffffff). These are deeper steps of the *same*
 // hue families, chosen so the charts still look like the rest of the app while
 // actually being legible.
 //
 // The palette is validated, not eyeballed. Against the white card surface, with
-// every pair checked (not just neighbours):
+// every pair checked (not just neighbors):
 //
 //   lightness band     PASS  all 3 inside OKLCH L 0.43–0.77
 //   chroma floor       PASS  all 3 >= 0.10
@@ -46,7 +46,7 @@ export const MAX_BAR_SIZE = 24;
 /** 4px rounded data-end, square at the baseline — horizontal bars grow right. */
 export const BAR_RADIUS = [0, 4, 4, 0];
 
-/** Shared axis tick styling: text tokens, never the series colour. */
+/** Shared axis tick styling: text tokens, never the series color. */
 export const AXIS_TICK = { fill: TEXT_MUTED, fontSize: 12 };
 
 /** Tooltip chrome, matching the app's card surface. */

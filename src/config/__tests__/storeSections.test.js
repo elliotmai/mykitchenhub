@@ -70,7 +70,7 @@ describe('groupByStoreSection', () => {
     expect(groups[0].label).toBe('Produce');
   });
 
-  it('sorts Other last, so unrecognised items do not head the list', () => {
+  it('sorts Other last, so unrecognized items do not head the list', () => {
     const groups = groupByStoreSection([{ name: 'birthday candles' }, { name: 'spinach' }]);
     expect(groups[groups.length - 1].key).toBe(FALLBACK_SECTION);
   });

@@ -543,7 +543,7 @@ describe('parsePlan', () => {
     expect(plan.entries[0].usesIngredients).toEqual(recipe().ingredients);
   });
 
-  it('normalises the batch group into null when empty', () => {
+  it('normalizes the batch group into null when empty', () => {
     const plan = parsePlan(
       modelPlan({
         entries: [

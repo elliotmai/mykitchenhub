@@ -38,7 +38,7 @@ describe('dishKey: what a name means as a dish', () => {
     expect(dishKey('Green Rice')).not.toBe(dishKey('Cilantro Lime Rice'));
   });
 
-  it('singularises sensibly', () => {
+  it('singularizes sensibly', () => {
     expect(['berries', 'dishes', 'boxes', 'glass', 'bus', 'peas', 'ham'].map(singular)).toEqual([
       'berry',
       'dish',
@@ -85,7 +85,7 @@ describe('grouping recipes into dishes', () => {
     expect(assignDishes([r('e', 'Go Big Spud (Cheesy Loaded Potato Soup)')]).e).toBe('go-big-spud');
   });
 
-  it('puts the favourite first, else the most cooked', () => {
+  it('puts the favorite first, else the most cooked', () => {
     const lasagna = groupDishes(recipes, { lasagna: { favoriteRecipeId: 'c' } }).find(
       (d) => d.id === 'lasagna'
     );
@@ -98,7 +98,7 @@ describe('grouping recipes into dishes', () => {
     expect(recipeToCook(null)).toBeNull();
   });
 
-  it('honours a recipe moved by hand, a renamed dish and a merge', () => {
+  it('honors a recipe moved by hand, a renamed dish and a merge', () => {
     const docs = {
       lasagna: { name: 'Lasagne' },
       chili: { mergedInto: 'lasagna' },

@@ -118,7 +118,7 @@ describe('menus feed the shopping list', () => {
     ],
   };
 
-  it('cooks a dish from its favourite recipe', () => {
+  it('cooks a dish from its favorite recipe', () => {
     expect(menuRecipes(day, dishes, recipes).map((m) => [m.label, m.recipe?.id ?? null])).toEqual([
       ['Ribs', 'r3'],
       ['Green Rice', 'r1'],

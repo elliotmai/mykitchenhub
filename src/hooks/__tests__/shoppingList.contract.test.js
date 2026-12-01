@@ -6,7 +6,7 @@
 //
 // This test runs one corpus through both copies and fails on any
 // disagreement: about what a week needs, what the kitchen covers, how a typed
-// item is normalised, which line a duplicate keeps, how an amount reads, or
+// item is normalized, which line a duplicate keeps, how an amount reads, or
 // which aisle anything is filed in. It lives in the frontend suite because
 // only this runner transpiles ESM, so the `unit` CI job guards a
 // functions-only change too — as csvValidation.contract.test.js does.

@@ -189,7 +189,7 @@ service cloud.firestore {
           && request.resource.data.itemsAdded >= 0;
 
         // Users can update a delivery (e.g. mark it cooked). `source` is
-        // re-checked so a delivery cannot be relabelled out of the HelloFresh
+        // re-checked so a delivery cannot be relabeled out of the HelloFresh
         // history it belongs to, and the field set is re-checked so an update
         // cannot strip the counts the history list renders.
         allow update: if isOwner(userId)

@@ -46,7 +46,7 @@ const UNICODE_FRACTIONS = {
 };
 const FRACTION_CHARS = Object.keys(UNICODE_FRACTIONS).join('');
 
-/** Units we recognise after a quantity. Size words (large, medium) stay in the name. */
+/** Units we recognize after a quantity. Size words (large, medium) stay in the name. */
 const UNITS = new Map(
   Object.entries({
     tsp: 'tsp',
@@ -73,10 +73,10 @@ const UNITS = new Map(
     kg: 'kg',
     ml: 'ml',
     l: 'l',
-    liter: 'l',
-    liters: 'l',
     litre: 'l',
     litres: 'l',
+    liter: 'l',
+    liters: 'l',
     pt: 'pt',
     pint: 'pint',
     pints: 'pints',

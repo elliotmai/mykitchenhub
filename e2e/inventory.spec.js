@@ -36,7 +36,7 @@ test.describe('inventory', () => {
     await expect(page.getByText('Basmati Rice')).toBeVisible();
   });
 
-  test('colour-codes items by how soon they expire', async ({ authedPage: page }) => {
+  test('color-codes items by how soon they expire', async ({ authedPage: page }) => {
     // Scoped to card badges — the expiry filter dropdown contains <option>
     // elements with the same words.
     const badge = (label) => page.locator('.card .badge').filter({ hasText: label });

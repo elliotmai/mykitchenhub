@@ -210,7 +210,7 @@ describe('the dashboard and the waste alerts page', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Hook behaviour
+// Hook behavior
 // ---------------------------------------------------------------------------
 
 describe('useWasteAlerts grouping', () => {
@@ -229,7 +229,7 @@ describe('useWasteAlerts grouping', () => {
     ]);
   });
 
-  it('splits them into the buckets the colour-coding uses', async () => {
+  it('splits them into the buckets the color-coding uses', async () => {
     const { result } = await renderAlerts([
       makeItem({ id: 'a', name: 'Yogurt', expiresAt: daysFromNow(-1) }),
       makeItem({ id: 'b', name: 'Salmon', expiresAt: daysFromNow(1) }),
@@ -241,7 +241,7 @@ describe('useWasteAlerts grouping', () => {
     expect(result.current.buckets.expired.map((i) => i.name)).toEqual(['Yogurt']);
   });
 
-  it('honours a wider window when asked for one', async () => {
+  it('honors a wider window when asked for one', async () => {
     const { result } = await renderAlerts(
       [makeItem({ id: 'a', name: 'Cheese', expiresAt: daysFromNow(12) })],
       [FRIDGE, FREEZER],

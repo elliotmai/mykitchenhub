@@ -20,7 +20,7 @@ export const SHELF_LIFE_DEFAULTS = {
   pantry: 90,
 };
 
-/** Last-resort shelf life when even the location type is unrecognised. */
+/** Last-resort shelf life when even the location type is unrecognized. */
 export const FALLBACK_SHELF_LIFE_DAYS = 30;
 
 /**
