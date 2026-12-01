@@ -62,23 +62,23 @@ test.describe('waste alerts', () => {
   test('is reachable from the sidebar', async ({ authedPage: page }) => {
     await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
 
-    // Wait for the app shell before probing it. `isVisible()` below is a
-    // one-shot check with no auto-waiting, and right after domcontentloaded
-    // React has not mounted the layout yet — so without this the hamburger
-    // reads as absent, the sidebar never opens, and the click below spends the
-    // whole timeout on a link parked off-screen.
+    // Wait for the app shell before reaching for its navigation.
     await expect(page.locator('.app-footer__version')).toBeVisible();
 
-    // On a phone the sidebar sits off-screen until the hamburger opens it. The
-    // hamburger is `d-lg-none`, so on desktop it is display:none and the
-    // sidebar is already on screen.
-    const toggle = page.getByRole('button', { name: 'Toggle sidebar' });
-    if (await toggle.isVisible()) {
-      await toggle.click();
-      await expect(page.locator('.app-sidebar--open')).toBeVisible();
+    // The sidebar is there from the lg breakpoint up; below it, the page
+    // lives in the avatar menu beside the bottom tab bar.
+    if ((page.viewportSize()?.width ?? 0) >= 992) {
+      await page
+        .getByRole('navigation', { name: 'Main navigation' })
+        .getByRole('link', { name: 'Waste Alerts' })
+        .click();
+    } else {
+      await page.getByRole('button', { name: 'Menu' }).click();
+      await page
+        .locator('.app-navbar__dropdown')
+        .getByRole('link', { name: 'Waste Alerts' })
+        .click();
     }
-
-    await page.getByRole('link', { name: 'Waste Alerts' }).first().click();
 
     await expect(page).toHaveURL(/\/waste-alerts/);
     await expect(page.locator('.app-footer__version')).toBeVisible();

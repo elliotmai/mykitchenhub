@@ -263,3 +263,13 @@
   padding: var(--mkh-spacing-md);
 }
 */
+
+/* Below lg the bottom tab bar and the avatar menu are the navigation; the
+   sidebar is not a drawer any more, so it is not in the page at all there
+   (and screen readers and keyboards don't land on an off-screen copy). */
+@media (max-width: 991.98px) {
+  .app-sidebar,
+  .sidebar-backdrop {
+    display: none;
+  }
+}

@@ -1,5 +1,9 @@
 // src/components/Layout/Navbar.jsx
-// Top navigation bar with user menu and mobile toggle
+// Top navigation bar with the user menu.
+//
+// On phones and tablets the bottom tab bar holds the five main pages, and the
+// pages it has no room for live in this menu (under the avatar), so there is
+// no hamburger and drawer as a second, overlapping way round the app.
 // Responsive design with dropdown for user actions
 
 import React, { useState } from 'react';
@@ -8,15 +12,16 @@ import { Navbar as BSNavbar, Container, Nav, Dropdown, Badge } from 'react-boots
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ChefHat,
-  Menu,
   Bell,
-  User,
   Settings,
   LogOut,
-  // eslint-disable-next-line
   AlertTriangle,
+  CalendarHeart,
+  Truck,
+  BarChart3,
 } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
+import { SHARED_PATHS, useKitchen } from '../Auth/HouseholdGate';
 import './Navbar.css';
 import KitchenSwitcher from '../../sharing/KitchenSwitcher';
 import '../../pwa-safe-area.css';
@@ -26,14 +31,24 @@ import '../../pwa-safe-area.css';
  *
  * Top navigation bar with:
  * - Logo and app name
- * - Mobile sidebar toggle
+ * - On phones and tablets, the pages the bottom bar has no room for
  * - Notifications indicator
  * - User menu with profile and logout
  *
- * @param {function} onToggleSidebar - Callback to toggle mobile sidebar
  * @param {number} alertCount - Number of active alerts to display
  */
-const Navbar = ({ onToggleSidebar, alertCount = 0 }) => {
+/** Pages the bottom tab bar has no room for, offered in the menu below lg. */
+export const MENU_PAGES = [
+  { path: '/waste-alerts', label: 'Waste Alerts', icon: AlertTriangle },
+  { path: '/events', label: 'Events', icon: CalendarHeart },
+  { path: '/hellofresh', label: 'HelloFresh', icon: Truck },
+  { path: '/analytics', label: 'Analytics', icon: BarChart3 },
+];
+
+const Navbar = ({ alertCount = 0 }) => {
+  // A shared kitchen offers the event side of the app only.
+  const { active } = useKitchen();
+  const menuPages = MENU_PAGES.filter((p) => !active || SHARED_PATHS.includes(p.path));
   const { user, userProfile, logout } = useAuth();
   const navigate = useNavigate();
   // eslint-disable-next-line
@@ -75,16 +90,6 @@ const Navbar = ({ onToggleSidebar, alertCount = 0 }) => {
   return (
     <BSNavbar className="app-navbar" expand="lg" fixed="top">
       <Container fluid className="app-navbar__container">
-        {/* Mobile Menu Toggle */}
-        <button
-          type="button"
-          className="app-navbar__toggle d-lg-none"
-          onClick={onToggleSidebar}
-          aria-label="Toggle sidebar"
-        >
-          <Menu size={24} />
-        </button>
-
         {/* Logo / Brand */}
         <BSNavbar.Brand as={Link} to="/dashboard" className="app-navbar__brand">
           <div className="app-navbar__logo">
@@ -117,7 +122,12 @@ const Navbar = ({ onToggleSidebar, alertCount = 0 }) => {
 
           {/* User Menu */}
           <Dropdown show={showDropdown} onToggle={(show) => setShowDropdown(show)} align="end">
-            <Dropdown.Toggle as="button" className="app-navbar__user-btn" id="user-dropdown">
+            <Dropdown.Toggle
+              as="button"
+              className="app-navbar__user-btn"
+              id="user-dropdown"
+              aria-label="Menu"
+            >
               <div className="app-navbar__avatar">{getInitials()}</div>
               <span className="app-navbar__user-name d-none d-md-inline">{getDisplayName()}</span>
             </Dropdown.Toggle>
@@ -133,13 +143,29 @@ const Navbar = ({ onToggleSidebar, alertCount = 0 }) => {
 
               <Dropdown.Divider />
 
-              <Dropdown.Item as={Link} to="/settings" className="app-navbar__dropdown-item">
-                <User size={16} />
-                Profile
-              </Dropdown.Item>
+              <div className="app-navbar__dropdown-switcher d-sm-none">
+                <KitchenSwitcher />
+              </div>
+
+              {menuPages.map(({ path, label, icon: Icon }) => (
+                <Dropdown.Item
+                  key={path}
+                  as={Link}
+                  to={path}
+                  className="app-navbar__dropdown-item d-lg-none"
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  {label}
+                  {path === '/waste-alerts' && alertCount > 0 ? (
+                    <span className="app-navbar__dropdown-count">
+                      {alertCount > 9 ? '9+' : alertCount}
+                    </span>
+                  ) : null}
+                </Dropdown.Item>
+              ))}
 
               <Dropdown.Item as={Link} to="/settings" className="app-navbar__dropdown-item">
-                <Settings size={16} />
+                <Settings size={16} aria-hidden="true" />
                 Settings
               </Dropdown.Item>
 

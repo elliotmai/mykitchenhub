@@ -2,7 +2,7 @@
 // Main application layout wrapper
 // Combines Navbar, Sidebar, Footer with main content area
 
-import React, { useState, useCallback } from 'react';
+import React, { useCallback } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import useWasteAlerts from '../../hooks/useWasteAlerts';
 import useIdleReturn from '../../hooks/useIdleReturn';
@@ -32,7 +32,6 @@ import './AppLayout.css';
  * cannot drift apart.
  */
 const AppLayout = () => {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const { counts } = useWasteAlerts();
   const alertCount = counts.total;
   const navigate = useNavigate();
@@ -46,16 +45,15 @@ const AppLayout = () => {
   const returnToBoard = useCallback(() => navigate('/kiosk'), [navigate]);
   useIdleReturn(returnToBoard, { enabled: isKioskDevice() });
 
-  const toggleSidebar = () => setSidebarOpen(!sidebarOpen);
-  const closeSidebar = () => setSidebarOpen(false);
-
   return (
     <div className="app-layout">
       {/* Top Navigation */}
-      <Navbar onToggleSidebar={toggleSidebar} alertCount={alertCount} />
+      <Navbar alertCount={alertCount} />
 
       {/* Sidebar Navigation */}
-      <Sidebar isOpen={sidebarOpen} onClose={closeSidebar} alertCount={alertCount} />
+      {/* Desktop only: below lg the bottom bar and the avatar menu replace it,
+          so it is never opened as a drawer there. */}
+      <Sidebar isOpen={false} onClose={() => {}} alertCount={alertCount} />
 
       {/* Main Content Area */}
       <main className="app-layout__main">
@@ -66,9 +64,9 @@ const AppLayout = () => {
       </main>
 
       {/* Bottom tab bar — phones only, hidden above the sidebar breakpoint.
-          The five pages a cook moves between are one tap away; the header's
-          menu button opens the drawer for the rest, and its bell carries the
-          count of food going off. */}
+          The five pages a cook moves between are one tap away; the avatar
+          menu holds the rest, and the bell carries the count of food going
+          off. */}
       <MobileNav />
 
       {/* Accumulating "What's New" popup */}
