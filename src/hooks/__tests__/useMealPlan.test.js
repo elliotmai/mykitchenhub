@@ -1364,13 +1364,17 @@ describe('a shopping list that counts units', () => {
     expect(list.map((i) => `${i.quantity} ${i.unit}`)).toEqual(['2 cup', '200 g']);
   });
 
-  it('does not let four gallons of salmon cover one fillet', () => {
+  it('counts stock in a measure that will not convert as had (a box of pasta for 0.2 lb)', () => {
     const list = buildShoppingList(
-      [entryUsing([{ name: 'Salmon', normalized: 'salmon', quantity: 1, unit: 'fillet' }])],
-      [makeItem({ name: 'Salmon', normalized: 'salmon', quantity: 4, unit: 'gal' })]
+      [
+        entryUsing([
+          { name: 'Bow tie pasta', normalized: 'bow tie pasta', quantity: 0.2, unit: 'lb' },
+        ]),
+      ],
+      [makeItem({ name: 'Bowtie pasta', normalized: 'bowtie pasta', quantity: 1, unit: 'boxes' })]
     );
 
-    expect(list[0].haveInInventory).toBe(false);
+    expect(list[0].haveInInventory).toBe(true);
     expect(list[0].onHand).toBe(0);
   });
 

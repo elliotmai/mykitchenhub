@@ -15,7 +15,7 @@ const {
   normalizeName,
 } = require('./shoppingList');
 const { groupByStoreSection } = require('./storeSections');
-const { ingredientAlternatives, ingredientKey, measureKey } = require('./ingredientMeasure');
+const { ingredientAlternatives, lineKey, measureKey } = require('./ingredientMeasure');
 const { toRecipeCard } = require('./recipeCards');
 const { localDay, daysUntil, shiftDayKey, startOfWeekKey, toDate } = require('./dates');
 
@@ -130,7 +130,7 @@ const mealsNeeding = (row, weekEntries) => {
     // of measure, including an "or" ingredient that was folded into this line.
     const uses = (entry.usesIngredients || []).some((ingredient) => {
       if (measureKey(ingredient.unit) !== measure) return false;
-      const key = ingredientKey(ingredient.normalized || ingredient.name);
+      const key = lineKey(ingredient);
       return key === row.normalized || ingredientAlternatives(key).includes(row.normalized);
     });
     const name = String(entry.recipeName ?? '').trim();
