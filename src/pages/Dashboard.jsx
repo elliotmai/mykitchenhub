@@ -18,6 +18,7 @@ import {
   UrgentAlerts,
   MealPlanPreview,
   QuickActions,
+  TonightCard,
   countPlannedMeals,
 } from '../components/Dashboard';
 import AmountCheck from '../components/Inventory/AmountCheck';
@@ -111,12 +112,18 @@ const Dashboard = () => {
   return (
     <div className="dashboard-page">
       {/* Welcome Header */}
-      <div className="mb-4">
-        <h1 className="h3 dashboard-page__greeting">
-          {getGreeting()}, {displayName}! 👋
+      <header className="dashboard-page__header">
+        <p className="dashboard-page__date">
+          {new Date().toLocaleDateString('en-US', {
+            weekday: 'long',
+            month: 'long',
+            day: 'numeric',
+          })}
+        </p>
+        <h1 className="dashboard-page__greeting">
+          {getGreeting()}, {displayName}
         </h1>
-        <p className="text-muted mb-0">Here's what's happening in your kitchen today.</p>
-      </div>
+      </header>
 
       {loadErrors.length > 0 ? (
         <Alert variant="warning" className="mb-4">
@@ -124,49 +131,56 @@ const Dashboard = () => {
         </Alert>
       ) : null}
 
-      {/* Quick Stats */}
-      <Row className="g-3 mb-4">
-        <Col xs={6} lg={3}>
-          <StatCard
-            label="Total Items"
-            value={itemsError ? null : items.length}
-            icon={Package}
-            to="/inventory"
-            loading={itemsLoading}
-            hint="in your kitchen"
-          />
+      <Row className="g-3 mb-4 align-items-stretch">
+        <Col lg={7}>
+          <TonightCard weekDays={weekDays} entriesByDay={entriesByDay} loading={planLoading} />
         </Col>
-        <Col xs={6} lg={3}>
-          <StatCard
-            label="Expiring Soon"
-            value={itemsError ? null : expiringSoon}
-            icon={AlertTriangle}
-            tone={expiringSoon > 0 ? 'warning' : 'default'}
-            to="/inventory"
-            loading={itemsLoading}
-            hint="within 5 days"
-          />
-        </Col>
-        <Col xs={6} lg={3}>
-          <StatCard
-            label="Recipes"
-            value={recipesError ? null : recipeCount}
-            icon={BookOpen}
-            tone="success"
-            to="/recipes"
-            loading={recipesLoading}
-            hint="ready to cook"
-          />
-        </Col>
-        <Col xs={6} lg={3}>
-          <StatCard
-            label="Meals Planned"
-            value={planError ? null : mealCount}
-            icon={Calendar}
-            to="/meal-plan"
-            loading={planLoading}
-            hint="this week"
-          />
+        <Col lg={5}>
+          {/* Quick Stats */}
+          <Row className="g-2 g-md-3">
+            <Col xs={3} lg={6}>
+              <StatCard
+                label="Items"
+                value={itemsError ? null : items.length}
+                icon={Package}
+                to="/inventory"
+                loading={itemsLoading}
+                hint="in your kitchen"
+              />
+            </Col>
+            <Col xs={3} lg={6}>
+              <StatCard
+                label="Use soon"
+                value={itemsError ? null : expiringSoon}
+                icon={AlertTriangle}
+                tone={expiringSoon > 0 ? 'warning' : 'default'}
+                to="/inventory"
+                loading={itemsLoading}
+                hint="within 5 days"
+              />
+            </Col>
+            <Col xs={3} lg={6}>
+              <StatCard
+                label="Recipes"
+                value={recipesError ? null : recipeCount}
+                icon={BookOpen}
+                tone="success"
+                to="/recipes"
+                loading={recipesLoading}
+                hint="ready to cook"
+              />
+            </Col>
+            <Col xs={3} lg={6}>
+              <StatCard
+                label="Planned"
+                value={planError ? null : mealCount}
+                icon={Calendar}
+                to="/meal-plan"
+                loading={planLoading}
+                hint="this week"
+              />
+            </Col>
+          </Row>
         </Col>
       </Row>
 
@@ -184,7 +198,7 @@ const Dashboard = () => {
         />
       ) : null}
 
-      <Row className="g-4">
+      <Row className="g-3">
         <Col lg={6}>
           <UrgentAlerts items={items} loading={itemsLoading} />
         </Col>
@@ -198,7 +212,7 @@ const Dashboard = () => {
           />
         </Col>
 
-        <Col lg={6}>
+        <Col xs={12}>
           <QuickActions />
         </Col>
       </Row>

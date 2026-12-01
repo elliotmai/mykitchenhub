@@ -100,8 +100,12 @@ const Navbar = ({ onToggleSidebar, alertCount = 0 }) => {
           <button
             type="button"
             className="app-navbar__icon-btn"
-            onClick={() => navigate('/dashboard')}
-            aria-label="View notifications"
+            onClick={() => navigate('/waste-alerts')}
+            aria-label={
+              alertCount > 0
+                ? `${alertCount} ${alertCount === 1 ? 'item' : 'items'} going off, see waste alerts`
+                : 'Waste alerts'
+            }
           >
             <Bell size={20} />
             {alertCount > 0 && (

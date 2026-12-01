@@ -14,6 +14,16 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.01.1',
+    date: 'December 2026',
+    items: [
+      '\u{1F33F} A fresh look: herb green, clearer type and darker, easier-to-read text everywhere.',
+      '\u{1F4F1} On a phone, Plan and Shopping now have their own tabs at the bottom. Waste alerts are on the bell at the top.',
+      '\u{1F37D}\u{FE0F} Home opens on what you are cooking today, with the food to use first right under it.',
+      '\u{1F9CA} Food that is going off now has a red or amber edge and a clear label, instead of a whole pink card.',
+    ],
+  },
+  {
     version: '2026.11.29.2',
     date: 'November 2026',
     items: [

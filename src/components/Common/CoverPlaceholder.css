@@ -1,0 +1,48 @@
+.cover-placeholder {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+  overflow: hidden;
+  padding: 0 0.875rem;
+}
+
+.cover-placeholder__letter {
+  font-family: var(--mkh-font-display);
+  font-weight: 800;
+  font-size: 6.5rem;
+  line-height: 0.78;
+  letter-spacing: -0.04em;
+  transform: translateY(0.06em);
+}
+
+.cover-placeholder--sage {
+  background: #e4eee7;
+  color: #b9d1c1;
+}
+
+.cover-placeholder--saffron {
+  background: #fbefd5;
+  color: #efd09a;
+}
+
+.cover-placeholder--tomato {
+  background: #f8e4de;
+  color: #ecbfb2;
+}
+
+.cover-placeholder--sky {
+  background: #e3ecf1;
+  color: #bccfdb;
+}
+
+/* On a phone a photo-less card does not need a photo-sized slab. */
+@media (max-width: 575.98px) {
+  .cover-placeholder {
+    height: 88px !important;
+  }
+
+  .cover-placeholder__letter {
+    font-size: 4.75rem;
+  }
+}

@@ -5,13 +5,14 @@
 import { tagLabel } from '../../utils/tags';
 import React from 'react';
 import { Card, Badge, Button } from 'react-bootstrap';
-import { Clock, Users, ChefHat, Pencil, Trash2, UtensilsCrossed } from 'lucide-react';
+import { Clock, Users, ChefHat, Pencil, Trash2 } from 'lucide-react';
+import CoverPlaceholder from '../Common/CoverPlaceholder';
 import { totalTime, SOURCE_LABELS, canDeleteRecipe } from '../../hooks/useRecipes';
 
 const DIFFICULTY_STYLES = {
-  easy: { background: 'var(--mkh-expiring-safe)', color: 'var(--mkh-success-text)' },
-  medium: { background: 'var(--mkh-expiring-warning)', color: 'var(--mkh-warning-text)' },
-  hard: { background: 'var(--mkh-expiring-critical)', color: 'var(--mkh-danger-text)' },
+  easy: { background: 'var(--mkh-success)', color: 'var(--mkh-success-text)' },
+  medium: { background: 'var(--mkh-warning)', color: 'var(--mkh-warning-text)' },
+  hard: { background: 'var(--mkh-danger)', color: 'var(--mkh-danger-text)' },
 };
 
 const MAX_VISIBLE_TAGS = 3;
@@ -60,13 +61,7 @@ const RecipeCard = ({ recipe, onView, onEdit, onDelete, onCook, currentUid }) =>
           style={{ height: 140, objectFit: 'cover' }}
         />
       ) : (
-        <div
-          className="d-flex align-items-center justify-content-center"
-          style={{ height: 140, background: 'var(--mkh-bg-card)' }}
-          aria-hidden="true"
-        >
-          <UtensilsCrossed size={36} className="text-muted opacity-50" />
-        </div>
+        <CoverPlaceholder name={recipe.name} height={140} />
       )}
 
       <Card.Body className="p-3 d-flex flex-column gap-2">

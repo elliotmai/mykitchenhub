@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { Button, Form, InputGroup } from 'react-bootstrap';
 import { Timer, X } from 'lucide-react';
 
+import ConfirmModal from '../components/Common/ConfirmModal';
 import { useTimers } from './TimersProvider';
 import { isDone, timerText } from './timerLogic';
 
@@ -18,6 +19,9 @@ const TimerTray = () => {
   const [minutes, setMinutes] = useState('');
   const [label, setLabel] = useState('');
   const [problem, setProblem] = useState(null);
+  // The timer waiting on "stop it?", answered in an in-app dialog rather than
+  // the browser's own confirm box, which froze the page and looked foreign.
+  const [stopping, setStopping] = useState(null);
 
   const begin = async (mins, name = label) => {
     const result = await start({ minutes: mins, label: name });
@@ -36,12 +40,23 @@ const TimerTray = () => {
     begin(Number(minutes));
   };
 
-  const cancel = (t) => {
-    if (window.confirm(`Stop the ${t.label} timer?`)) stop(t.id);
-  };
+  const cancel = (t) => setStopping(t);
 
   return (
     <div className="kitchen-timer-tray" aria-label="Kitchen timers">
+      <ConfirmModal
+        show={Boolean(stopping)}
+        onHide={() => setStopping(null)}
+        onConfirm={() => {
+          if (stopping) stop(stopping.id);
+          setStopping(null);
+        }}
+        title={stopping ? `Stop the ${stopping.label} timer?` : 'Stop the timer?'}
+        message="It stops on every screen in the house."
+        confirmText="Stop timer"
+        cancelText="Keep it running"
+        variant="warning"
+      />
       {timers
         .filter((t) => !isDone(t, now))
         .map((t) => (

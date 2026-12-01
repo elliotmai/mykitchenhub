@@ -332,7 +332,7 @@ describe('isCustomShelfLife', () => {
 describe('expiration colour-coding', () => {
   it.each([
     ['Expired', -1],
-    ['Critical', 1],
+    ['Use today', 1],
     ['Soon', 4],
     ['Fresh', 60],
   ])('labels an item expiring in %2$i days as %1$s', (label, days) => {
@@ -361,7 +361,7 @@ describe('expiration colour-coding', () => {
   it('builds a badge style from the level tokens', () => {
     const style = getExpirationBadgeStyle(daysFromNow(-1));
     expect(style.background).toBe(EXPIRATION_LEVELS.expired.background);
-    expect(style.border).toContain(EXPIRATION_LEVELS.expired.foreground);
+    expect(style.color).toBe(EXPIRATION_LEVELS.expired.foreground);
   });
 
   it('falls back to fresh rather than crashing on a missing expiry', () => {

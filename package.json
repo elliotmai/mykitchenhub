@@ -5,6 +5,8 @@
   "description": "Recipe & Inventory Management Progressive Web Application",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.117.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/figtree": "^5.3.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "axios": "^1.6.0",

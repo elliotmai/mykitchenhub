@@ -8,7 +8,7 @@
    -------------------------------------------------------------------------- */
 .login-page {
   min-height: 100vh;
-  background: linear-gradient(135deg, var(--mkh-bg-primary) 0%, #ede8e0 100%);
+  background: var(--mkh-bg-primary);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -28,14 +28,16 @@
   justify-content: center;
   width: 80px;
   height: 80px;
-  background: linear-gradient(135deg, var(--mkh-primary) 0%, var(--mkh-secondary) 100%);
+  background: var(--mkh-primary);
   border-radius: var(--mkh-radius-xl);
-  color: var(--mkh-text-primary);
+  color: var(--mkh-text-inverse);
   margin-bottom: var(--mkh-spacing-md);
   box-shadow: var(--mkh-shadow-lg);
 }
 
 .login-app-name {
+  font-family: var(--mkh-font-display);
+  letter-spacing: -0.02em;
   font-size: 2rem;
   font-weight: var(--mkh-font-weight-bold);
   color: var(--mkh-text-primary);
@@ -163,7 +165,7 @@
 
 .login-input:focus {
   border-color: var(--mkh-primary);
-  box-shadow: 0 0 0 3px rgba(168, 213, 226, 0.3);
+  box-shadow: 0 0 0 3px var(--mkh-primary-ring);
 }
 
 .login-input::placeholder {
