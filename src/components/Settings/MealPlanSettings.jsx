@@ -119,7 +119,7 @@ const MealPlanSettings = () => {
       </SettingsRow>
 
       <SettingsRow
-        title="Favourite kinds of food"
+        title="Favorite kinds of food"
         hint="Picked for you each time. Leave them all off for a bit of everything."
         stacked
       >
@@ -127,7 +127,7 @@ const MealPlanSettings = () => {
           options={FOOD_KIND_OPTIONS}
           selected={draft.kinds}
           onChange={(kinds) => set({ kinds })}
-          label="Favourite kinds of food"
+          label="Favorite kinds of food"
           idPrefix="settings-kind"
         />
       </SettingsRow>

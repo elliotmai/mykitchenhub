@@ -68,7 +68,7 @@ describe('StatCard', () => {
     expect(screen.getByText('within 5 days')).toBeInTheDocument();
   });
 
-  it('carries the tone through to the icon chip, so colour is never the only cue', () => {
+  it('carries the tone through to the icon chip, so color is never the only cue', () => {
     const { container } = renderWithProviders(
       <StatCard label="Expiring Soon" value={2} icon={Package} tone="warning" />
     );

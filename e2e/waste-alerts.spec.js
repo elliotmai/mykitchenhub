@@ -100,7 +100,7 @@ test.describe('waste alerts', () => {
     await expect(page.getByTestId('summary-critical')).toContainText(/[1-9]/);
   });
 
-  test('colour-codes the at-risk rows', async ({ authedPage: page }) => {
+  test('color-codes the at-risk rows', async ({ authedPage: page }) => {
     await expect(page.locator('.expiration-critical').first()).toBeVisible();
   });
 

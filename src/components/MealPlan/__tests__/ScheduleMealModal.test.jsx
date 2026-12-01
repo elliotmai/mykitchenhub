@@ -46,7 +46,7 @@ describe('recipeLabel', () => {
 });
 
 describe('recipeIngredients', () => {
-  it('normalises names so the shopping list and inventory can match them', () => {
+  it('normalizes names so the shopping list and inventory can match them', () => {
     const ingredients = recipeIngredients({
       ingredients: [{ name: 'Salmon Fillet', quantity: '2', unit: 'fillet' }],
     });
@@ -153,21 +153,21 @@ describe('ScheduleMealModal', () => {
     expect(screen.getByText('All recipes (3)')).toBeInTheDocument();
   });
 
-  it('keeps favourites at the top and saves a new one on the recipe', async () => {
+  it('keeps favorites at the top and saves a new one on the recipe', async () => {
     withRecipes([
       makeRecipe({ id: 'a', name: 'Apple Pie' }),
       makeRecipe({ id: 'z', name: 'Zucchini Bake', favorite: true }),
     ]);
     renderModal();
 
-    const favourites = (await screen.findByText('Favourites', { selector: 'h3' })).parentElement;
-    expect(within(favourites).getByRole('button', { name: /^Zucchini Bake/ })).toBeInTheDocument();
+    const favorites = (await screen.findByText('Favorites', { selector: 'h3' })).parentElement;
+    expect(within(favorites).getByRole('button', { name: /^Zucchini Bake/ })).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Favourite Apple Pie' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Favorite Apple Pie' }));
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
     expect(fs.pathOf(fs.updateDoc.mock.calls[0][0])).toBe('recipes/a');
     expect(fs.updateDoc.mock.calls[0][1]).toEqual({ favorite: true });
-    expect(within(favourites).getByRole('button', { name: /^Apple Pie/ })).toBeInTheDocument();
+    expect(within(favorites).getByRole('button', { name: /^Apple Pie/ })).toBeInTheDocument();
   });
 
   it('shows what was planned recently', async () => {
@@ -366,7 +366,7 @@ describe('planning a dish', () => {
     );
   });
 
-  it('offers a dish with several recipes, decided when cooking, using its favourite for shopping', async () => {
+  it('offers a dish with several recipes, decided when cooking, using its favorite for shopping', async () => {
     const onSave = jest.fn(async () => ({ success: true }));
     renderModal({ onSave });
     const user = userEvent.setup();

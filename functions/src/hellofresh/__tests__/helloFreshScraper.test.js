@@ -190,7 +190,7 @@ describe('extractJsonLd', () => {
 });
 
 describe('parseJsonLdRecipe', () => {
-  it('maps every field the normaliser needs', () => {
+  it('maps every field the normalizer needs', () => {
     const raw = parseJsonLdRecipe(RECIPE_LD, 'https://www.hellofresh.com/recipes/x');
 
     expect(raw.name).toBe('Sweet Chili Chicken');

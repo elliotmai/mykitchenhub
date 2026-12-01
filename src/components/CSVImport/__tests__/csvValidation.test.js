@@ -1,6 +1,6 @@
 // The gatekeeper for bulk import: everything that reaches Firestore comes
 // through here, so these tests cover the messy spreadsheet a real person
-// exports — odd capitalisation, blank lines, "1,200" quantities, a location
+// exports — odd capitalization, blank lines, "1,200" quantities, a location
 // column filled in from memory.
 
 import {

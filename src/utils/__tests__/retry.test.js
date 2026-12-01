@@ -46,7 +46,7 @@ describe('withRetry', () => {
     expect(onRetry.mock.calls.map(([info]) => info.delayMs)).toEqual([10, 20]);
   });
 
-  it('honours a caller-supplied retry test', async () => {
+  it('honors a caller-supplied retry test', async () => {
     const fn = jest.fn().mockRejectedValueOnce(new Error('nope')).mockResolvedValue('ok');
 
     await expect(withRetry(fn, { backoffMs: 1, shouldRetry: () => true })).resolves.toBe('ok');

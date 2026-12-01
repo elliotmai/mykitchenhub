@@ -249,7 +249,7 @@ describe('CSVImporter', () => {
     expect(await screen.findByText('Import did not complete.')).toBeInTheDocument();
   });
 
-  it('summarises a long list of problems instead of printing all of them', async () => {
+  it('summarizes a long list of problems instead of printing all of them', async () => {
     const rows = Array.from({ length: 60 }, (_, i) => `Bad ${i},,ea,Nowhere`);
     const { user } = setup();
 

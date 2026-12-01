@@ -5,7 +5,7 @@
 // preview accepts and the server silently drops.
 //
 // This test runs one corpus of files through both and fails on any
-// disagreement — about which rows are accepted, what they normalise to, what
+// disagreement — about which rows are accepted, what they normalize to, what
 // the errors say, or which line each row is reported as. This repo has been
 // bitten twice by exactly this (a shelf-life table, and locations keyed `name`
 // in one layer and `label` in another), so drift is a red build, not a
@@ -20,13 +20,13 @@ import { CASES, LOCATIONS } from '../../../test-utils/csvContractCorpus';
 const server = require('../../../../functions/src/csvImport/csvValidation');
 
 /** Dates and undefined don't survive a plain equality check across modules. */
-const serialise = (value) => JSON.parse(JSON.stringify(value ?? null));
+const serialize = (value) => JSON.parse(JSON.stringify(value ?? null));
 
-const summarise = (result) => ({
+const summarize = (result) => ({
   hasFileError: Boolean(result.fileError),
   headers: result.headers,
   totalRows: result.totalRows,
-  validRows: result.validRows.map((row) => ({ row: row.row, data: serialise(row.data) })),
+  validRows: result.validRows.map((row) => ({ row: row.row, data: serialize(row.data) })),
   errorRows: result.errorRows.map((row) => ({ row: row.row, errors: row.errors })),
 });
 
@@ -40,7 +40,7 @@ describe('CSV validation contract: browser and Cloud Function agree', () => {
     const fromBrowser = browser.validateCSV(testCase.text, locations);
     const fromServer = server.validateCSV(testCase.text, locations);
 
-    expect(summarise(fromServer)).toEqual(summarise(fromBrowser));
+    expect(summarize(fromServer)).toEqual(summarize(fromBrowser));
   });
 
   // The wording is part of the contract too — an error a person cannot act on
@@ -73,7 +73,7 @@ describe('CSV validation contract: browser and Cloud Function agree', () => {
 
       expect(fromServer.headers).toEqual(fromBrowser.headers);
       expect(fromServer.lines).toEqual(fromBrowser.lines);
-      expect(serialise(fromServer.rows)).toEqual(serialise(fromBrowser.rows));
+      expect(serialize(fromServer.rows)).toEqual(serialize(fromBrowser.rows));
     }
   );
 
@@ -117,7 +117,7 @@ describe('CSV validation contract: browser and Cloud Function agree', () => {
     const fromBrowser = browser.validateCSV(browser.SAMPLE_CSV, LOCATIONS);
     const fromServer = server.validateCSV(browser.SAMPLE_CSV, LOCATIONS);
 
-    expect(summarise(fromServer)).toEqual(summarise(fromBrowser));
+    expect(summarize(fromServer)).toEqual(summarize(fromBrowser));
     expect(fromBrowser.errorRows).toHaveLength(0);
   });
 });

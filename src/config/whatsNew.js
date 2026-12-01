@@ -106,9 +106,9 @@ export const WHATS_NEW = [
     version: '2026.11.28.2',
     date: 'November 2026',
     items: [
-      '\u{2728} Planning your week works again, and asks what you want first. Tap Plan my week to pick the kinds of food, any restrictions like no pork or gluten-free, how many people eat each day, and which days to skip. It picks from your own recipes, favouring what you can already make with your food and staples. Tick Find new recipes with AI to mix in a few new dinners, which are saved to your recipes.',
-      '\u{2699}\uFE0F Settings is easier to find your way around, on phones too, and has a new Meal planning section for your usual servings (2 to start), restrictions, favourite kinds of food and days you skip.',
-      '\u{1F50D} Adding a meal to the plan is much faster. One box searches all your recipes as you type, by name, ingredient or tag, and finds them even with a typo. Tap Beef, Poultry, Dairy-free and the other chips to narrow the list. Your favourites and recently planned meals are at the top, star any recipe to make it a favourite, and the bottom of the screen always shows what you are adding. Type anything that is not a recipe, like Takeout, and add it as it is.',
+      '\u{2728} Planning your week works again, and asks what you want first. Tap Plan my week to pick the kinds of food, any restrictions like no pork or gluten-free, how many people eat each day, and which days to skip. It picks from your own recipes, favoring what you can already make with your food and staples. Tick Find new recipes with AI to mix in a few new dinners, which are saved to your recipes.',
+      '\u{2699}\uFE0F Settings is easier to find your way around, on phones too, and has a new Meal planning section for your usual servings (2 to start), restrictions, favorite kinds of food and days you skip.',
+      '\u{1F50D} Adding a meal to the plan is much faster. One box searches all your recipes as you type, by name, ingredient or tag, and finds them even with a typo. Tap Beef, Poultry, Dairy-free and the other chips to narrow the list. Your favorites and recently planned meals are at the top, star any recipe to make it a favorite, and the bottom of the screen always shows what you are adding. Type anything that is not a recipe, like Takeout, and add it as it is.',
       '\u{1F95B} Out of buttermilk but have milk and a lemon? KitchenHub now knows you can make it. Recipes, meal plan ideas and the Waste Alerts suggestions count ingredients you can make from what you have, like buttermilk, brown sugar, self-rising flour and powdered sugar, and the recipe page tells you how. They stay off your shopping list too.',
     ],
   },
@@ -170,7 +170,7 @@ export const WHATS_NEW = [
     version: '2026.11.25.1',
     date: 'November 2026',
     items: [
-      '\u{1F37D}\uFE0F Dishes. Recipes for the same food sit together: open \u201CLasagna\u201D to see every lasagna recipe you have, each with its own ingredients, steps and photo. Star a favourite, move a recipe to another dish, or rename and merge dishes. Plan a dish for a night and pick which recipe when you cook.',
+      '\u{1F37D}\uFE0F Dishes. Recipes for the same food sit together: open \u201CLasagna\u201D to see every lasagna recipe you have, each with its own ingredients, steps and photo. Star a favorite, move a recipe to another dish, or rename and merge dishes. Plan a dish for a night and pick which recipe when you cook.',
       '\u{1F6D2} Shop by store, the Let\u2019s Eat way. Add stores under \u201CStores\u201D on the shopping list, send each item to the one you buy it at, and read the list store by store. An item remembers its store for next time, and how many is now optional.',
       '\u{1F389} Events. Plan Thanksgiving or a birthday with a date or none, guests, notes and a menu of dishes, over one day or several, then put its whole menu on the shopping list in one tap.',
     ],
@@ -309,7 +309,7 @@ export const WHATS_NEW = [
       '\u{1F50D} The recipe filters now fold away. On a phone the tag list and the four dropdowns used to fill the screen before a single recipe appeared \u2014 tap \u201cFilters\u201d to open them, and the button tells you how many you have on.',
       '\u{1F3F7}\uFE0F Only the first dozen tags are shown now, with a \u201c+ more\u201d for the rest. A tag you have switched on always stays visible, so you can always switch it off again.',
       '\u{1F4C4} Long forms scroll properly. Adding an item, a storage place, or importing a spreadsheet no longer pushes the Save button off the bottom of a small screen.',
-      '\u{1F44D} Taps land straight away instead of pausing first, and the app no longer drifts off-centre if you pinch or double-tap by accident.',
+      '\u{1F44D} Taps land straight away instead of pausing first, and the app no longer drifts off-center if you pinch or double-tap by accident.',
     ],
   },
   {

@@ -7,7 +7,7 @@
  *        kitchen/<household>/recipes/<recipeId>/cover.jpg.
  *   POST /api/coverIdeas     { q }              → { ideas: [...] }
  *        Freely licensed photos of a dish from Openverse, commercial-safe
- *        licences only, for a recipe with no page to take one from.
+ *        licenses only, for a recipe with no page to take one from.
  * All three need a signed-in cook (callable in ../lib/kitchen.mjs).
  */
 import scraper from '../../functions/src/hellofresh/helloFreshScraper.js';
@@ -149,7 +149,7 @@ async function recipeCover({ householdId, data }) {
   return { imageUrl: `${pub.publicUrl}?v=${Date.now()}` };
 }
 
-/** Openverse licences that allow any use, credited (cc0, pdm, by, by-sa). */
+/** Openverse licenses that allow any use, credited (cc0, pdm, by, by-sa). */
 const SAFE = new Set(['cc0', 'pdm', 'by', 'by-sa']);
 
 async function coverIdeas({ data }) {

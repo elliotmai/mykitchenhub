@@ -15,7 +15,7 @@ describe('ingredient shelf life table', () => {
   });
 
   it('keys every ingredient in normalized lower-case form', () => {
-    // Lookups normalize the search term, so a capitalised key is unreachable.
+    // Lookups normalize the search term, so a capitalized key is unreachable.
     const unreachable = Object.keys(table).filter((k) => k !== k.toLowerCase().trim());
     expect(unreachable).toEqual([]);
   });

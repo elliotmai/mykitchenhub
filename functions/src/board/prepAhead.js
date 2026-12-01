@@ -224,7 +224,7 @@ const prepAheadTips = (entries = [], { inventory = [], recipesById = {}, limit =
         ...base,
         group: `marinate:${meal.date}`,
         title: `Marinate ahead for ${meal.recipeName}`,
-        detail: `Put it in the marinade on ${night} night. Overnight in the fridge gives more flavour than the half hour the recipe can spare on ${when}.`,
+        detail: `Put it in the marinade on ${night} night. Overnight in the fridge gives more flavor than the half hour the recipe can spare on ${when}.`,
       });
     }
 

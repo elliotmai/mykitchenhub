@@ -58,7 +58,7 @@ describe('default storage location data', () => {
     expect(new Set(labels).size).toBe(labels.length);
   });
 
-  it('uses hex colours and a non-empty icon for each location', () => {
+  it('uses hex colors and a non-empty icon for each location', () => {
     defaultStorageLocations.forEach((location) => {
       expect(location.color).toMatch(/^#[0-9a-fA-F]{6}$/);
       expect(location.icon.length).toBeGreaterThan(0);
@@ -79,7 +79,7 @@ describe('getDefaultLocations', () => {
     expect([...types].sort()).toEqual([...VALID_TYPES].sort());
   });
 
-  it('returns the full catalogue when asked', () => {
+  it('returns the full catalog when asked', () => {
     expect(getDefaultLocations(false)).toHaveLength(defaultStorageLocations.length);
     expect(getDefaultLocations(false).length).toBeGreaterThan(getDefaultLocations(true).length);
   });
@@ -108,7 +108,7 @@ describe('createCustomLocation', () => {
     expect(location.createdAt).toEqual(expect.any(String));
   });
 
-  it('applies fallbacks for icon, colour and order', () => {
+  it('applies fallbacks for icon, color and order', () => {
     const location = createCustomLocation('Shed', 'pantry');
 
     expect(location.icon).toBeTruthy();
@@ -116,7 +116,7 @@ describe('createCustomLocation', () => {
     expect(location.order).toBe(99);
   });
 
-  it('honours supplied options', () => {
+  it('honors supplied options', () => {
     const location = createCustomLocation('Shed', 'pantry', {
       icon: '🛖',
       color: '#123456',

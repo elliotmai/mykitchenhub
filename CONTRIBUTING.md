@@ -134,7 +134,7 @@ Blocked means: a *product* decision you can't make from the roadmap, the spec,
 or the code — not a technical problem you could solve by reading more.
 
 Technical unknowns are yours to resolve. Ambiguity about what the user wants,
-where a judgement call would be expensive to undo, is theirs.
+where a judgment call would be expensive to undo, is theirs.
 
 If you are genuinely blocked:
 

@@ -55,7 +55,7 @@ token.
 3. Optional: add a string field `timezone` to your `users/{uid}` document with
    an IANA name such as `America/Chicago`. It decides what "today" means for
    the meals, the expiry countdown and today's cart. Without it — or with a
-   name the runtime does not recognise — the API uses `America/Chicago`.
+   name the runtime does not recognize — the API uses `America/Chicago`.
 
 The screen lists each connected app with when it was last used. **To revoke**,
 press **Revoke** beside it and confirm; the next request with that token is a
@@ -150,7 +150,7 @@ for every path.
 - **`today`** — the date on the cook's clock (see `timezone` above).
 - **`meals`** — `users/{uid}/mealPlanEntries` dated today through today + 6,
   ordered by date and then breakfast, lunch, dinner, snack. `type` is the
-  stored `mealType` capitalised, `name` is the entry's `recipeName`, `recipeId`
+  stored `mealType` capitalized, `name` is the entry's `recipeName`, `recipeId`
   is null for a free-text meal. Cooked and skipped meals are included with
   their status.
 - **`recipes`** — one card per `recipes/{id}` those meals reference. A meal
@@ -206,7 +206,7 @@ for every path.
   - After the outstanding lines come typed items **ticked off today** (by
     `boughtAt`, in the cook's timezone) and meal lines ticked off this week,
     with `bought: true`, so the kiosk can show the cart.
-  - Names and amounts are standardised as in the app: prep notes stripped
+  - Names and amounts are standardized as in the app: prep notes stripped
     ("Carrots, peeled and chopped" → "Carrots"), volumes and weights summed
     across units in the largest unit any recipe used, fractions not decimals
     (`"⅓ cup"`, `"2¼ lb"`).

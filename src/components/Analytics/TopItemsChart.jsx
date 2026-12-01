@@ -2,7 +2,7 @@
 // What gets bought most often.
 //
 // Horizontal bars because ingredient names are long, and one series because the
-// bars are one measure — so there is no legend to read and no colour to decode.
+// bars are one measure — so there is no legend to read and no color to decode.
 
 import React from 'react';
 import {

@@ -190,7 +190,7 @@ The column reference is in
 [USER_GUIDE.md](./USER_GUIDE.md#importing-a-spreadsheet). Briefly: `name`,
 `quantity` and `location` are required; `unit`, `notes`, `shelfLifeDays`,
 `expiresAt`, `price` and `store` are optional; headings are matched
-case-insensitively and accept common synonyms; unrecognised columns are ignored.
+case-insensitively and accept common synonyms; unrecognized columns are ignored.
 
 Two things worth doing on a first import, because they are much more annoying to
 add later:
@@ -250,7 +250,7 @@ Two adapters ship, in `functions/src/wasteAlerts/smsClient.js`:
 | Textbelt | `textbelt` (the default) | `TEXTBELT_API_KEY` | `https://textbelt.com/text` |
 | Zixlow | `zixlow` | `ZIXLOW_API_KEY` | `https://api.zixlow.com/v1/sms/send` |
 
-An `SMS_PROVIDER` the app does not recognise logs a warning and skips the text.
+An `SMS_PROVIDER` the app does not recognize logs a warning and skips the text.
 It does not fail, and it does not fall through to the other provider.
 
 Adding a third means adding an adapter to the `PROVIDERS` map in that file — an
@@ -270,7 +270,7 @@ out of the response. Do not add provider branching at the call site.
    ```
 
    Locally, the same names in a gitignored `functions/.env`.
-3. **Test against a sandbox first.** Both adapters honour a URL override —
+3. **Test against a sandbox first.** Both adapters honor a URL override —
    `TEXTBELT_API_URL` or `ZIXLOW_API_URL` — so point one at your provider's test
    endpoint and confirm the request shape before a real message reaches a real
    phone. If your provider offers a test key that reports success without
@@ -292,7 +292,7 @@ Every alert records how it actually reached the cook. In
   `rejected` (the provider refused it), `request-failed` (the request never
   landed), `unknown-provider` (`SMS_PROVIDER` is a name the app does not know).
 
-The function's own log line summarises each run: users alerted, notifications
+The function's own log line summarizes each run: users alerted, notifications
 written, texts sent, texts skipped, errors.
 
 If `smsStatus` stays `not-configured` after you set the key, the function is

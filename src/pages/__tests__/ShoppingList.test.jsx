@@ -95,7 +95,7 @@ describe('Shopping List page', () => {
     expect(within(produce).getByText('Spinach')).toBeInTheDocument();
   });
 
-  it('files something it does not recognise under Other rather than dropping it', async () => {
+  it('files something it does not recognize under Other rather than dropping it', async () => {
     await renderPage({ manual: [shoppingDoc('Birthday candles')] });
     const other = (await screen.findByRole('heading', { name: 'Other' })).closest('section');
     expect(within(other).getByText('Birthday candles')).toBeInTheDocument();

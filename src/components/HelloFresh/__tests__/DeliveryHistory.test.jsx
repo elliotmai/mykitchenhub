@@ -41,7 +41,7 @@ it('shows a loader rather than "no deliveries" while history is being fetched', 
   expect(screen.getByLabelText(/loading content/i)).toBeInTheDocument();
 });
 
-it('summarises each box: when, how many meals, how much went in', () => {
+it('summarizes each box: when, how many meals, how much went in', () => {
   setup({
     deliveries: [
       makeDelivery({

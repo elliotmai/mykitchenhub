@@ -1,5 +1,5 @@
 // Covers the inventory hook: the pure expiration helpers (which drive every
-// colour-coded badge in the UI) and the Firestore-backed CRUD surface.
+// color-coded badge in the UI) and the Firestore-backed CRUD surface.
 
 import { renderHook, act, waitFor } from '@testing-library/react';
 import React from 'react';
@@ -329,7 +329,7 @@ describe('isCustomShelfLife', () => {
   });
 });
 
-describe('expiration colour-coding', () => {
+describe('expiration color-coding', () => {
   it.each([
     ['Expired', -1],
     ['Use today', 1],
@@ -394,7 +394,7 @@ describe('byExpirySoonestFirst', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Hook behaviour
+// Hook behavior
 // ---------------------------------------------------------------------------
 
 describe('useInventory subscription', () => {
@@ -829,7 +829,7 @@ describe('useInventory.updateItem', () => {
     expect(patch.quantity).toBe(2);
   });
 
-  it('still honours an explicit shelf life for an item it has no copy of', async () => {
+  it('still honors an explicit shelf life for an item it has no copy of', async () => {
     const { result } = await renderInventory([makeItem({ id: 'item-1' })]);
 
     await act(async () => {

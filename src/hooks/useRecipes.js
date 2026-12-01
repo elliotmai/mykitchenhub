@@ -383,7 +383,7 @@ const useRecipes = () => {
         const existing = recipes.find((r) => r.id === recipeId);
         const merged = { ...existing, ...updates };
         const patch = {};
-        // Rebuild through the same normaliser the create path uses, then keep
+        // Rebuild through the same normalizer the create path uses, then keep
         // only the keys the caller actually asked to change.
         const rebuilt = buildRecipeDocument(merged, merged.source ?? 'user-created');
 

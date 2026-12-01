@@ -127,7 +127,7 @@ const WEEKDAY_NAMES = {
  * SCHEMA_DOCUMENTATION.md documents `helloFresh.deliveryDay` as a name
  * ("monday"); a numeric `deliveryDays` list has also been used. Numbers follow
  * ISO weekdays (1 = Monday … 7 = Sunday), with 0 accepted for Sunday too.
- * Anything unrecognised is dropped rather than silently landing on Monday.
+ * Anything unrecognized is dropped rather than silently landing on Monday.
  */
 const toWeekday = (value) => {
   if (value === null || value === undefined || value === '') return null;

@@ -6,7 +6,7 @@
 // Two kinds of row, from two different places, deliberately not merged:
 //
 //   Derived   computed by buildShoppingList() from the week's meals minus the
-//             kitchen, with names and amounts standardised (prep notes off,
+//             kitchen, with names and amounts standardized (prep notes off,
 //             units converted and summed, fractions not decimals). Ticking one
 //             off records its key on the week's mealPlans document, so the
 //             tick belongs to the week that produced the line.

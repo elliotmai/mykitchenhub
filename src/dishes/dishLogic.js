@@ -13,7 +13,7 @@
 // that dish; otherwise the brackets are just dropped.
 //
 // Dish documents (kitchen.docs 'dishes/<id>') only hold what a person
-// decided: a name, a favourite recipe, or that the dish was merged into
+// decided: a name, a favorite recipe, or that the dish was merged into
 // another (`mergedInto`). Without one, a dish is named after its recipes.
 
 /** Words that describe a version of a dish, not the dish. */
@@ -170,7 +170,7 @@ const cooked = (r) => Number(r.timesCooked) || 0;
 
 /**
  * Dishes from recipes: [{ id, name, recipes, favorite, favoriteId, named }],
- * alphabetical, each dish's recipes with the favourite first, then most cooked.
+ * alphabetical, each dish's recipes with the favorite first, then most cooked.
  */
 export function groupDishes(recipes = [], dishDocs = {}) {
   const assignment = assignDishes(recipes, dishDocs);
@@ -216,7 +216,7 @@ export function groupDishes(recipes = [], dishDocs = {}) {
 export const dishOf = (dishes, recipeId) =>
   dishes.find((d) => d.recipes.some((r) => r.id === recipeId)) || null;
 
-/** The recipe to cook for a dish: the favourite, else the most cooked. */
+/** The recipe to cook for a dish: the favorite, else the most cooked. */
 export const recipeToCook = (dish) => dish?.favorite || null;
 
 /** A new dish's id for a typed name, not clashing with one that exists. */
@@ -242,7 +242,7 @@ const addedAt = (r) => {
 
 /**
  * The pictures a dish's cover shows: its chosen cover alone, else up to four
- * of its recipes' photos, favourite first then most recently added.
+ * of its recipes' photos, favorite first then most recently added.
  * `more` is how many covered recipes did not fit.
  */
 export function dishCover(dish) {

@@ -208,11 +208,11 @@ export const getExpirationStatus = (expiresAt) => {
 };
 
 // ---------------------------------------------------------------------------
-// Expiration colour-coding system (roadmap 6.1)
+// Expiration color-coding system (roadmap 6.1)
 //
 // One table so the inventory card, the waste-alerts page and the freezer
 // suggestions all agree on what "critical" looks like and what it means. The
-// colours are design-system tokens, defined in src/styles/design-system.css.
+// colors are design-system tokens, defined in src/styles/design-system.css.
 // ---------------------------------------------------------------------------
 export const EXPIRATION_LEVELS = {
   expired: {
@@ -257,7 +257,7 @@ export const EXPIRATION_LEVELS = {
   },
 };
 
-/** The colour-coding entry for an expiry date. Never returns undefined. */
+/** The color-coding entry for an expiry date. Never returns undefined. */
 export const getExpirationLevel = (expiresAt) =>
   EXPIRATION_LEVELS[getExpirationStatus(expiresAt)] ?? EXPIRATION_LEVELS.safe;
 
@@ -307,7 +307,7 @@ export const getExpirationLabel = (expiresAt) => {
 
   // Shares getDaysUntilExpiration rather than repeating the arithmetic: this
   // label used to have its own rolling-24h copy, so the card could read
-  // "Expires tomorrow" while the badge beside it was already colour-coded
+  // "Expires tomorrow" while the badge beside it was already color-coded
   // critical for today.
   const days = getDaysUntilExpiration(exp);
   if (days < 0) return `Expired ${Math.abs(days)}d ago`;
@@ -500,7 +500,7 @@ const useInventory = () => {
         // life, a move to another kind of storage, or a rename that lands on a
         // different ingredient in the shelf-life table.
         //
-        // A move or a rename is only recognised as such against an item we
+        // A move or a rename is only recognized as such against an item we
         // hold. With no local copy — an id from outside the current snapshot —
         // every field would look changed and the shelf life would be
         // recalculated from `undefined`, landing on the 30-day last resort. An
@@ -529,7 +529,7 @@ const useInventory = () => {
             patch.shelfLifeSource = SHELF_LIFE_SOURCES.CUSTOM;
           } else if (isCustomShelfLife(existing)) {
             // They chose this shelf life earlier; moving the item does not
-            // give us licence to overwrite it.
+            // give us license to overwrite it.
             days = Number(existing.shelfLifeDays);
           } else {
             // The stored shelf life was ours, so recalculate it for where the

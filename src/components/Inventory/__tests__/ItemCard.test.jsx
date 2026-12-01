@@ -48,7 +48,7 @@ describe('ItemCard content', () => {
   });
 });
 
-describe('ItemCard expiration colour-coding', () => {
+describe('ItemCard expiration color-coding', () => {
   it.each([
     ['Expired', -1],
     ['Use today', 1],

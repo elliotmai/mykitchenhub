@@ -1,4 +1,4 @@
-// The error boundary is the app's last line of defence — if it fails, the user
+// The error boundary is the app's last line of defense — if it fails, the user
 // gets a blank screen. These tests deliberately throw from a child.
 
 import React from 'react';

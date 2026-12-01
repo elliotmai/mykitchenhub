@@ -293,7 +293,7 @@ describe('users collection', () => {
     const profile = validUser();
     await seed((db) => db.doc(`users/${OWNER}`).set(profile));
 
-    // Every immutable field is honoured here — only `preferences` is missing,
+    // Every immutable field is honored here — only `preferences` is missing,
     // and that alone must be enough to refuse the write.
     const { preferences, ...withoutPreferences } = profile;
     await assertFails(as(OWNER).doc(`users/${OWNER}`).set(withoutPreferences));
@@ -732,7 +732,7 @@ describe('inventory items', () => {
     );
   });
 
-  it('rejects an unrecognised source', async () => {
+  it('rejects an unrecognized source', async () => {
     await assertFails(
       as(OWNER)
         .doc(itemPath(OWNER))
@@ -871,7 +871,7 @@ describe('inventory items', () => {
     await assertFails(as(OWNER).doc(itemPath(OWNER)).update({ locationType: 'garage' }));
   });
 
-  it('rejects an unrecognised source on update', async () => {
+  it('rejects an unrecognized source on update', async () => {
     await seed((db) => db.doc(itemPath(OWNER)).set(validItem()));
     await assertFails(as(OWNER).doc(itemPath(OWNER)).update({ source: 'mystery' }));
   });
@@ -973,7 +973,7 @@ describe('import history', () => {
     );
   });
 
-  it('rejects an unrecognised status or source', async () => {
+  it('rejects an unrecognized status or source', async () => {
     await assertFails(
       as(OWNER)
         .doc(importPath(OWNER))
@@ -1079,7 +1079,7 @@ describe('notifications', () => {
     );
   });
 
-  it('rejects an unrecognised notification type', async () => {
+  it('rejects an unrecognized notification type', async () => {
     await assertFails(
       as(OWNER)
         .doc(notificationPath(OWNER))
@@ -1158,7 +1158,7 @@ describe('hellofresh deliveries', () => {
     );
   });
 
-  it('rejects an unrecognised status', async () => {
+  it('rejects an unrecognized status', async () => {
     await assertFails(
       as(OWNER)
         .doc(path(OWNER))
@@ -1213,8 +1213,8 @@ describe('hellofresh deliveries', () => {
   });
 
   // 10.2 — create pinned `source` to hellofresh; update has to as well, or a
-  // delivery can be relabelled out of the history that owns it.
-  it('refuses to let a delivery be relabelled away from hellofresh', async () => {
+  // delivery can be relabeled out of the history that owns it.
+  it('refuses to let a delivery be relabeled away from hellofresh', async () => {
     await seed((db) => db.doc(path(OWNER)).set(validDelivery()));
     await assertFails(as(OWNER).doc(path(OWNER)).update({ source: 'manual' }));
   });
@@ -1322,7 +1322,7 @@ describe('meal plan entries', () => {
     );
   });
 
-  it('rejects an unrecognised meal type', async () => {
+  it('rejects an unrecognized meal type', async () => {
     await assertFails(
       as(OWNER)
         .doc(entryPath(OWNER))
@@ -1341,7 +1341,7 @@ describe('meal plan entries', () => {
     }
   );
 
-  it('rejects an unrecognised source', async () => {
+  it('rejects an unrecognized source', async () => {
     await assertFails(
       as(OWNER)
         .doc(entryPath(OWNER))
@@ -1357,7 +1357,7 @@ describe('meal plan entries', () => {
     );
   });
 
-  it('rejects an unrecognised status', async () => {
+  it('rejects an unrecognized status', async () => {
     await assertFails(
       as(OWNER)
         .doc(entryPath(OWNER))
@@ -1417,7 +1417,7 @@ describe('meal plan entries', () => {
     await assertFails(as(OWNER).doc(entryPath(OWNER)).set(withoutRecipeName));
   });
 
-  it('rejects an unrecognised source on update', async () => {
+  it('rejects an unrecognized source on update', async () => {
     await seed((db) => db.doc(entryPath(OWNER)).set(validMealPlanEntry()));
     await assertFails(as(OWNER).doc(entryPath(OWNER)).update({ source: 'mystery' }));
   });
@@ -1532,7 +1532,7 @@ describe('meal plan weeks', () => {
     );
   });
 
-  it('rejects an unrecognised plan source', async () => {
+  it('rejects an unrecognized plan source', async () => {
     await assertFails(
       as(OWNER)
         .doc(planPath(OWNER))
@@ -1678,7 +1678,7 @@ describe('recipes', () => {
     }
   );
 
-  it('rejects an unrecognised recipe source', async () => {
+  it('rejects an unrecognized recipe source', async () => {
     await assertFails(
       as(OWNER)
         .doc('recipes/r1')
@@ -1690,7 +1690,7 @@ describe('recipes', () => {
     await assertSucceeds(as(OWNER).doc(`recipes/r-${difficulty}`).set(validRecipe({ difficulty })));
   });
 
-  it('rejects an unrecognised difficulty', async () => {
+  it('rejects an unrecognized difficulty', async () => {
     await assertFails(
       as(OWNER)
         .doc('recipes/r1')
@@ -1905,7 +1905,7 @@ describe('recipes', () => {
     await assertSucceeds(as(OWNER).doc('recipes/anon').set(validRecipe()));
   });
 
-  it('refuses to let a recipe be relabelled as user-created', async () => {
+  it('refuses to let a recipe be relabeled as user-created', async () => {
     await seed((db) => db.doc('recipes/synced').set(validRecipe({ source: 'legacy' })));
     await assertFails(as(OWNER).doc('recipes/synced').update({ source: 'user-created' }));
   });
@@ -1943,7 +1943,7 @@ describe('recipes', () => {
     await assertFails(as(OWNER).doc('recipes/mine').set(withoutInstructions));
   });
 
-  it('rejects an unrecognised difficulty on update', async () => {
+  it('rejects an unrecognized difficulty on update', async () => {
     await seed((db) => db.doc('recipes/mine').set(validRecipe()));
     await assertFails(as(OWNER).doc('recipes/mine').update({ difficulty: 'expert' }));
   });
@@ -2020,7 +2020,7 @@ describe('manual shopping items', () => {
     );
   });
 
-  it('rejects an unrecognised status', async () => {
+  it('rejects an unrecognized status', async () => {
     await assertFails(
       as(OWNER)
         .doc(itemPath(OWNER))
@@ -2215,7 +2215,7 @@ describe('apiTokens (Connected apps)', () => {
     await assertFails(as(OWNER).doc(TOKEN_DOC).set(tokenDoc()));
   });
 
-  it('refuses un-revoking, relabelling or deleting a token from the client', async () => {
+  it('refuses un-revoking, relabeling or deleting a token from the client', async () => {
     await seed((db) =>
       db.doc(TOKEN_DOC).set({ ...tokenDoc(), revokedAt: new Date('2026-11-17T13:00:00Z') })
     );

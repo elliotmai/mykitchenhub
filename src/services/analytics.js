@@ -29,11 +29,11 @@ import { APP_VERSION } from '../config/version';
 /** The live Analytics handle, or null while off. */
 let analytics = null;
 
-/** The in-flight (or settled) initialisation, so init runs at most once. */
+/** The in-flight (or settled) initialization, so init runs at most once. */
 let initPromise = null;
 
 /** Reason analytics is off, for the dev-console log and for tests. */
-let disabledReason = 'not-initialised';
+let disabledReason = 'not-initialized';
 
 /**
  * Why analytics would be off before we even ask the browser.
@@ -119,7 +119,7 @@ const looksLikeEmail = (value) => typeof value === 'string' && /\S+@\S+/.test(va
 /**
  * Drop anything identifying from an event's parameters.
  *
- * Defence in depth, not a substitute for not sending it: the counts stay,
+ * Defense in depth, not a substitute for not sending it: the counts stay,
  * only the dimension that would have identified someone goes. Exported so the
  * rule itself can be tested directly.
  *
@@ -168,5 +168,5 @@ export const logAppEvent = (name, params = {}) => {
 export const __resetAnalytics = () => {
   analytics = null;
   initPromise = null;
-  disabledReason = 'not-initialised';
+  disabledReason = 'not-initialized';
 };

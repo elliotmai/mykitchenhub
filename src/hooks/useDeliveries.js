@@ -306,7 +306,7 @@ const useDeliveries = () => {
    *
    * `source` is deliberately not editable. The rules pin it to 'hellofresh',
    * and rightly: this history is what the HelloFresh screen counts, so letting
-   * a delivery be relabelled would quietly take it out of the record it
+   * a delivery be relabeled would quietly take it out of the record it
    * belongs to. `createdAt` is pinned for the same reason — correcting a
    * delivery date should not rewrite when it was logged.
    *

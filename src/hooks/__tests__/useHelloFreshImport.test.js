@@ -121,7 +121,7 @@ describe('toRecipeDocument', () => {
     expect(doc).not.toHaveProperty('createdAt');
   });
 
-  it('drops blank rows and normalises every ingredient', () => {
+  it('drops blank rows and normalizes every ingredient', () => {
     const doc = toRecipeDocument({
       ...draftFromImport(),
       ingredients: [

@@ -1,7 +1,7 @@
 // src/components/CSVImport/csvValidation.js
 // Parsing and validation for CSV bulk import — roadmap step 3.3.
 //
-// A spreadsheet exported from anywhere is messy: headers are capitalised
+// A spreadsheet exported from anywhere is messy: headers are capitalized
 // differently, quantities arrive as "2 " or "1,200", locations are typed by
 // hand. Everything here runs in the browser before a single document is
 // written, so the person importing sees exactly which rows are good and what
@@ -130,7 +130,7 @@ const squash = (value) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-/** Squash a header to its canonical name, or '' when we don't recognise it. */
+/** Squash a header to its canonical name, or '' when we don't recognize it. */
 export const canonicalHeader = (header) => {
   const key = squash(header)
     .toLowerCase()
@@ -172,7 +172,7 @@ const isBlankRow = (values) => values.every((value) => squash(value) === '');
 /**
  * Parse raw CSV text into header-keyed rows.
  *
- * Unrecognised columns are dropped, so a file carrying extra bookkeeping
+ * Unrecognized columns are dropped, so a file carrying extra bookkeeping
  * columns still imports. Blank lines are dropped too, but only after the line
  * each row came from has been recorded in `lines` — the preview points people
  * at a line in their spreadsheet, so it has to be the line they actually see.
@@ -439,7 +439,7 @@ export const validateCSV = (text, locations = []) => {
       ...empty,
       headers,
       fileError: `The file needs a ${missing.join(', ')} column. Found: ${
-        headers.length ? headers.join(', ') : 'no recognisable columns'
+        headers.length ? headers.join(', ') : 'no recognizable columns'
       }.`,
     };
   }

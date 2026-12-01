@@ -168,7 +168,7 @@ export function sortEvents(events = [], today) {
 
 /**
  * The recipe each menu line will be cooked from: the recipe itself, or the
- * dish's favourite (else most cooked). Lines whose recipe is gone keep their label.
+ * dish's favorite (else most cooked). Lines whose recipe is gone keep their label.
  */
 export function menuRecipes(day, dishes = [], recipesById = {}) {
   return (day.menu || []).map((m) => {

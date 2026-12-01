@@ -98,7 +98,7 @@ test.describe('CSV import', () => {
     const modal = await chooseCSV(page, [HEADER, ...rows].join('\n'), 'big-shop.csv');
 
     await expect(modal.getByText('120 ready to import')).toBeVisible();
-    // Long files are summarised rather than listed row by row.
+    // Long files are summarized rather than listed row by row.
     await expect(modal.getByText('…and 95 more.')).toBeVisible();
 
     await modal.getByRole('button', { name: 'Import 120 items' }).click();

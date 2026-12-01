@@ -1,5 +1,5 @@
 /**
- * The normaliser is the only thing standing between a messy recipe card and a
+ * The normalizer is the only thing standing between a messy recipe card and a
  * document the `recipes` security rules will accept. Every case here is one the
  * rules would reject, or one that would silently break inventory matching.
  */
@@ -247,7 +247,7 @@ describe('normalizeRecipe', () => {
     expect(recipe.tags.filter((tag) => tag === 'hellofresh')).toHaveLength(1);
   });
 
-  it('normalises every ingredient for inventory matching', () => {
+  it('normalizes every ingredient for inventory matching', () => {
     const { recipe } = normalizeRecipe(card);
     expect(recipe.ingredients).toHaveLength(3);
     recipe.ingredients.forEach((ingredient) => {
@@ -256,7 +256,7 @@ describe('normalizeRecipe', () => {
     });
   });
 
-  it('honours an explicit difficulty from the source', () => {
+  it('honors an explicit difficulty from the source', () => {
     expect(normalizeRecipe({ ...card, difficulty: 'HARD' }).recipe.difficulty).toBe('hard');
   });
 

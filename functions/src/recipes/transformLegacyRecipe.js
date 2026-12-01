@@ -6,7 +6,7 @@
 // so the parser below has to cope with both — and always emit `normalized`,
 // which is what recipe/inventory matching keys on.
 
-/** Units worth recognising in a free-text ingredient line. */
+/** Units worth recognizing in a free-text ingredient line. */
 const UNITS = [
   'cups',
   'cup',
@@ -102,7 +102,7 @@ const parseIngredientString = (raw) => {
   return { name: name || text, quantity, unit };
 };
 
-/** Normalise whatever the legacy app stored into the documented ingredient shape. */
+/** Normalize whatever the legacy app stored into the documented ingredient shape. */
 const parseIngredients = (ingredients) => {
   if (!Array.isArray(ingredients)) return [];
 

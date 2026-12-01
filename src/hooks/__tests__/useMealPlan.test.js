@@ -130,7 +130,7 @@ describe('sortEntries', () => {
 // ---------------------------------------------------------------------------
 
 describe('buildShoppingList — a list a shopper can read', () => {
-  // The list a real week of imported recipes produced before standardising:
+  // The list a real week of imported recipes produced before standardizing:
   // prep notes in every name, "Balsamic Glaze" twice, "cup" and "cups" as
   // different things, 0.33 cup.
   const entries = [

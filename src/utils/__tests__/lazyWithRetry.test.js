@@ -40,7 +40,7 @@ describe('isStaleChunkError', () => {
     'Loading CSS chunk 7 failed',
     'error loading dynamically imported module: /assets/Recipes.js',
     'Importing a module script failed.',
-  ])('recognises %s as a stale build', (message) => {
+  ])('recognizes %s as a stale build', (message) => {
     expect(isStaleChunkError(new Error(message))).toBe(true);
   });
 

@@ -138,7 +138,7 @@ function parseQuantity(text) {
 }
 
 /**
- * Normalise one ingredient, whether it arrives as a string ("2 cloves garlic")
+ * Normalize one ingredient, whether it arrives as a string ("2 cloves garlic")
  * or as an object the vision model already split up.
  *
  * @returns {{ name: string, quantity: number, unit: string, normalized: string }|null}

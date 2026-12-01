@@ -1,4 +1,4 @@
-// The add/edit form. The interesting behaviour is the shelf-life field: it
+// The add/edit form. The interesting behavior is the shelf-life field: it
 // follows the ingredient and the location on its own, but the moment a cook
 // types a number it becomes theirs and stops moving.
 

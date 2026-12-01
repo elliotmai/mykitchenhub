@@ -56,7 +56,7 @@ const Inventory = () => {
   // which opens /inventory?action=add (public/manifest.json). Nothing read that
   // parameter, so the shortcut quietly did nothing but navigate — roadmap 9.4.
   //
-  // The parameter is consumed as soon as it is honoured. Left in the URL it
+  // The parameter is consumed as soon as it is honored. Left in the URL it
   // would reopen the form every time the page re-rendered, and the back button
   // would land the cook back inside the form they had just closed.
   const [searchParams, setSearchParams] = useSearchParams();

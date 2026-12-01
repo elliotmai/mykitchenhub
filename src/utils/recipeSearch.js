@@ -50,7 +50,7 @@ export const searchWords = (text) => {
 };
 
 /**
- * Edit distance between `a` and `b`, counting a swap of two neighbouring
+ * Edit distance between `a` and `b`, counting a swap of two neighboring
  * letters as one edit, giving up (returning max + 1) once it is over `max`.
  */
 export const editDistance = (a, b, max = 2) => {
@@ -178,7 +178,7 @@ export const passesFilters = (recipe, { meats = [], freeFrom = [], tags = [], fa
 };
 
 /**
- * The recipes that match, best first. With nothing typed: favourites, then
+ * The recipes that match, best first. With nothing typed: favorites, then
  * the most cooked, then A to Z.
  *
  * @returns {{ recipe: object, score: number }[]}

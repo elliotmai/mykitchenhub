@@ -168,7 +168,7 @@ export const markUpdateAttempt = (version) => {
     sessionStorage.setItem(ATTEMPT_KEY, version);
   } catch {
     // Private mode, or storage full. The guard is a nicety; losing it costs
-    // the old behaviour, not a broken update.
+    // the old behavior, not a broken update.
   }
 };
 

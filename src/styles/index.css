@@ -56,7 +56,7 @@ html {
 }
 
 /* --------------------------------------------------------------------------
-   Tap behaviour
+   Tap behavior
 
    `touch-action: manipulation` tells the browser this element will never be
    double-tapped to zoom, so it can dispatch the click immediately instead of
@@ -68,7 +68,7 @@ html {
    touch — and on iOS, where the viewport's user-scalable=no is ignored, this
    is the part that actually takes effect.
 
-   `-webkit-tap-highlight-color` removes the grey flash iOS paints over a tapped
+   `-webkit-tap-highlight-color` removes the gray flash iOS paints over a tapped
    element; every control here already has its own :active state.
    -------------------------------------------------------------------------- */
 button,
@@ -94,7 +94,7 @@ summary,
    being broken. Wide content is expected to scroll inside its own container
    (see .mkh-scroll-x below) rather than dragging the page with it.
 
-   This is a backstop, not a licence: e2e/mobile.spec.js still fails the build
+   This is a backstop, not a license: e2e/mobile.spec.js still fails the build
    for a page that overflows, so this cannot quietly hide a layout bug.
    -------------------------------------------------------------------------- */
 html,

@@ -26,7 +26,7 @@ it('lets the cook choose which recipe of a planned dish to cook', async () => {
     <DishPicker entry={{ id: 'e1', dishId: 'lasagna', recipeId: null, recipeName: 'Lasagna' }} />
   );
   const select = await screen.findByLabelText('Which Lasagna recipe?');
-  expect(screen.getByRole('option', { name: "Grandma's Lasagna (favourite)" })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: "Grandma's Lasagna (favorite)" })).toBeInTheDocument();
   await user.selectOptions(select, 'l1');
   await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
   const [ref, patch] = fs.updateDoc.mock.calls.at(-1);

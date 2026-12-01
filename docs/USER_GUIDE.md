@@ -37,7 +37,7 @@ them and lets you add more — a garage fridge, a chest freezer, a spice shelf.
 
 Each location has a **type**: `fridge`, `freezer` or `pantry`. The type is what
 the app uses to work out how long things keep, so a "Beer Fridge" should be
-typed `fridge` even if what is in it never goes off. The label, icon and colour
+typed `fridge` even if what is in it never goes off. The label, icon and color
 are yours to change at any time; **the type cannot be changed after the location
 is created** — make a new one and move the items instead.
 
@@ -61,7 +61,7 @@ worth typing if you want that page to be useful, and safe to skip if you don't.
 You do not have to work out an expiry date. The app looks the ingredient up
 against the location you are putting it in — chicken breast in the fridge gets a
 couple of days, the same chicken in the freezer gets months, rice in the pantry
-gets years — and sets the date from that. If it doesn't recognise the
+gets years — and sets the date from that. If it doesn't recognize the
 ingredient, it falls back to a sensible default for that kind of storage.
 
 If you would rather set the shelf life yourself, type a number of days. Once you
@@ -83,9 +83,9 @@ off:
 
 Whatever you filter by, the list is sorted with the most urgent first.
 
-### Colours
+### Colors
 
-Every item card is colour-coded on the same scale the rest of the app uses:
+Every item card is color-coded on the same scale the rest of the app uses:
 red for expired or within two days, amber within five, plain after that. It is
 the same scale on the dashboard and the waste alerts page, so "red" means the
 same thing everywhere.
@@ -112,7 +112,7 @@ say so.
 
 The first line names the columns. Names are matched case-insensitively and
 common alternatives are accepted (`Item` or `Product` for `name`, `Qty` or
-`Amount` for `quantity`). Columns the app doesn't recognise are ignored, so you
+`Amount` for `quantity`). Columns the app doesn't recognize are ignored, so you
 can import a spreadsheet you keep for other reasons.
 
 | Column | Required | Notes |
@@ -355,7 +355,7 @@ Six sections:
 - **Profile** — your display name and a phone number for alerts.
 - **Password** — change it. Needs your current one, and a new one of at least
   six characters.
-- **Storage Locations** — add, rename, recolour and delete locations, as above.
+- **Storage Locations** — add, rename, recolor and delete locations, as above.
 - **Waste Alerts** — whether you want the daily nudge, and whether you want it
   as a text as well as in the app.
 - **Fridge Display** — open the fridge board, and make this device drift back

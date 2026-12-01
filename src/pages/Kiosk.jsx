@@ -17,8 +17,8 @@
 // It reuses the same hooks as the rest of the app, so it is live for free —
 // Firestore pushes a change and the board redraws. There is deliberately no
 // polling and no second copy of the expiry arithmetic; `getExpirationLabel`
-// and the level colours are the ones the inventory cards already use, so the
-// board can never disagree with the page it is summarising.
+// and the level colors are the ones the inventory cards already use, so the
+// board can never disagree with the page it is summarizing.
 
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -46,7 +46,7 @@ import './Kiosk.css';
  *
  * Nothing is cut off at this number any more — both list panels scroll, so the
  * whole list is always reachable. It is used only to decide whether to say so:
- * a scrollbar on a wall-mounted tablet, viewed from two metres, is not a
+ * a scrollbar on a wall-mounted tablet, viewed from two meters, is not a
  * visible affordance, so a panel with more than this says "scroll for N more"
  * in words. Roughly what fits a Fire HD 8 panel at these type sizes.
  */
@@ -56,7 +56,7 @@ export const KIOSK_VISIBLE_ROWS = 5;
  * Type something onto the list without leaving the fridge.
  *
  * One field and no quantity box. Standing at the fridge the thought is "milk",
- * not "2 litres of milk", and a second field to tab through on a tablet
+ * not "2 liters of milk", and a second field to tab through on a tablet
  * keyboard would cost more than it collects — `addItem` defaults the quantity,
  * and the amount can be corrected later on a device with a real keyboard.
  */
@@ -129,7 +129,7 @@ export const Kiosk = () => {
   const now = useClock();
 
   // Nothing is sliced off any more; the panel scrolls. The count is only used
-  // to say "scroll for N more" out loud, because a scrollbar two metres away
+  // to say "scroll for N more" out loud, because a scrollbar two meters away
   // is not an affordance anyone can see.
   const eatOverflow = expiringItems.length - KIOSK_VISIBLE_ROWS;
   const loading = alertsLoading || planLoading;

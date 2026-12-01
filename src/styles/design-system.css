@@ -9,7 +9,7 @@
 /* Direction (2026-12): "kitchen garden". One dominant herb green for
    everything you act on, saffron for the one thing that is today, tomato for
    what has gone off. Paper and ink are neutral, so food photos and the
-   freshness colours carry the warmth. Every text pairing below is >= 4.5:1. */
+   freshness colors carry the warmth. Every text pairing below is >= 4.5:1. */
 :root {
   /* Primary: bay leaf green. White text on it is 7.6:1. */
   --mkh-primary: #2f5d46;
@@ -18,7 +18,7 @@
   --mkh-primary-soft: #e4eee7;
   --mkh-primary-ring: rgb(47 93 70 / 0.28);
 
-  /* Secondary: a quiet surface button, not a second colour. */
+  /* Secondary: a quiet surface button, not a second color. */
   --mkh-secondary: #eceae4;
   --mkh-secondary-hover: #e2dfd7;
   --mkh-secondary-active: #d7d3c9;
@@ -46,7 +46,7 @@
   --mkh-border-light: rgb(28 36 32 / 0.08);
   --mkh-border-strong: rgb(28 36 32 / 0.22);
 
-  /* State colours: a strong text colour plus a soft wash for each */
+  /* State colors: a strong text color plus a soft wash for each */
   --mkh-danger: #fbe4df;
   --mkh-danger-hover: #f6d2ca;
   --mkh-danger-text: #b23a24;
@@ -631,10 +631,10 @@ a:hover {
 }
 
 /* On a phone, a form dialog sits at the top of the screen instead of in the
-   middle. A centred dialog is re-centred every time its height changes, and
+   middle. A centered dialog is re-centered every time its height changes, and
    these forms change height as they are filled in (the expiry line appears,
    a staple hides its shelf life, an error shows up), so the fields slid up
-   and down under the cook's finger. Centred, it also put the lower fields
+   and down under the cook's finger. Centered, it also put the lower fields
    where the iPhone keyboard comes up, and the page lurched to uncover them.
    Only the vertical position changes: margins are Bootstrap's own. */
 @media (max-width: 575.98px) {
@@ -697,9 +697,9 @@ a:hover {
 /* --------------------------------------------------------------------------
    Expiration Status Utilities
    -------------------------------------------------------------------------- */
-/* Freshness is a strip down the card's edge plus a labelled chip, not a
+/* Freshness is a strip down the card's edge plus a labeled chip, not a
    flooded card: a whole fridge of pink and peach cards hid which one was
-   actually off, and the washed colours were too faint to read at a glance. */
+   actually off, and the washed colors were too faint to read at a glance. */
 .expiration-critical {
   box-shadow:
     inset 4px 0 0 var(--mkh-expiring-critical),

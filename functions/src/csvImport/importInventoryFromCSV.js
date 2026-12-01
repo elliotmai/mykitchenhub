@@ -29,7 +29,7 @@ const MAX_LOGGED_ERRORS = 20;
  */
 const SHELF_LIFE_FALLBACK = { fridge: 7, freezer: 180, pantry: 90 };
 
-/** Last resort, when even the kind of storage is unrecognised. */
+/** Last resort, when even the kind of storage is unrecognized. */
 const FALLBACK_DAYS = 30;
 
 /**
@@ -250,7 +250,7 @@ const importCSVForUser = async ({ db, userId, csvData, fileName = 'import.csv' }
  * Header: Authorization: Bearer <the cook's Supabase access token>
  *
  * The kitchen is always the caller's own: a `userId` in the body is ignored.
- * (In Firebase it was honoured with no sign-in at all, so anyone could fill
+ * (In Firebase it was honored with no sign-in at all, so anyone could fill
  * anyone's kitchen.)
  *
  * @param {object}   deps

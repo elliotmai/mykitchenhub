@@ -104,7 +104,7 @@ describe('UrgentAlerts', () => {
     expect(screen.getByText('Checking what needs using up…')).toBeInTheDocument();
   });
 
-  it('lists each urgent item with a word for its state, not just a colour', () => {
+  it('lists each urgent item with a word for its state, not just a color', () => {
     renderWithProviders(
       <UrgentAlerts
         items={[

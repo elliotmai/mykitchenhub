@@ -1,7 +1,7 @@
 /* ==========================================================================
    Dashboard (Home)
    Today first, then the four counts, then what to use up and the week.
-   Every colour comes from the tokens in src/styles/design-system.css.
+   Every color comes from the tokens in src/styles/design-system.css.
    ========================================================================== */
 
 /* --------------------------------------------------------------------------
@@ -381,7 +381,7 @@
   color: var(--mkh-text-muted);
 }
 
-/* Today gets weight and a saffron mark, so it still reads in greyscale. */
+/* Today gets weight and a saffron mark, so it still reads in grayscale. */
 .meal-plan-day--today .meal-plan-day__label,
 .meal-plan-day--today .meal-plan-day__meal {
   font-weight: var(--mkh-font-weight-semibold);

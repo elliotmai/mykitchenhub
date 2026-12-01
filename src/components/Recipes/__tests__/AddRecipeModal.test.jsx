@@ -1,6 +1,6 @@
 // Add / edit a recipe.
 //
-// The behaviour worth guarding here is the one that looks like a bug: the name
+// The behavior worth guarding here is the one that looks like a bug: the name
 // is read-only when editing, and the save payload leaves it out entirely.
 // firestore.rules rejects any update that carries `name`, so a form that let a
 // cook retype it would just bounce.

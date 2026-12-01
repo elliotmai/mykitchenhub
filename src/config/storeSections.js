@@ -7,7 +7,7 @@
 //
 // The sections are ordered the way most supermarkets are walked — produce at
 // the door, frozen near the end, drinks on the way to the tills. Anything the
-// table has never heard of falls to "Other", which sorts last: an unrecognised
+// table has never heard of falls to "Other", which sorts last: an unrecognized
 // item is still on the list, just not filed.
 //
 // The ingredient map below was generated from the categories already grouped in
@@ -34,7 +34,7 @@ export const STORE_SECTIONS = [
 /** Section key -> its position in the walk. */
 const ORDER = new Map(STORE_SECTIONS.map((section, index) => [section.key, index]));
 
-/** Where an unrecognised item goes. */
+/** Where an unrecognized item goes. */
 export const FALLBACK_SECTION = 'other';
 
 /**

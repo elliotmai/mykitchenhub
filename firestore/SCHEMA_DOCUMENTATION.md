@@ -385,7 +385,7 @@ fields, and the rest of the `source` vocabulary.
 
   // What was in the box
   recipeIds: ["recipe-1", "recipe-2"],    // References to recipes documents
-  recipeNames: ["Sweet Chili Chicken"],   // Denormalised, so history renders without a join
+  recipeNames: ["Sweet Chili Chicken"],   // Denormalized, so history renders without a join
   mealCount: 3,                           // Number of meals in the box
 
   // What it did to the kitchen

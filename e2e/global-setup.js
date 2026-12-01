@@ -51,7 +51,7 @@ const LOCATIONS = [
   { id: 'loc-pantry', label: 'Pantry', type: 'pantry', icon: '🏺', color: '#e67e22', order: 3 },
 ];
 
-/** One item per expiration state, so colour-coding is visible end to end. */
+/** One item per expiration state, so color-coding is visible end to end. */
 const ITEMS = [
   {
     id: 'item-expired',

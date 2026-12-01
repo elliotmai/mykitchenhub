@@ -8,7 +8,7 @@
 /** SMS gets truncated past this; two segments is plenty for a nudge. */
 const SMS_MAX_LENGTH = 300;
 
-/** Named in the SMS; the rest are summarised as "and N more". */
+/** Named in the SMS; the rest are summarized as "and N more". */
 const MAX_NAMED_ITEMS = 3;
 
 /**

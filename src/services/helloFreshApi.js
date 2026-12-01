@@ -45,7 +45,7 @@ export const functionsBaseUrl = () => {
 /** Whether import can run at all on this build. */
 export const isImportConfigured = () => functionsBaseUrl() !== null;
 
-/** POST JSON to a function and normalise every failure into HelloFreshImportError. */
+/** POST JSON to a function and normalize every failure into HelloFreshImportError. */
 async function postJson(functionName, payload) {
   const base = functionsBaseUrl();
   if (!base) throw new HelloFreshImportError('not-configured');

@@ -56,7 +56,7 @@ describe('ingredientAlternatives', () => {
   });
 });
 
-describe('names a shopper would recognise', () => {
+describe('names a shopper would recognize', () => {
   it('strips a run of prep words joined by "and"', () => {
     expect(ingredientKey('peeled and chopped russet potatoes')).toBe('russet potato');
     expect(ingredientKey('fresh or dried cranberries')).toBe('fresh or dried cranberry');
@@ -130,7 +130,7 @@ describe('formatting', () => {
     expect(formatQuantity(value)).toBe(shown);
   });
 
-  it('pluralises spelled units but never abbreviations', () => {
+  it('pluralizes spelled units but never abbreviations', () => {
     expect(formatAmount(1.5, 'cup')).toBe('1½ cups');
     expect(formatAmount(0.5, 'cup')).toBe('½ cup');
     expect(formatAmount(5, 'tbsp')).toBe('5 tbsp');

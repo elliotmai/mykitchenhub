@@ -138,7 +138,7 @@ describe('login', () => {
     expect(response.error).not.toMatch(/auth\//);
   });
 
-  it('has a fallback message for an unrecognised error code', async () => {
+  it('has a fallback message for an unrecognized error code', async () => {
     authMock.__setUser(null);
     authMock.signInWithEmailAndPassword.mockRejectedValueOnce(
       authMock.__authError('auth/some-new-code')

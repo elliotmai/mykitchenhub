@@ -2,7 +2,7 @@
  * The SMS client, tested entirely against a mocked HTTP client — no test in
  * this repo may cost money or send a real text.
  *
- * The most important behaviour is the one that applies today: with no provider
+ * The most important behavior is the one that applies today: with no provider
  * key configured, sending must skip quietly rather than throw, so the caller
  * falls back to an in-app notification.
  */

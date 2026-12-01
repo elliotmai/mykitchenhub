@@ -150,7 +150,7 @@ const CASES = [
     // The list from a real week of imported recipes: prep notes in names,
     // "cup" and "cups", tsp alongside tbsp, an "or" ingredient, and a bottle
     // of oil that cannot be counted against tablespoons.
-    name: 'recipe lines are standardised: prep notes, plurals, units, choices',
+    name: 'recipe lines are standardized: prep notes, plurals, units, choices',
     entries: [
       meal('2026-11-17', 'dinner', [
         uses('Boneless Skinless Chicken Breast, Cut Into Bite-Sized Pieces', 8, 'oz'),

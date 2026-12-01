@@ -2,7 +2,7 @@
  * A stored recipe as Fridge Board's step cards.
  *
  * The inputs are the shapes KitchenHub's writers actually produce: string
- * arrays from the HelloFresh normaliser and the Markdown importer (with its
+ * arrays from the HelloFresh normalizer and the Markdown importer (with its
  * "Group: step" headings), and the one-blob strings old legacy imports hold.
  */
 

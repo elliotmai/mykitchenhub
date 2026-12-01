@@ -182,7 +182,7 @@ function isDinner(recipe) {
   return !NOT_A_DINNER.some((tag) => tags.has(tag));
 }
 
-/** Does the recipe honour every restriction? */
+/** Does the recipe honor every restriction? */
 function meetsRestrictions(recipe, restrictionIds = []) {
   const tags = tagsOf(recipe);
   return restrictionIds.every((id) => {
