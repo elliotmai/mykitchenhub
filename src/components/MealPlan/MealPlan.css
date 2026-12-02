@@ -525,10 +525,18 @@
   border-radius: 0;
 }
 
-.meal-tile__remove:hover,
 .meal-tile__remove:focus-visible {
   background: var(--mkh-danger);
   color: var(--mkh-danger-text);
+}
+
+/* Hover only where there is a pointer: on a phone a tap leaves :hover stuck on
+   whichever tile slides up into the removed one's place. */
+@media (hover: hover) {
+  .meal-tile__remove:hover {
+    background: var(--mkh-danger);
+    color: var(--mkh-danger-text);
+  }
 }
 
 .meal-tile__remove:disabled,
