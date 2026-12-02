@@ -1119,7 +1119,7 @@
 }
 
 .meal-pick__star.is-on {
-  color: var(--mkh-warning-text);
+  color: var(--mkh-primary);
 }
 
 .meal-pick__footer {

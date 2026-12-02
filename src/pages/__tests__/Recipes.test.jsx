@@ -306,7 +306,7 @@ describe('Recipes page — editing', () => {
     const [ref, patch] = fs.updateDoc.mock.calls[0];
     expect(fs.pathOf(ref)).toBe('recipes/r1');
     expect(patch.servings).toBe(8);
-    expect(patch).not.toHaveProperty('name');
+    expect(patch.name).toBe('Sheet Pan Salmon');
   });
 
   it('offers no edit control for a recipe the user did not create', async () => {
