@@ -231,6 +231,15 @@ describe('AddRecipeModal — editing', () => {
     expect(onSave.mock.calls[0][0].servings).toBe(4);
   });
 
+  it('leaves the name out when it was not changed', async () => {
+    const { user, onSave } = setup({ editRecipe: existing });
+
+    await user.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(onSave.mock.calls[0][0]).not.toHaveProperty('name');
+  });
+
   it('keeps the existing tags', async () => {
     const { user, onSave } = setup({ editRecipe: existing });
 

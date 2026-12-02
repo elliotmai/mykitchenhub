@@ -8,8 +8,16 @@ import { Card } from 'react-bootstrap';
 import { Star } from 'lucide-react';
 
 import DishCollage from './DishCollage';
+import { FavoriteButton } from '../components/Recipes/RecipePersonal';
 
-const DishCard = ({ dish, onOpen }) => {
+/**
+ * @param {object}   dish
+ * @param {function} onOpen           - (dish) => void
+ * @param {function} onToggleFavorite - (recipe) => void — the star, on a dish
+ *                                      of one recipe (a bigger dish stars its
+ *                                      recipes from inside)
+ */
+const DishCard = ({ dish, onOpen, onToggleFavorite }) => {
   const count = dish.recipes.length;
   const lead = dish.favorite;
   return (
@@ -21,7 +29,10 @@ const DishCard = ({ dish, onOpen }) => {
         overflow: 'hidden',
       }}
     >
-      <DishCollage dish={dish} />
+      <div className="recipe-card__photo">
+        <DishCollage dish={dish} />
+        {count === 1 && <FavoriteButton recipe={dish.recipes[0]} onToggle={onToggleFavorite} />}
+      </div>
       <Card.Body className="d-flex flex-column">
         <Card.Title as="div" className="mb-1">
           <button

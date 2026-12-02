@@ -24,6 +24,8 @@ import {
   doc,
   query,
   orderBy,
+  where,
+  getDocs,
   serverTimestamp,
   increment,
 } from '../backend/firestore';
@@ -314,6 +316,27 @@ export const validateRecipePatch = (updates = {}) => {
 };
 
 /**
+ * A renamed recipe's meals on the plan take the new name, unless the meal was
+ * given a name of its own (it no longer matches the old one). Best effort: the
+ * rename itself has already been saved.
+ */
+const renamePlannedMeals = async (uid, recipeId, oldName, newName) => {
+  try {
+    const entries = collection(db, 'users', uid, 'mealPlanEntries');
+    const snap = await getDocs(query(entries, where('recipeId', '==', recipeId)));
+    await Promise.all(
+      snap.docs
+        .filter((d) => d.data()?.recipeName === oldName)
+        .map((d) =>
+          updateDoc(doc(db, 'users', uid, 'mealPlanEntries', d.id), { recipeName: newName })
+        )
+    );
+  } catch (err) {
+    console.error('Error renaming planned meals:', err);
+  }
+};
+
+/**
  * useRecipes Hook
  *
  * Usage:
@@ -385,7 +408,7 @@ const useRecipes = () => {
   // -------------------------------------------------------------------------
   // Update
   //
-  // `name`, `createdAt` and `source` are dropped rather than sent-and-rejected:
+  // `createdAt` and `source` are dropped rather than sent-and-rejected:
   // the rules compare them against the stored document, so including one fails
   // the whole write even when the value is identical in spirit but not in type.
   // -------------------------------------------------------------------------
@@ -416,6 +439,9 @@ const useRecipes = () => {
 
         patch.updatedAt = serverTimestamp();
         await updateDoc(doc(db, 'recipes', recipeId), patch);
+        if ('name' in patch && existing?.name && patch.name !== existing.name) {
+          await renamePlannedMeals(user.uid, recipeId, existing.name, patch.name);
+        }
         return { success: true };
       } catch (err) {
         console.error('Error updating recipe:', err);

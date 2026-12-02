@@ -133,6 +133,9 @@ const AddRecipeModal = ({
       imageUrl: form.imageUrl,
     };
 
+    // Editing: only a real rename carries the name.
+    if (isEditing && form.name.trim() === String(editRecipe.name ?? '').trim()) delete payload.name;
+
     setSaving(true);
     const result = await onSave(payload);
     setSaving(false);
