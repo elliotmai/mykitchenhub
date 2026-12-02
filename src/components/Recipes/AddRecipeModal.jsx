@@ -1,10 +1,5 @@
 // src/components/Recipes/AddRecipeModal.jsx
 // Add or edit a recipe — Phase 4.3.
-//
-// One note that looks like a bug and isn't: the name is read-only when editing.
-// firestore.rules refuses any update that changes `name` (it is what the legacy
-// sync de-duplicates against), so the form disables the field rather than
-// letting a cook type a new name and watch the save bounce.
 
 import { matchExistingTag, normalizeTags, suggestTags, tagLabel } from '../../utils/tags';
 import React, { useState, useEffect } from 'react';
@@ -138,10 +133,6 @@ const AddRecipeModal = ({
       imageUrl: form.imageUrl,
     };
 
-    // The name can never change on an existing recipe; leave it out entirely so
-    // the update patch carries only what the rules will accept.
-    if (isEditing) delete payload.name;
-
     setSaving(true);
     const result = await onSave(payload);
     setSaving(false);
@@ -180,15 +171,9 @@ const AddRecipeModal = ({
               placeholder="e.g. Sheet Pan Salmon"
               value={form.name}
               onChange={patch('name')}
-              disabled={isEditing}
               autoFocus={!isEditing}
               maxLength={120}
             />
-            {isEditing && (
-              <Form.Text className="text-muted">
-                Recipe names stay fixed once saved — everything else is yours to change.
-              </Form.Text>
-            )}
           </Form.Group>
 
           {/* Servings / difficulty / timings */}

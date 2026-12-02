@@ -14,6 +14,15 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.02.2',
+    date: 'December 2026',
+    items: [
+      '\u{2B50} Star the recipes you love. Tap Favorites on the Recipes page to see only those.',
+      '\u{1F4DD} Add your own notes to any recipe, like "Brought to Halloween 2004, big hit". Search finds them too.',
+      '\u{270F}\u{FE0F} Rename any recipe: tap the pencil next to its name.',
+    ],
+  },
+  {
     version: '2026.12.01.2',
     date: 'December 2026',
     items: [

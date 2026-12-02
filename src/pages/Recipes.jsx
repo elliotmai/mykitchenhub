@@ -135,6 +135,16 @@ const Recipes = () => {
     }
   };
 
+  // ── The household's own touches: favorite, name, notes ───────────────────
+  const handleToggleFavorite = async (recipe) => {
+    setActionError('');
+    const result = await updateRecipe(recipe.id, { favorite: !recipe.favorite });
+    if (!result?.success) setActionError(result?.error || 'Could not save that favorite.');
+    return result;
+  };
+  const handleRename = (recipe, name) => updateRecipe(recipe.id, { name });
+  const handleSaveNotes = (recipe, text) => updateRecipe(recipe.id, { ourNotes: text });
+
   // ── Cook counter ─────────────────────────────────────────────────────────
   const handleCook = async (recipe) => {
     setActionError('');
@@ -190,6 +200,9 @@ const Recipes = () => {
           onMoveDish={(r, to) => dishActions.moveRecipe(r.id, to).then(report)}
           onMoveNewDish={(r, n) => dishActions.moveToNewDish(r.id, n).then(report)}
           onUseAsCover={(d, r) => dishActions.setCover(d.id, r.imageUrl, r.id).then(report)}
+          onRename={handleRename}
+          onToggleFavorite={handleToggleFavorite}
+          onSaveNotes={handleSaveNotes}
         />
       ) : selectedDishId ? (
         <DishView
@@ -217,6 +230,7 @@ const Recipes = () => {
           currentUid={currentUid}
           groupDishes={dishActions.group}
           onOpenDish={openDish}
+          onToggleFavorite={handleToggleFavorite}
         />
       )}
 

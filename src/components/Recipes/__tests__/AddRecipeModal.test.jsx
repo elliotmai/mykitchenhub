@@ -215,22 +215,19 @@ describe('AddRecipeModal — editing', () => {
     expect(screen.getByLabelText('Step 1')).toHaveValue('Roast for 15 minutes.');
   });
 
-  it('locks the name and explains why, rather than letting the save bounce', () => {
-    setup({ editRecipe: existing });
-
-    expect(screen.getByPlaceholderText(/Sheet Pan Salmon/)).toBeDisabled();
-    expect(screen.getByText(/names stay fixed once saved/i)).toBeInTheDocument();
-  });
-
-  it('leaves the name out of the patch entirely', async () => {
+  it('lets the name be changed when editing', async () => {
     const { user, onSave } = setup({ editRecipe: existing });
 
+    const name = screen.getByPlaceholderText(/Sheet Pan Salmon/);
+    expect(name).toBeEnabled();
+    await user.clear(name);
+    await user.type(name, "Grandma's Salmon");
     await user.clear(screen.getByLabelText('Servings'));
     await user.type(screen.getByLabelText('Servings'), '4');
     await user.click(screen.getByRole('button', { name: /save changes/i }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
-    expect(onSave.mock.calls[0][0]).not.toHaveProperty('name');
+    expect(onSave.mock.calls[0][0].name).toBe("Grandma's Salmon");
     expect(onSave.mock.calls[0][0].servings).toBe(4);
   });
 

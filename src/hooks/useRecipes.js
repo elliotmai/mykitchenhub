@@ -8,8 +8,9 @@
 // them client-side rather than discovering them through failed writes.
 //
 // Two rules are easy to trip over and are handled here once:
-//   1. `name` and `createdAt` are immutable on update — a patch containing
-//      either is rejected outright, so updateRecipe strips them.
+//   1. `createdAt` and `source` are immutable on update, so updateRecipe
+//      strips them. (`name` used to be too, while the Let's Eat sync matched
+//      recipes by name; Let's Eat is retired, so a recipe can be renamed.)
 //   2. Every create must carry the full required field set, even when the user
 //      left the optional bits blank.
 
@@ -47,8 +48,11 @@ export const RECIPE_SOURCES = [
 /** Every value `difficulty` is allowed to take. */
 export const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
-/** Fields the rules refuse to let an update change. */
-const IMMUTABLE_FIELDS = ['name', 'createdAt', 'source'];
+/** Fields an update never changes. */
+const IMMUTABLE_FIELDS = ['createdAt', 'source'];
+
+/** The longest personal note kept on a recipe. */
+export const OUR_NOTES_MAX = 2000;
 
 /** Human labels for each source, for filter menus and badges. */
 export const SOURCE_LABELS = {
@@ -126,7 +130,8 @@ export const collectTags = (recipes = []) =>
 
 /**
  * Free-text search across the fields a cook would actually search by: the
- * recipe name, its tags, and its ingredients.
+ * recipe name, its tags, its ingredients, and the household's own notes (so
+ * "halloween" finds what was brought to the Halloween party).
  */
 export const matchesSearch = (recipe, term) => {
   const q = normalizeName(term);
@@ -134,6 +139,7 @@ export const matchesSearch = (recipe, term) => {
 
   const haystack = [
     recipe?.name,
+    recipe?.ourNotes,
     ...(Array.isArray(recipe?.tags) ? recipe.tags : []),
     ...(Array.isArray(recipe?.ingredients)
       ? recipe.ingredients.map((i) => i?.name ?? i?.normalized ?? '')
@@ -155,11 +161,20 @@ export const matchesSearch = (recipe, term) => {
  * @param {string} filters.source      - '' for any
  * @param {string} filters.difficulty  - '' for any
  * @param {number} filters.maxMinutes  - prep+cook must fit inside this
+ * @param {boolean} filters.favorites  - only the household's favorites
  */
 export const filterRecipes = (recipes = [], filters = {}) => {
-  const { search = '', tags = [], source = '', difficulty = '', maxMinutes = null } = filters;
+  const {
+    search = '',
+    tags = [],
+    source = '',
+    difficulty = '',
+    maxMinutes = null,
+    favorites = false,
+  } = filters;
 
   return recipes.filter((recipe) => {
+    if (favorites && !recipe.favorite) return false;
     if (!matchesSearch(recipe, search)) return false;
     if (source && recipe.source !== source) return false;
     if (difficulty && recipe.difficulty !== difficulty) return false;
@@ -276,6 +291,9 @@ export const validateRecipe = (input = {}) => {
 export const validateRecipePatch = (updates = {}) => {
   if ('name' in updates && !String(updates.name ?? '').trim()) return 'Recipe name is required.';
 
+  if ('ourNotes' in updates && String(updates.ourNotes ?? '').length > OUR_NOTES_MAX)
+    return `Notes can be up to ${OUR_NOTES_MAX} characters.`;
+
   if ('ingredients' in updates) {
     const kept = (Array.isArray(updates.ingredients) ? updates.ingredients : []).filter((i) =>
       String(i?.name ?? '').trim()
@@ -391,6 +409,8 @@ const useRecipes = () => {
           if (IMMUTABLE_FIELDS.includes(key)) return;
           patch[key] = key in rebuilt ? rebuilt[key] : updates[key];
         });
+        if ('favorite' in patch) patch.favorite = Boolean(patch.favorite);
+        if ('ourNotes' in patch) patch.ourNotes = String(patch.ourNotes ?? '').trim();
 
         if (Object.keys(patch).length === 0) return { success: true };
 
