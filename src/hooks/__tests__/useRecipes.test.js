@@ -602,6 +602,27 @@ describe('useRecipes.updateRecipe', () => {
     expect(fs.updateDoc.mock.calls[0][1].name).toBe('Halloween Chili');
   });
 
+  it('renames the planned meals that carry the old name, not ones named by hand', async () => {
+    const { result } = await renderRecipes([makeRecipe({ id: 'r1', name: 'Chili' })]);
+    fs.getDocs.mockResolvedValueOnce(
+      fs.__querySnapshot([
+        fs.__doc('e1', { recipeId: 'r1', recipeName: 'Chili' }),
+        fs.__doc('e2', { recipeId: 'r1', recipeName: 'Chili for the party' }),
+      ])
+    );
+
+    await act(async () => {
+      await result.current.updateRecipe('r1', { name: 'Halloween Chili' });
+    });
+
+    const writes = fs.updateDoc.mock.calls.map(([ref, patch]) => [fs.pathOf(ref), patch]);
+    expect(writes).toContainEqual([
+      'users/test-uid/mealPlanEntries/e1',
+      { recipeName: 'Halloween Chili' },
+    ]);
+    expect(writes.map(([path]) => path)).not.toContain('users/test-uid/mealPlanEntries/e2');
+  });
+
   it('refuses a blank new name', async () => {
     const { result } = await renderRecipes([makeRecipe({ id: 'r1', name: 'Original' })]);
 

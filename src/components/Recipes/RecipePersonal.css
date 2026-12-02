@@ -36,7 +36,8 @@
   height: 44px;
   border-radius: var(--mkh-radius-full);
   box-shadow: var(--mkh-shadow-md);
-  z-index: 1;
+  /* Above a card's stretched link (z-index 1), so the tap stars, not opens. */
+  z-index: 2;
 }
 
 .fav-star--chip:not(.is-on):hover {

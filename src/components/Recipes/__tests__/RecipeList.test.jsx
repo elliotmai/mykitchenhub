@@ -64,6 +64,15 @@ describe('RecipeList favorites', () => {
     expect(screen.getByText('No favorites yet')).toBeInTheDocument();
   });
 
+  it('stars a one-recipe dish from its card', async () => {
+    const onToggleFavorite = jest.fn();
+    const groupDishes = (list) =>
+      list.map((r) => ({ id: r.id, name: r.name, recipes: [r], favorite: r }));
+    const { user } = render({ onToggleFavorite, groupDishes });
+    await user.click(screen.getByRole('button', { name: 'Favorite Slow Stew' }));
+    expect(onToggleFavorite).toHaveBeenCalledWith(LIBRARY[1]);
+  });
+
   it('stars a recipe from its card', async () => {
     const onToggleFavorite = jest.fn();
     const { user } = render({ onToggleFavorite });

@@ -400,14 +400,16 @@ service cloud.firestore {
       // rather than a plain lookup because recipes from the legacy sync and
       // the seed data carry no `createdBy` at all.
       //
-      // src/hooks/useRecipes.js already strips name/createdAt/source from every
+      // src/hooks/useRecipes.js already strips createdAt/source from every
       // patch (IMMUTABLE_FIELDS) — these rules are that contract enforced.
+      // `name` may change: Let's Eat, which matched recipes by name, is retired.
       allow update: if isAuthenticated()
         && hasRequiredFields(['name', 'ingredients', 'instructions',
                               'source', 'createdAt', 'tags', 'servings',
                               'difficulty', 'timesCooked'])
         && request.resource.data.createdAt == resource.data.createdAt
-        && request.resource.data.name == resource.data.name
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
         && request.resource.data.source == resource.data.source
         && request.resource.data.get('createdBy', null) == resource.data.get('createdBy', null)
         && request.resource.data.difficulty in ['easy', 'medium', 'hard']

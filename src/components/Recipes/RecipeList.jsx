@@ -347,7 +347,7 @@ const RecipeList = ({
         <Row xs={1} sm={2} md={3} lg={4} className="g-3">
           {visibleDishes.map((dish) => (
             <Col key={dish.id}>
-              <DishCard dish={dish} onOpen={openDish} />
+              <DishCard dish={dish} onOpen={openDish} onToggleFavorite={onToggleFavorite} />
             </Col>
           ))}
         </Row>
