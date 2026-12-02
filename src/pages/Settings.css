@@ -131,6 +131,12 @@
 }
 
 /* Phones: the groups become one scrolling row of pills above the card. */
+/* Dinner time: wide enough for "06:30 PM" and the picker, no wider. */
+.settings-time {
+  width: 9.5rem;
+  min-height: 44px;
+}
+
 @media (max-width: 767.98px) {
   .settings-nav {
     position: sticky;

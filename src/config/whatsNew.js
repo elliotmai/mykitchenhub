@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.02.2',
+    date: 'December 2026',
+    items: [
+      '\u{23F0} Dinner prep reminders on your phone: a ping the evening before to thaw the meat, marinate or soak the beans, on the day a make-ahead job fits, and when it is time to start cooking to eat on time. Set your dinner time in Settings, then Prep reminders. They come through Hive\u2019s phone notifications.',
+    ],
+  },
+  {
     version: '2026.12.01.2',
     date: 'December 2026',
     items: [
