@@ -90,6 +90,8 @@ const Navbar = ({ alertCount = 0 }) => {
   return (
     <BSNavbar className="app-navbar" expand="lg" fixed="top">
       <Container fluid className="app-navbar__container">
+        {/* Inside Hive: Hive's button goes here and Hive drops its own bar (hive-chrome.js, loaded in index.html). Empty otherwise. */}
+        <span data-hive-slot className="app-navbar__hive" />
         {/* Logo / Brand */}
         <BSNavbar.Brand as={Link} to="/dashboard" className="app-navbar__brand">
           <div className="app-navbar__logo">
