@@ -30,6 +30,7 @@ import { db } from '../services/firebase';
 import { useAuth } from './useAuth';
 import { friendlyError } from '../utils/firebaseErrors';
 import { normalizeTag, normalizeTags } from '../utils/tags';
+import { instructionSteps } from '../utils/instructionSteps';
 
 // ---------------------------------------------------------------------------
 // Contract constants — these mirror firestore.rules exactly.
@@ -106,17 +107,8 @@ export const totalTime = (recipe) => {
   return total > 0 ? total : null;
 };
 
-/** Instructions may be an array of steps or one blob of text; always list steps. */
-export const instructionSteps = (instructions) => {
-  if (Array.isArray(instructions)) return instructions.filter((s) => String(s).trim().length > 0);
-  if (typeof instructions === 'string') {
-    return instructions
-      .split(/\r?\n+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-  return [];
-};
+// Kept here too for the screens that import it from the hook.
+export { instructionSteps };
 
 /** Every tag across a list of recipes, de-duplicated and alphabetised. */
 export const collectTags = (recipes = []) =>

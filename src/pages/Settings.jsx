@@ -9,7 +9,17 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Form, Button, Row, Col, Alert, Spinner } from 'react-bootstrap';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { User, Lock, MapPin, Bell, Tv, Plug, Users, UtensilsCrossed } from 'lucide-react';
+import {
+  User,
+  Lock,
+  MapPin,
+  Bell,
+  Tv,
+  Plug,
+  Users,
+  UtensilsCrossed,
+  AlarmClock,
+} from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import useStorageLocations from '../hooks/useStorageLocations';
 import { StorageLocationsList } from '../components/StorageLocations';
@@ -18,7 +28,7 @@ import { ConnectedApps } from '../components/ConnectedApps';
 import { isKioskDevice, setKioskDevice } from '../utils/kioskMode';
 import HouseholdSettings from '../components/Auth/HouseholdSettings';
 import { useKitchen } from '../components/Auth/HouseholdGate';
-import { MealPlanSettings, SettingsSection } from '../components/Settings';
+import { MealPlanSettings, PrepReminderSettings, SettingsSection } from '../components/Settings';
 import './Settings.css';
 
 // ─── Section constants ───────────────────────────────────────────────────────
@@ -26,6 +36,7 @@ const SECTIONS = {
   PROFILE: 'profile',
   PASSWORD: 'password',
   MEAL_PLANNING: 'meal-planning',
+  PREP_REMINDERS: 'prep-reminders',
   LOCATIONS: 'locations',
   ALERTS: 'alerts',
   DISPLAY: 'display',
@@ -46,6 +57,7 @@ const NAV_GROUPS = [
     heading: 'Kitchen',
     items: [
       { id: SECTIONS.MEAL_PLANNING, label: 'Meal planning', icon: UtensilsCrossed },
+      { id: SECTIONS.PREP_REMINDERS, label: 'Prep reminders', icon: AlarmClock },
       { id: SECTIONS.LOCATIONS, label: 'Storage Locations', icon: MapPin },
       { id: SECTIONS.ALERTS, label: 'Waste Alerts', icon: Bell },
     ],
@@ -322,6 +334,17 @@ const Settings = () => {
               description="What “Plan my week” starts from. You can still change anything each time you plan."
             >
               <MealPlanSettings />
+            </SettingsSection>
+          )}
+
+          {/* ── Prep reminders ──────────────────────────────────────────── */}
+          {activeSection === SECTIONS.PREP_REMINDERS && (
+            <SettingsSection
+              icon={AlarmClock}
+              title="Prep reminders"
+              description="A phone ping when a planned dinner needs something done ahead, and when to start cooking."
+            >
+              <PrepReminderSettings />
             </SettingsSection>
           )}
 

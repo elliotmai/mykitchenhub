@@ -21,7 +21,7 @@
 //
 // Pure: day keys in, suggestions out.
 
-import { instructionSteps } from '../hooks/useRecipes';
+import { instructionSteps } from './instructionSteps';
 import { handsOnMinutes, stepTask } from './cookingTimeline';
 import { addDays, weekdayOf } from './leftovers';
 
