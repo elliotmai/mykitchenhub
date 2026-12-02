@@ -7,7 +7,7 @@
  * kitchen's clock (KITCHEN_TIME_ZONE, default America/New_York), the same
  * zone the waste alerts count in.
  */
-import { env, service } from '../lib/kitchen.mjs';
+import { env, kitchenHouseholds, service } from '../lib/kitchen.mjs';
 import { makeServerDb } from '../../src/backend/serverDb.js';
 import { runPrepReminders, sendToHive } from '../lib/prepReminders.mjs';
 
@@ -15,13 +15,7 @@ export default async () => {
   process.env.TZ = env('KITCHEN_TIME_ZONE', 'America/New_York');
   const now = new Date();
 
-  const { data, error } = await service()
-    .schema('kitchen')
-    .from('docs')
-    .select('household_id')
-    .like('path', 'users/%');
-  if (error) throw new Error(error.message);
-  const households = [...new Set((data || []).map((r) => r.household_id))];
+  const households = await kitchenHouseholds();
 
   const send = (n) => sendToHive(n, { env });
   const totals = { cooks: 0, due: 0, sent: 0, failed: 0, errors: 0 };

@@ -30,6 +30,30 @@ export function service() {
   return client;
 }
 
+/**
+ * Every household with a kitchen: the ones with a cook's profile. Paged,
+ * since a select returns at most 1000 rows and every meal and inventory item
+ * sits under users/ too.
+ */
+export async function kitchenHouseholds() {
+  const ids = new Set();
+  const PAGE = 1000;
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await service()
+      .schema('kitchen')
+      .from('docs')
+      .select('household_id')
+      .like('path', 'users/%')
+      .order('household_id', { ascending: true })
+      .order('path', { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    (data || []).forEach((r) => ids.add(r.household_id));
+    if (!data || data.length < PAGE) break;
+  }
+  return [...ids];
+}
+
 /** The household a person cooks in (the one they joined first), or null. */
 export async function householdOf(uid) {
   const { data, error } = await service()

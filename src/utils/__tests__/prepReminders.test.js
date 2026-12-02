@@ -70,6 +70,7 @@ describe('prepReminders', () => {
     });
     const start = list.find((r) => r.kind === 'start');
     expect(start.title).toBe('Time to start Lemon Chicken');
+    expect(start.id).toBe('prep-start-2026-12-10');
     expect(start.message).toMatch(/to eat at 7:00 PM/);
     expect(start.at < atTime(THU, '19:00')).toBe(true);
     expect(start.at > atTime(THU, '16:00')).toBe(true);
@@ -151,8 +152,9 @@ describe('runPrepReminders', () => {
       'users/u1': { preferences: { prepReminders: prefs } },
       'users/u1/mealPlanEntries/e1': chickenDinner,
       'users/u1/inventory/i1': freezer[0],
-      'users/u1/notifications/old': {
-        type: 'prep-reminder',
+      'users/u1/prepReminders/old': { createdAt: '2026-11-01T00:00:00.000Z' },
+      'users/u1/notifications/waste-alert-2026-11-01': {
+        type: 'waste-alert',
         createdAt: '2026-11-01T00:00:00.000Z',
       },
     });
@@ -166,9 +168,11 @@ describe('runPrepReminders', () => {
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({ uid: 'u1', title: expect.stringMatching(/Thaw the chicken/) })
     );
-    expect(db.store.has('users/u1/notifications/old')).toBe(false);
-    expect(db.store.get('users/u1/notifications/prep-thaw-chicken-thigh-2026-12-10')).toMatchObject(
-      { type: 'prep-reminder', channel: 'phone' }
+    expect(db.store.has('users/u1/prepReminders/old')).toBe(false);
+    // The waste alerts are theirs to tidy.
+    expect(db.store.has('users/u1/notifications/waste-alert-2026-11-01')).toBe(true);
+    expect(db.store.get('users/u1/prepReminders/prep-thaw-chicken-thigh-2026-12-10')).toMatchObject(
+      { status: 'sent', kind: 'ahead' }
     );
 
     const again = await runPrepReminders({ db, now: local(2026, 12, 9, 19, 45), send });
@@ -183,7 +187,27 @@ describe('runPrepReminders', () => {
       now: evening,
       send: async () => ({ sent: false, reason: 'unconfigured' }),
     });
-    expect(db.store.has('users/u1/notifications/prep-thaw-chicken-thigh-2026-12-10')).toBe(false);
+    expect(db.store.has('users/u1/prepReminders/prep-thaw-chicken-thigh-2026-12-10')).toBe(false);
+  });
+
+  test('Hive down for a moment: tried again on the next run', async () => {
+    const db = kitchen();
+    const send = jest
+      .fn()
+      .mockResolvedValueOnce({ sent: false, reason: 'hive 502', retry: true })
+      .mockResolvedValueOnce({ sent: true });
+    await runPrepReminders({ db, now: evening, send });
+    expect(db.store.has('users/u1/prepReminders/prep-thaw-chicken-thigh-2026-12-10')).toBe(false);
+    const again = await runPrepReminders({ db, now: local(2026, 12, 9, 19, 45), send });
+    expect(again.sent).toBe(1);
+  });
+
+  test('a phone that is not set up is not asked again', async () => {
+    const db = kitchen();
+    const send = jest.fn(async () => ({ sent: false, reason: 'no phone' }));
+    await runPrepReminders({ db, now: evening, send });
+    await runPrepReminders({ db, now: local(2026, 12, 9, 19, 45), send });
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   test('nothing for a cook who turned reminders off', async () => {
@@ -217,5 +241,22 @@ describe('sendToHive', () => {
       reason: 'unconfigured',
     });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  test('Hive errors and dropped connections are worth a retry; a refusal is not', async () => {
+    const key = { HIVE_NOTIFY_KEY: 'k'.repeat(30) };
+    const status = (code) => async () => ({ ok: false, status: code, json: async () => ({}) });
+    expect(
+      await sendToHive({ uid: 'u1' }, { env: env(key), fetchImpl: status(503) })
+    ).toMatchObject({ retry: true });
+    expect(
+      await sendToHive({ uid: 'u1' }, { env: env(key), fetchImpl: status(403) })
+    ).not.toHaveProperty('retry');
+    const offline = async () => {
+      throw new Error('fetch failed');
+    };
+    expect(await sendToHive({ uid: 'u1' }, { env: env(key), fetchImpl: offline })).toMatchObject({
+      retry: true,
+    });
   });
 });

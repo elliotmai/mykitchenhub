@@ -152,7 +152,9 @@ export const prepReminders = ({
     const kind = String(tip.group).split(':')[0];
     tip.entryDates.forEach((date) => covered.add(`${kind}:${date}`));
     out.push({
-      id: idOf(tip.group),
+      // A batch job's group names only the food, so its first dinner keeps
+      // next week's from looking already sent.
+      id: idOf(tip.group, kind === 'brown' || kind === 'batch' ? tip.entryDates[0] : ''),
       kind: 'ahead',
       at,
       date: tip.entryDates[0],
@@ -177,7 +179,8 @@ export const prepReminders = ({
       if (tip.key === 'marinade' && covered.has(`marinate:${date}`)) return;
       if (tip.key === 'dough' && covered.has(`dough:${date}`)) return;
       out.push({
-        id: idOf('ahead', tip.id, tip.moveTo),
+        // The job and its dinner, not the day it moves to, which can change.
+        id: idOf('ahead', tip.id, date),
         kind: 'make-ahead',
         at: atTime(tip.moveTo, AFTERNOON),
         date,
@@ -201,7 +204,8 @@ export const prepReminders = ({
     const names = [...new Set(tonight.map((entry) => entry.recipeName).filter(Boolean))];
     const what = names.length ? names.join(' and ') : 'dinner';
     out.push({
-      id: idOf('start', date, ...tonight.map((entry) => entry.id)),
+      // One per night: adding a side after the ping is not a new dinner.
+      id: idOf('start', date),
       kind: 'start',
       at: first.start,
       date,

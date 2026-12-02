@@ -10,7 +10,7 @@
  */
 import alertsModule from '../../functions/src/wasteAlerts/sendDailyWasteAlerts.js';
 import { makeServerDb } from '../../src/backend/serverDb.js';
-import { service } from '../lib/kitchen.mjs';
+import { kitchenHouseholds, service } from '../lib/kitchen.mjs';
 
 const { isAlertHour, runDailyWasteAlerts } = alertsModule;
 
@@ -18,13 +18,7 @@ export default async () => {
   const now = new Date();
   if (!isAlertHour(now)) return new Response('Not 9 AM in the kitchen yet.');
 
-  const { data, error } = await service()
-    .schema('kitchen')
-    .from('docs')
-    .select('household_id')
-    .like('path', 'users/%');
-  if (error) throw new Error(error.message);
-  const households = [...new Set((data || []).map((r) => r.household_id))];
+  const households = await kitchenHouseholds();
 
   for (const householdId of households) {
     try {

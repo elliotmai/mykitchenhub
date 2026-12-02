@@ -6,9 +6,10 @@
  * netlify/functions/prep-reminders.mjs runs this every 15 minutes. For each
  * cook with reminders on (Settings → Prep reminders) it works out the
  * reminders for their planned dinners (src/utils/prepReminders.js) and sends
- * the ones that are due. Each one sent leaves a `prep-reminder` notification
- * under the cook's profile with the reminder's id, so it goes out once even
- * though the run repeats; those are tidied after a week.
+ * the ones that are due. Each one leaves a record under the cook's profile
+ * (users/{uid}/prepReminders/{reminder id}), so it goes out once even though
+ * the run repeats; those are tidied after a week. Their own collection, not
+ * notifications, so they never crowd the waste alerts off that page.
  *
  * Environment (this site):
  *   HIVE_NOTIFY_KEY  this app's key, one of Hive's HIVE_NOTIFY_KEYS
@@ -20,7 +21,6 @@
  */
 import { isDue, prepReminders, readPrepReminderPrefs } from '../../src/utils/prepReminders.js';
 
-export const NOTIFICATION_TYPE = 'prep-reminder';
 const LIFESPAN_MS = 7 * 24 * 60 * 60 * 1000;
 const APP_URL = 'https://kitchen.flyingdoublemranch.com/meal-plan';
 
@@ -38,12 +38,17 @@ export async function sendToHive({ uid, title, message }, { env, fetchImpl = fet
       headers: { 'content-type': 'application/json', 'x-hive-notify-key': key },
       body: JSON.stringify({
         to: { user: uid },
+        // Hive's per-app switch and quiet hours; never held for a digest,
+        // since a prep reminder is only worth anything on time.
+        app: 'kitchenhub',
         title,
         message,
         click: APP_URL,
         tags: ['fork_and_knife'],
       }),
     });
+    // Hive down or busy: worth trying again on the next run.
+    if (res.status >= 500) return { sent: false, reason: `hive ${res.status}`, retry: true };
     if (!res.ok) return { sent: false, reason: `hive ${res.status}` };
     const body = await res.json().catch(() => ({}));
     return {
@@ -51,7 +56,7 @@ export async function sendToHive({ uid, title, message }, { env, fetchImpl = fet
       reason: Number(body?.sent) > 0 ? undefined : 'no phone',
     };
   } catch (err) {
-    return { sent: false, reason: err.message };
+    return { sent: false, reason: err.message, retry: true };
   }
 }
 
@@ -60,13 +65,12 @@ async function docsOf(query) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-/** Delete this cook's prep reminders older than a week. */
-async function prune(notifications, now) {
+/** Delete this cook's prep reminder records older than a week. */
+async function prune(records, now) {
   const cutoff = new Date(now.getTime() - LIFESPAN_MS).toISOString();
-  const snap = await notifications.where('createdAt', '<', cutoff).get();
-  const old = snap.docs.filter((d) => d.data()?.type === NOTIFICATION_TYPE);
-  for (const d of old) await notifications.doc(d.id).delete();
-  return old.length;
+  const snap = await records.where('createdAt', '<', cutoff).get();
+  for (const d of snap.docs) await records.doc(d.id).delete();
+  return snap.docs.length;
 }
 
 /**
@@ -75,7 +79,7 @@ async function prune(notifications, now) {
  * @param {object} options
  * @param {object} options.db    the household's kitchen (src/backend/serverDb.js)
  * @param {Date}   options.now
- * @param {function} options.send  ({ uid, title, message }) → { sent, reason? }
+ * @param {function} options.send  ({ uid, title, message }) → { sent, reason?, retry? }
  * @returns {Promise<{ cooks, due, sent, failed, errors }>}
  */
 export async function runPrepReminders({ db, now = new Date(), send }) {
@@ -86,9 +90,9 @@ export async function runPrepReminders({ db, now = new Date(), send }) {
     try {
       const prefs = readPrepReminderPrefs(userDoc.data() || {});
       const user = db.collection('users').doc(userDoc.id);
-      const notifications = user.collection('notifications');
+      const records = user.collection('prepReminders');
       try {
-        await prune(notifications, now);
+        await prune(records, now);
       } catch (err) {
         console.error(`Tidying prep reminders failed: ${err.message}`);
       }
@@ -99,31 +103,36 @@ export async function runPrepReminders({ db, now = new Date(), send }) {
       const due = entries.length ? await dueFor({ db, user, entries, now, prefs }) : [];
 
       for (const reminder of due) {
-        const marker = notifications.doc(reminder.id);
-        if ((await marker.get()).exists) continue;
+        const record = records.doc(reminder.id);
+        if ((await record.get()).exists) continue;
         summary.due += 1;
-        const result = await send({
-          uid: userDoc.id,
-          title: reminder.title,
-          message: reminder.message,
-        });
-        // Not set up yet: leave it unmarked so it can still go once it is.
-        if (result.reason === 'unconfigured') {
-          summary.failed += 1;
-          continue;
-        }
-        if (result.sent) summary.sent += 1;
-        else summary.failed += 1;
-        await marker.set({
-          type: NOTIFICATION_TYPE,
+        const fields = {
           kind: reminder.kind,
           title: reminder.title,
           body: reminder.message,
           mealDate: reminder.date,
           remindAt: reminder.at.toISOString(),
           createdAt: now.toISOString(),
-          read: false,
-          channel: result.sent ? 'phone' : 'none',
+        };
+        // Claimed before sending: if the record cannot be saved, nothing is
+        // sent, rather than the same ping every 15 minutes.
+        await record.set({ ...fields, status: 'sending' });
+        const result = await send({
+          uid: userDoc.id,
+          title: reminder.title,
+          message: reminder.message,
+        });
+        // Not set up yet, or Hive down for a moment: let a later run send it.
+        if (result.reason === 'unconfigured' || result.retry) {
+          summary.failed += 1;
+          await record.delete();
+          continue;
+        }
+        if (result.sent) summary.sent += 1;
+        else summary.failed += 1;
+        await record.set({
+          ...fields,
+          status: result.sent ? 'sent' : 'not sent',
           ...(result.sent ? {} : { failure: String(result.reason || 'unknown').slice(0, 200) }),
         });
       }
