@@ -75,6 +75,27 @@
   line-height: 1.5;
 }
 
+/* An optional one-tap follow-up, such as Undo. */
+.toast-notification__action {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  margin-left: var(--mkh-spacing-sm);
+  padding: 0 var(--mkh-spacing-sm);
+  border: 1px solid var(--mkh-primary);
+  border-radius: var(--mkh-radius-md);
+  background: transparent;
+  color: var(--mkh-primary);
+  font-weight: var(--mkh-font-weight-semibold);
+  cursor: pointer;
+}
+
+.toast-notification__action:hover,
+.toast-notification__action:focus-visible {
+  background: var(--mkh-primary);
+  color: var(--mkh-text-inverse);
+}
+
 /* --------------------------------------------------------------------------
    Variant: Success
    -------------------------------------------------------------------------- */

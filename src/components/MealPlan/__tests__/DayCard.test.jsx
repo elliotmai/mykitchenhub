@@ -313,3 +313,24 @@ describe('DayCard notes: leftovers and an overloaded night', () => {
     expect(screen.queryByTestId('leftover-note')).not.toBeInTheDocument();
   });
 });
+
+describe('DayCard remove', () => {
+  it('removes a meal straight from its tile', async () => {
+    const onRemove = jest.fn();
+    const entry = makeMealPlanEntry({ recipeName: 'Sheet Pan Salmon' });
+    renderDay({ entries: [entry], onRemove });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove Sheet Pan Salmon from the plan' })
+    );
+    expect(onRemove).toHaveBeenCalledWith(entry);
+  });
+
+  it('also offers remove on a meal already cooked', () => {
+    renderDay({
+      entries: [makeMealPlanEntry({ recipeName: 'Beef Chili', status: 'cooked' })],
+      onRemove: jest.fn(),
+    });
+    expect(screen.getByRole('button', { name: 'Remove Beef Chili from the plan' })).toBeEnabled();
+  });
+});

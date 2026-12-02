@@ -440,4 +440,25 @@ test.describe('meal plan', () => {
       .poll(async () => Boolean(await mealPlanEntry(recipeName)), { timeout: 10_000 })
       .toBe(false);
   });
+
+  test('removes a meal straight from its tile, with undo', async ({ authedPage: page }) => {
+    const recipeName = `E2E Unwanted ${Date.now()}`;
+
+    await seedMealPlanEntry({ date: TODAY, recipeName });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+
+    const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
+    await meal.getByRole('button', { name: `Remove ${recipeName} from the plan` }).click();
+
+    await expect(meal).toHaveCount(0);
+    await expect
+      .poll(async () => Boolean(await mealPlanEntry(recipeName)), { timeout: 10_000 })
+      .toBe(false);
+
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect(meal).toHaveCount(1);
+    await expect
+      .poll(async () => Boolean(await mealPlanEntry(recipeName)), { timeout: 10_000 })
+      .toBe(true);
+  });
 });

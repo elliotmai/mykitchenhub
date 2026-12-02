@@ -684,3 +684,37 @@ describe('MealPlanView — is this how much you still have?', () => {
     expect(screen.queryByTestId('plan-amount-check')).not.toBeInTheDocument();
   });
 });
+
+describe('removing a meal', () => {
+  it('takes a meal off the plan from its tile, drops it from the list, and can undo', async () => {
+    const salmon = makeMealPlanEntry({
+      id: 'salmon',
+      date: TODAY,
+      recipeName: 'Sheet Pan Salmon',
+      usesIngredients: [{ name: 'Salmon', normalized: 'salmon', quantity: 2, unit: 'fillet' }],
+    });
+    const { user } = await renderBoard({ entries: [salmon] });
+    expect(screen.getByText('2 fillets')).toBeInTheDocument();
+
+    await user.click(
+      within(screen.getByTestId(`day-card-${TODAY}`)).getByRole('button', {
+        name: 'Remove Sheet Pan Salmon from the plan',
+      })
+    );
+
+    await waitFor(() => expect(fs.deleteDoc).toHaveBeenCalled());
+    expect(fs.pathOf(fs.deleteDoc.mock.calls.at(-1)[0])).toBe(`${ENTRIES_PATH}/salmon`);
+
+    // The listener reports the meal gone: the shopping list follows.
+    await act(async () => fs.__emit(ENTRIES_PATH, asDocs([])));
+    expect(screen.getByTestId(`day-card-${TODAY}`)).not.toHaveTextContent('Sheet Pan Salmon');
+    expect(screen.queryByText('2 fillets')).not.toBeInTheDocument();
+
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(fs.setDoc).toHaveBeenCalled());
+    const [ref, data] = fs.setDoc.mock.calls.at(-1);
+    expect(fs.pathOf(ref)).toBe(`${ENTRIES_PATH}/salmon`);
+    expect(data).toMatchObject({ recipeName: 'Sheet Pan Salmon', date: TODAY });
+    expect(data).not.toHaveProperty('id');
+  });
+});

@@ -4,16 +4,17 @@
 // A date rail on the left (a line across the top on a phone) and the day's
 // meals as tiles beside it. A tile shows what the meal is and, where the
 // recipe has one, its photo; tapping it opens the recipe preview, which holds
-// everything else you can do with the meal (cook, move, edit, remove). The one
-// action on the tile itself is the tick for "cooked", because that is the one
-// you reach for with a spoon in the other hand.
+// everything else you can do with the meal (cook, move, edit). Two actions sit
+// on the tile itself: the tick for "cooked", because that is the one you reach
+// for with a spoon in the other hand, and the bin to take the meal off the
+// plan, because hunting for it inside the preview was too hard.
 //
 // Doubles as a drop target: dragging a meal tile onto another day reschedules
 // it. The native HTML5 drag events are enough here; the Move control in the
 // preview is the keyboard and touch path to the same thing.
 
 import React, { useState } from 'react';
-import { Check, Clock, Plus } from 'lucide-react';
+import { Check, Clock, Plus, Trash2 } from 'lucide-react';
 
 import { mealTypeLabel, MealTypeIcon, entrySourceNote } from './mealDisplay';
 import DayNotes from './DayNotes';
@@ -32,7 +33,7 @@ export const minutesLabel = (minutes) => {
 
 const recipeMinutes = (recipe) => (Number(recipe?.prepTime) || 0) + (Number(recipe?.cookTime) || 0);
 
-export const MealTile = ({ entry, recipe, onOpen, onCook, busy }) => {
+export const MealTile = ({ entry, recipe, onOpen, onCook, onRemove, busy }) => {
   const cooked = entry.status === 'cooked';
   const skipped = entry.status === 'skipped';
   // `skipped` is part of the shared entry contract, so it has to render as
@@ -103,6 +104,19 @@ export const MealTile = ({ entry, recipe, onOpen, onCook, busy }) => {
           <Check size={18} aria-hidden="true" />
         </button>
       )}
+
+      {onRemove && (
+        <button
+          type="button"
+          className="meal-tile__remove"
+          aria-label={`Remove ${entry.recipeName} from the plan`}
+          title="Remove from the plan"
+          disabled={busy}
+          onClick={() => onRemove(entry)}
+        >
+          <Trash2 size={17} aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 };
@@ -116,6 +130,7 @@ export const MealTile = ({ entry, recipe, onOpen, onCook, busy }) => {
  * @param {function} onAdd      - (dayKey) => void
  * @param {function} onOpen     - (entry) => void, shows the recipe preview
  * @param {function} onCook     - (entry) => void
+ * @param {function} [onRemove] - (entry) => void, takes the meal off the plan
  * @param {function} onDropMeal - (entryId, dayKey) => void
  * @param {string}   busyEntryId - the one meal whose "Cooked" write is in flight
  * @param {function} [onTimeline] - (day, recipes) => void, opens the cooking
@@ -133,6 +148,7 @@ const DayCard = ({
   onAdd,
   onOpen,
   onCook,
+  onRemove,
   onDropMeal,
   busyEntryId = null,
   onTimeline,
@@ -204,6 +220,7 @@ const DayCard = ({
             recipe={entry.recipeId ? recipesById?.get?.(entry.recipeId) : null}
             onOpen={onOpen}
             onCook={onCook}
+            onRemove={onRemove}
             busy={busyEntryId === entry.id}
           />
         ))}

@@ -77,6 +77,7 @@ const MealPlanView = () => {
     updateMeal,
     rescheduleMeal,
     removeMeal,
+    restoreMeal,
     markCooked,
     generatePlan,
     goToWeek,
@@ -121,7 +122,7 @@ const MealPlanView = () => {
   const shoppingActions = useShoppingListActions({ setDerivedBought });
   const putAway = usePutAway();
 
-  const { showSuccess, showError, showInfo } = useToast();
+  const { showSuccess, showError, showInfo, addToast } = useToast();
 
   const [addDay, setAddDay] = useState(null);
   const [editingEntry, setEditingEntry] = useState(null);
@@ -250,10 +251,26 @@ const MealPlanView = () => {
   const handleRemove = useCallback(
     async (entry) => {
       const result = await removeMeal(entry.id);
-      if (result.success) showInfo(`${entry.recipeName} removed from the plan.`);
-      else showError(result.error || 'Could not remove that meal.');
+      if (!result.success) {
+        showError(result.error || 'Could not remove that meal.');
+        return;
+      }
+      // One tap removes, so the toast carries the way back.
+      addToast({
+        variant: 'info',
+        title: 'Removed',
+        message: `${entry.recipeName} is off the plan, and the shopping list no longer counts it.`,
+        duration: 8000,
+        action: {
+          label: 'Undo',
+          onClick: async () => {
+            const restored = await restoreMeal(entry);
+            if (!restored.success) showError(restored.error || 'Could not put that meal back.');
+          },
+        },
+      });
     },
-    [removeMeal, showError, showInfo]
+    [removeMeal, restoreMeal, addToast, showError]
   );
 
   /**
@@ -425,6 +442,7 @@ const MealPlanView = () => {
               onAdd={setAddDay}
               onOpen={(entry) => setOpenEntryId(entry.id)}
               onCook={handleCook}
+              onRemove={handleRemove}
               onDropMeal={moveEntryTo}
               busyEntryId={busyEntryId}
               onTimeline={(day, recipes) => setTimeline({ day, recipes })}
