@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.02.1',
+    date: 'December 2026',
+    items: [
+      '\u{1F5D1}\u{FE0F} Changed your mind about a meal? Tap the bin on it in the meal plan to take it off. Its ingredients come off the shopping list too, and Undo puts it back.',
+    ],
+  },
+  {
     version: '2026.12.01.2',
     date: 'December 2026',
     items: [
