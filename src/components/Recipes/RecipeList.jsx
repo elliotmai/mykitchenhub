@@ -7,7 +7,7 @@
 import { tagLabel } from '../../utils/tags';
 import React, { useState, useMemo } from 'react';
 import { Row, Col, Form, InputGroup, Button, Spinner } from 'react-bootstrap';
-import { Search, Plus, X, BookOpen, RefreshCw, Upload } from 'lucide-react';
+import { Search, Plus, X, BookOpen, RefreshCw, Upload, Star } from 'lucide-react';
 
 import { FilterPanel, ChipFilter } from '../Common';
 
@@ -43,6 +43,7 @@ const TIME_FILTERS = [
  * @param {string}   currentUid  - the signed-in cook's uid, for the delete guard
  * @param {function} onOpenSync  - () => void — opens the legacy sync dashboard
  * @param {function} onOpenImport - () => void — opens the Pestle import
+ * @param {function} onToggleFavorite - (recipe) => void — the star on each card
  */
 const RecipeList = ({
   recipes = [],
@@ -57,6 +58,7 @@ const RecipeList = ({
   currentUid,
   groupDishes,
   onOpenDish,
+  onToggleFavorite,
 }) => {
   // Dishes (recipes for the same food together) when the page can group them.
   const [byDish, setByDish] = useState(Boolean(groupDishes));
@@ -66,6 +68,8 @@ const RecipeList = ({
   const [difficulty, setDifficulty] = useState('');
   const [maxMinutes, setMaxMinutes] = useState('');
   const [sortMode, setSortMode] = useState('newest');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const favoriteCount = useMemo(() => recipes.filter((r) => r.favorite).length, [recipes]);
 
   const allTags = useMemo(() => collectTags(recipes), [recipes]);
 
@@ -78,10 +82,11 @@ const RecipeList = ({
           source,
           difficulty,
           maxMinutes: maxMinutes ? Number(maxMinutes) : null,
+          favorites: favoritesOnly,
         }),
         sortMode
       ),
-    [recipes, search, selectedTags, source, difficulty, maxMinutes, sortMode]
+    [recipes, search, selectedTags, source, difficulty, maxMinutes, sortMode, favoritesOnly]
   );
 
   const visibleDishes = useMemo(
@@ -103,6 +108,7 @@ const RecipeList = ({
     selectedTags.length + (source ? 1 : 0) + (difficulty ? 1 : 0) + (maxMinutes ? 1 : 0);
 
   const filtersActive =
+    favoritesOnly ||
     Boolean(search) ||
     selectedTags.length > 0 ||
     Boolean(source) ||
@@ -110,6 +116,7 @@ const RecipeList = ({
     Boolean(maxMinutes);
 
   const clearFilters = () => {
+    setFavoritesOnly(false);
     setSearch('');
     setSelectedTags([]);
     setSource('');
@@ -189,6 +196,18 @@ const RecipeList = ({
               </Button>
             )}
           </InputGroup>
+        </Col>
+        <Col xs="auto">
+          <Button
+            variant={favoritesOnly ? 'primary' : 'outline-secondary'}
+            aria-pressed={favoritesOnly}
+            className="d-flex align-items-center gap-2"
+            onClick={() => setFavoritesOnly((v) => !v)}
+          >
+            <Star size={16} aria-hidden="true" fill={favoritesOnly ? 'currentColor' : 'none'} />
+            Favorites
+            <span className="opacity-75">{favoriteCount}</span>
+          </Button>
         </Col>
         {groupDishes && (
           <Col xs="auto">
@@ -307,6 +326,15 @@ const RecipeList = ({
             <Plus size={16} className="me-1" /> Add Recipe
           </Button>
         </div>
+      ) : visibleRecipes.length === 0 && favoritesOnly && favoriteCount === 0 ? (
+        <div className="text-center py-5 text-muted">
+          <Star size={48} className="mb-3 opacity-50" aria-hidden="true" />
+          <h6>No favorites yet</h6>
+          <p className="mb-2">Tap the star on a recipe to keep it here.</p>
+          <Button variant="link" onClick={() => setFavoritesOnly(false)}>
+            Show all recipes
+          </Button>
+        </div>
       ) : visibleRecipes.length === 0 ? (
         <div className="text-center py-5 text-muted">
           <Search size={48} className="mb-3 opacity-50" />
@@ -319,7 +347,7 @@ const RecipeList = ({
         <Row xs={1} sm={2} md={3} lg={4} className="g-3">
           {visibleDishes.map((dish) => (
             <Col key={dish.id}>
-              <DishCard dish={dish} onOpen={openDish} />
+              <DishCard dish={dish} onOpen={openDish} onToggleFavorite={onToggleFavorite} />
             </Col>
           ))}
         </Row>
@@ -334,6 +362,7 @@ const RecipeList = ({
                 onDelete={onDelete}
                 onCook={onCook}
                 currentUid={currentUid}
+                onToggleFavorite={onToggleFavorite}
               />
             </Col>
           ))}

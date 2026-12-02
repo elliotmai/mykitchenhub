@@ -97,6 +97,9 @@ async function pruneExpiredAlerts(notifications, now) {
  * @param {Date}     options.now    - clock, injected by tests
  * @param {function} options.send   - SMS sender, mocked by tests
  * @param {object}   options.env    - environment, for the SMS credential
+ * @param {function} [options.push] - phone sender ({ uid, title, message }) →
+ *                                    { sent }, through Hive's notify service;
+ *                                    off when not given
  * @returns {Promise<object>} a summary of what the run did
  */
 async function runDailyWasteAlerts(options = {}) {
@@ -104,6 +107,7 @@ async function runDailyWasteAlerts(options = {}) {
     db,
     now = new Date(),
     send = sendSms,
+    push = null,
     env = process.env,
     windowDays = ALERT_WINDOW_DAYS,
   } = options;
@@ -114,6 +118,7 @@ async function runDailyWasteAlerts(options = {}) {
     itemsFlagged: 0,
     smsSent: 0,
     smsSkipped: 0,
+    pushed: 0,
     notificationsWritten: 0,
     notificationsExpired: 0,
     errors: 0,
@@ -180,6 +185,19 @@ async function runDailyWasteAlerts(options = {}) {
         else summary.smsSkipped += 1;
       }
 
+      // The phone, through Hive's notify service (one ntfy topic per person,
+      // shared by every app). Best effort like the text: a failure here must
+      // not cost the cook the in-app notification below.
+      let pushResult = null;
+      if (push) {
+        try {
+          pushResult = await push({ uid: userDoc.id, title: message.title, message: message.body });
+        } catch (pushError) {
+          console.error(`Phone push threw for user ${userDoc.id}: ${pushError.message}`);
+        }
+        if (pushResult?.sent) summary.pushed += 1;
+      }
+
       // The in-app notification always gets written — it is what makes the
       // feature useful with no SMS provider configured. A deterministic id
       // means a re-run on the same day updates rather than duplicates.
@@ -189,7 +207,7 @@ async function runDailyWasteAlerts(options = {}) {
         body: message.body,
         createdAt: now.toISOString(),
         read: false,
-        channel: smsResult?.sent ? 'sms' : 'in-app',
+        channel: smsResult?.sent ? 'sms' : pushResult?.sent ? 'phone' : 'in-app',
         smsStatus: smsResult?.sent ? 'sent' : (smsResult?.reason ?? 'unknown'),
         itemIds: items.map((item) => item.id),
         itemCount: message.itemCount,
@@ -206,7 +224,7 @@ async function runDailyWasteAlerts(options = {}) {
   console.log(
     `Daily waste alerts: ${summary.usersAlerted}/${summary.usersChecked} users alerted, ` +
       `${summary.notificationsWritten} notifications (${summary.notificationsExpired} expired), ` +
-      `${summary.smsSent} texts sent, ` +
+      `${summary.smsSent} texts sent, ${summary.pushed} phones notified, ` +
       `${summary.smsSkipped} texts skipped, ${summary.errors} errors`
   );
 

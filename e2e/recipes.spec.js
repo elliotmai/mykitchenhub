@@ -140,9 +140,8 @@ test.describe('recipes', () => {
 
     const modal = page.locator('.modal.show');
     await expect(modal).toBeVisible();
-    // The rules forbid renaming, so the form locks the field rather than
-    // letting the save bounce.
-    await expect(modal.getByPlaceholder('e.g. Sheet Pan Salmon')).toBeDisabled();
+    // The name can be changed here too.
+    await expect(modal.getByPlaceholder('e.g. Sheet Pan Salmon')).toBeEnabled();
 
     await modal.getByLabel('Servings', { exact: true }).fill('8');
     await modal.getByRole('button', { name: 'Save Changes' }).click();
@@ -197,5 +196,40 @@ test.describe('recipes', () => {
     await expect(modal.getByText('Legacy Recipe Sync')).toBeVisible();
     // A dry run is the default, so a stray click cannot spend money.
     await expect(modal.getByLabel(/dry run/i)).toBeChecked();
+  });
+  test('favorites, notes and renames a recipe, and each one is stored', async ({
+    authedPage: page,
+  }) => {
+    const name = `E2E Party Recipe ${Date.now()}`;
+    const renamed = `${name} (Halloween)`;
+
+    await addRecipe(page, name);
+    await expectStored(name, true);
+
+    await cardFor(page, name)
+      .getByRole('button', { name: `Favorite ${name}` })
+      .click();
+    await expect.poll(async () => (await recipeByName(name))?.favorite).toBe(true);
+
+    const favorites = page.getByRole('button', { name: /^Favorites/ });
+    await favorites.click();
+    await expect(cardFor(page, name)).toBeVisible();
+    await expect(page.getByText('Seeded Grandma Chili')).not.toBeVisible();
+    await favorites.click();
+
+    await cardFor(page, name).getByRole('button', { name: 'View' }).click();
+    await page.getByRole('button', { name: /Add a note/ }).click();
+    await page.getByLabel(/Our notes/).fill('Brought to Halloween 2004, big hit');
+    await page.getByRole('button', { name: 'Save note' }).click();
+    await expect(page.getByText('Brought to Halloween 2004, big hit')).toBeVisible();
+    await expect
+      .poll(async () => (await recipeByName(name))?.ourNotes)
+      .toBe('Brought to Halloween 2004, big hit');
+
+    await page.getByRole('button', { name: `Rename ${name}` }).click();
+    await page.getByLabel('Recipe name').fill(renamed);
+    await page.getByRole('button', { name: 'Save name' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: renamed })).toBeVisible();
+    await expectStored(renamed, true);
   });
 });

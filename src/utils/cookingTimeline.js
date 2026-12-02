@@ -23,7 +23,7 @@
 // Durations a recipe does not state are estimates and say so ("about").
 // Pure: dates in, dates out. No clock is read here.
 
-import { instructionSteps } from '../hooks/useRecipes';
+import { instructionSteps } from './instructionSteps';
 import { stepMinutes } from '../timers/timerLogic';
 
 const MINUTE = 60 * 1000;

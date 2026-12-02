@@ -14,6 +14,18 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.02.3',
+    date: 'December 2026',
+    items: [
+      '\u{1F5D1}\u{FE0F} Changed your mind about a meal? Tap the bin on it in the meal plan to take it off. Its ingredients come off the shopping list too, and Undo puts it back.',
+      '\u{23F0} Dinner prep reminders on your phone: a ping the evening before to thaw the meat, marinate or soak the beans, on the day a make-ahead job fits, and when it is time to start cooking to eat on time. Set your dinner time in Settings, then Prep reminders. They come through Hive\u2019s phone notifications.',
+      '\u{2B50} Star the recipes you love. Tap Favorites on the Recipes page to see only those.',
+      '\u{1F4DD} Add your own notes to any recipe, like "Brought to Halloween 2004, big hit". Search finds them too.',
+      '\u{270F}\u{FE0F} Rename any recipe: tap the pencil next to its name.',
+      '\u{231B} The 9 AM "use it up" alert now comes to your phone too, through Hive\u2019s phone notifications, with your other morning reminders.',
+    ],
+  },
+  {
     version: '2026.12.01.2',
     date: 'December 2026',
     items: [

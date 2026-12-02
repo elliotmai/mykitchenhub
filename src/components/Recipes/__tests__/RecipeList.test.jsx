@@ -43,6 +43,44 @@ const cardNames = () =>
     .getAllByRole('button', { name: 'View' })
     .map((button) => within(button.closest('.recipe-card')).getByTitle(/./).textContent);
 
+describe('RecipeList favorites', () => {
+  const withFavorite = [{ ...LIBRARY[0] }, { ...LIBRARY[1], favorite: true }, LIBRARY[2]];
+
+  it('narrows to favorites and back', async () => {
+    const { user } = renderWithProviders(<RecipeList recipes={withFavorite} />);
+    const toggle = screen.getByRole('button', { name: /Favorites/ });
+    expect(toggle).toHaveTextContent('1');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('Slow Stew')).toBeInTheDocument();
+    expect(screen.queryByText('Quick Pasta')).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(screen.getByText('Quick Pasta')).toBeInTheDocument();
+  });
+
+  it('says how to add one when there are none', async () => {
+    const { user } = render();
+    await user.click(screen.getByRole('button', { name: /Favorites/ }));
+    expect(screen.getByText('No favorites yet')).toBeInTheDocument();
+  });
+
+  it('stars a one-recipe dish from its card', async () => {
+    const onToggleFavorite = jest.fn();
+    const groupDishes = (list) =>
+      list.map((r) => ({ id: r.id, name: r.name, recipes: [r], favorite: r }));
+    const { user } = render({ onToggleFavorite, groupDishes });
+    await user.click(screen.getByRole('button', { name: 'Favorite Slow Stew' }));
+    expect(onToggleFavorite).toHaveBeenCalledWith(LIBRARY[1]);
+  });
+
+  it('stars a recipe from its card', async () => {
+    const onToggleFavorite = jest.fn();
+    const { user } = render({ onToggleFavorite });
+    await user.click(screen.getByRole('button', { name: 'Favorite Slow Stew' }));
+    expect(onToggleFavorite).toHaveBeenCalledWith(LIBRARY[1]);
+  });
+});
+
 describe('RecipeList', () => {
   it('shows every recipe in the library', () => {
     render();

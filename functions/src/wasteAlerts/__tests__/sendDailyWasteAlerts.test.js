@@ -260,6 +260,33 @@ describe('runDailyWasteAlerts', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('sends the alert to the cook’s phone through Hive when a phone sender is given', async () => {
+    const db = makeDb([alertingUser()], {
+      'user-1': [expiringItem('item-1', 'spinach', '2026-08-14T18:00:00Z')],
+    });
+    const push = jest.fn(async () => ({ sent: true }));
+
+    const summary = await runDailyWasteAlerts({ db, now: NOW, send: mockSender(), push, env: {} });
+
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(push.mock.calls[0][0]).toMatchObject({ uid: 'user-1' });
+    expect(push.mock.calls[0][0].message).toContain('spinach');
+    expect(summary.pushed).toBe(1);
+    expect(notificationFor('user-1').data.channel).toBe('phone');
+  });
+
+  it('still writes the in-app alert when the phone sender throws', async () => {
+    const db = makeDb([alertingUser()], {
+      'user-1': [expiringItem('item-1', 'spinach', '2026-08-14T18:00:00Z')],
+    });
+    const push = jest.fn(async () => { throw new Error('down'); });
+
+    const summary = await runDailyWasteAlerts({ db, now: NOW, send: mockSender(), push, env: {} });
+
+    expect(summary).toMatchObject({ pushed: 0, notificationsWritten: 1, errors: 0 });
+    expect(notificationFor('user-1').data.channel).toBe('in-app');
+  });
+
   it('uses a date-derived id so a re-run updates rather than duplicates', async () => {
     const db = makeDb([alertingUser()], {
       'user-1': [expiringItem('item-1', 'spinach', '2026-08-14T18:00:00Z')],

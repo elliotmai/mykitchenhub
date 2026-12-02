@@ -1724,13 +1724,18 @@ describe('recipes', () => {
     );
   });
 
-  it('refuses to let a recipe be renamed or its creation date rewritten', async () => {
+  it('lets a recipe be renamed, but not to nothing', async () => {
     const recipe = validRecipe();
     await seed((db) => db.doc('recipes/r1').set(recipe));
 
-    await assertFails(
-      as(OWNER).doc('recipes/r1').update({ createdAt: recipe.createdAt, name: 'Something Else' })
-    );
+    await assertSucceeds(as(OWNER).doc('recipes/r1').update({ name: 'Something Else' }));
+    await assertFails(as(OWNER).doc('recipes/r1').update({ name: '' }));
+  });
+
+  it('refuses to let a recipe have its creation date rewritten', async () => {
+    await seed((db) => db.doc('recipes/r1').set(validRecipe()));
+
+    await assertFails(as(OWNER).doc('recipes/r1').update({ createdAt: 'yesterday' }));
   });
 
   // ── Shapes Phase 4 actually writes ────────────────────────────────────────

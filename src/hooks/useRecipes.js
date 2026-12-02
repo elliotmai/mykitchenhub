@@ -8,8 +8,9 @@
 // them client-side rather than discovering them through failed writes.
 //
 // Two rules are easy to trip over and are handled here once:
-//   1. `name` and `createdAt` are immutable on update — a patch containing
-//      either is rejected outright, so updateRecipe strips them.
+//   1. `createdAt` and `source` are immutable on update, so updateRecipe
+//      strips them. (`name` used to be too, while the Let's Eat sync matched
+//      recipes by name; Let's Eat is retired, so a recipe can be renamed.)
 //   2. Every create must carry the full required field set, even when the user
 //      left the optional bits blank.
 
@@ -23,6 +24,8 @@ import {
   doc,
   query,
   orderBy,
+  where,
+  getDocs,
   serverTimestamp,
   increment,
 } from '../backend/firestore';
@@ -30,6 +33,7 @@ import { db } from '../services/firebase';
 import { useAuth } from './useAuth';
 import { friendlyError } from '../utils/firebaseErrors';
 import { normalizeTag, normalizeTags } from '../utils/tags';
+import { instructionSteps } from '../utils/instructionSteps';
 
 // ---------------------------------------------------------------------------
 // Contract constants — these mirror firestore.rules exactly.
@@ -47,8 +51,11 @@ export const RECIPE_SOURCES = [
 /** Every value `difficulty` is allowed to take. */
 export const DIFFICULTIES = ['easy', 'medium', 'hard'];
 
-/** Fields the rules refuse to let an update change. */
-const IMMUTABLE_FIELDS = ['name', 'createdAt', 'source'];
+/** Fields an update never changes. */
+const IMMUTABLE_FIELDS = ['createdAt', 'source'];
+
+/** The longest personal note kept on a recipe. */
+export const OUR_NOTES_MAX = 2000;
 
 /** Human labels for each source, for filter menus and badges. */
 export const SOURCE_LABELS = {
@@ -106,17 +113,8 @@ export const totalTime = (recipe) => {
   return total > 0 ? total : null;
 };
 
-/** Instructions may be an array of steps or one blob of text; always list steps. */
-export const instructionSteps = (instructions) => {
-  if (Array.isArray(instructions)) return instructions.filter((s) => String(s).trim().length > 0);
-  if (typeof instructions === 'string') {
-    return instructions
-      .split(/\r?\n+/)
-      .map((s) => s.trim())
-      .filter(Boolean);
-  }
-  return [];
-};
+// Kept here too for the screens that import it from the hook.
+export { instructionSteps };
 
 /** Every tag across a list of recipes, de-duplicated and alphabetised. */
 export const collectTags = (recipes = []) =>
@@ -126,7 +124,8 @@ export const collectTags = (recipes = []) =>
 
 /**
  * Free-text search across the fields a cook would actually search by: the
- * recipe name, its tags, and its ingredients.
+ * recipe name, its tags, its ingredients, and the household's own notes (so
+ * "halloween" finds what was brought to the Halloween party).
  */
 export const matchesSearch = (recipe, term) => {
   const q = normalizeName(term);
@@ -134,6 +133,7 @@ export const matchesSearch = (recipe, term) => {
 
   const haystack = [
     recipe?.name,
+    recipe?.ourNotes,
     ...(Array.isArray(recipe?.tags) ? recipe.tags : []),
     ...(Array.isArray(recipe?.ingredients)
       ? recipe.ingredients.map((i) => i?.name ?? i?.normalized ?? '')
@@ -155,11 +155,20 @@ export const matchesSearch = (recipe, term) => {
  * @param {string} filters.source      - '' for any
  * @param {string} filters.difficulty  - '' for any
  * @param {number} filters.maxMinutes  - prep+cook must fit inside this
+ * @param {boolean} filters.favorites  - only the household's favorites
  */
 export const filterRecipes = (recipes = [], filters = {}) => {
-  const { search = '', tags = [], source = '', difficulty = '', maxMinutes = null } = filters;
+  const {
+    search = '',
+    tags = [],
+    source = '',
+    difficulty = '',
+    maxMinutes = null,
+    favorites = false,
+  } = filters;
 
   return recipes.filter((recipe) => {
+    if (favorites && !recipe.favorite) return false;
     if (!matchesSearch(recipe, search)) return false;
     if (source && recipe.source !== source) return false;
     if (difficulty && recipe.difficulty !== difficulty) return false;
@@ -276,6 +285,9 @@ export const validateRecipe = (input = {}) => {
 export const validateRecipePatch = (updates = {}) => {
   if ('name' in updates && !String(updates.name ?? '').trim()) return 'Recipe name is required.';
 
+  if ('ourNotes' in updates && String(updates.ourNotes ?? '').length > OUR_NOTES_MAX)
+    return `Notes can be up to ${OUR_NOTES_MAX} characters.`;
+
   if ('ingredients' in updates) {
     const kept = (Array.isArray(updates.ingredients) ? updates.ingredients : []).filter((i) =>
       String(i?.name ?? '').trim()
@@ -293,6 +305,27 @@ export const validateRecipePatch = (updates = {}) => {
     return 'Difficulty must be easy, medium, or hard.';
 
   return null;
+};
+
+/**
+ * A renamed recipe's meals on the plan take the new name, unless the meal was
+ * given a name of its own (it no longer matches the old one). Best effort: the
+ * rename itself has already been saved.
+ */
+const renamePlannedMeals = async (uid, recipeId, oldName, newName) => {
+  try {
+    const entries = collection(db, 'users', uid, 'mealPlanEntries');
+    const snap = await getDocs(query(entries, where('recipeId', '==', recipeId)));
+    await Promise.all(
+      snap.docs
+        .filter((d) => d.data()?.recipeName === oldName)
+        .map((d) =>
+          updateDoc(doc(db, 'users', uid, 'mealPlanEntries', d.id), { recipeName: newName })
+        )
+    );
+  } catch (err) {
+    console.error('Error renaming planned meals:', err);
+  }
 };
 
 /**
@@ -367,7 +400,7 @@ const useRecipes = () => {
   // -------------------------------------------------------------------------
   // Update
   //
-  // `name`, `createdAt` and `source` are dropped rather than sent-and-rejected:
+  // `createdAt` and `source` are dropped rather than sent-and-rejected:
   // the rules compare them against the stored document, so including one fails
   // the whole write even when the value is identical in spirit but not in type.
   // -------------------------------------------------------------------------
@@ -391,11 +424,16 @@ const useRecipes = () => {
           if (IMMUTABLE_FIELDS.includes(key)) return;
           patch[key] = key in rebuilt ? rebuilt[key] : updates[key];
         });
+        if ('favorite' in patch) patch.favorite = Boolean(patch.favorite);
+        if ('ourNotes' in patch) patch.ourNotes = String(patch.ourNotes ?? '').trim();
 
         if (Object.keys(patch).length === 0) return { success: true };
 
         patch.updatedAt = serverTimestamp();
         await updateDoc(doc(db, 'recipes', recipeId), patch);
+        if ('name' in patch && existing?.name && patch.name !== existing.name) {
+          await renamePlannedMeals(user.uid, recipeId, existing.name, patch.name);
+        }
         return { success: true };
       } catch (err) {
         console.error('Error updating recipe:', err);

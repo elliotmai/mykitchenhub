@@ -58,7 +58,15 @@ const DEFAULT_DURATION = 5000; // 5 seconds
 /**
  * Individual Toast Component
  */
-const Toast = ({ id, variant = 'info', title, message, duration = DEFAULT_DURATION, onClose }) => {
+const Toast = ({
+  id,
+  variant = 'info',
+  title,
+  message,
+  duration = DEFAULT_DURATION,
+  action = null,
+  onClose,
+}) => {
   const config = TOAST_VARIANTS[variant] || TOAST_VARIANTS.info;
   const IconComponent = config.icon;
 
@@ -86,7 +94,23 @@ const Toast = ({ id, variant = 'info', title, message, duration = DEFAULT_DURATI
           <X size={16} />
         </button>
       </BSToast.Header>
-      {message && <BSToast.Body className="toast-notification__body">{message}</BSToast.Body>}
+      {(message || action) && (
+        <BSToast.Body className="toast-notification__body">
+          {message}
+          {action && (
+            <button
+              type="button"
+              className="toast-notification__action"
+              onClick={() => {
+                onClose(id);
+                action.onClick();
+              }}
+            >
+              {action.label}
+            </button>
+          )}
+        </BSToast.Body>
+      )}
     </BSToast>
   );
 };
@@ -109,12 +133,12 @@ export const ToastProvider = ({ children, position = 'top-end', maxToasts = 5 })
   }, []);
 
   const addToast = useCallback(
-    ({ variant, title, message, duration }) => {
+    ({ variant, title, message, duration, action }) => {
       const id = `toast-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
       setToasts((prev) => {
         // Keep only the most recent toasts
-        const newToasts = [...prev, { id, variant, title, message, duration }];
+        const newToasts = [...prev, { id, variant, title, message, duration, action }];
         if (newToasts.length > maxToasts) {
           return newToasts.slice(-maxToasts);
         }

@@ -6,7 +6,7 @@
 // it is deep-linkable and the browser Back button works, without adding a
 // route to the shared App.jsx.
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert } from 'react-bootstrap';
 
@@ -135,6 +135,21 @@ const Recipes = () => {
     }
   };
 
+  // ── The household's own touches: favorite, name, notes ───────────────────
+  // A second tap while the first is saving would send the same value again.
+  const favoriteSaving = useRef(new Set());
+  const handleToggleFavorite = async (recipe) => {
+    if (favoriteSaving.current.has(recipe.id)) return null;
+    favoriteSaving.current.add(recipe.id);
+    setActionError('');
+    const result = await updateRecipe(recipe.id, { favorite: !recipe.favorite });
+    favoriteSaving.current.delete(recipe.id);
+    if (!result?.success) setActionError(result?.error || 'Could not save that favorite.');
+    return result;
+  };
+  const handleRename = (recipe, name) => updateRecipe(recipe.id, { name });
+  const handleSaveNotes = (recipe, text) => updateRecipe(recipe.id, { ourNotes: text });
+
   // ── Cook counter ─────────────────────────────────────────────────────────
   const handleCook = async (recipe) => {
     setActionError('');
@@ -190,6 +205,9 @@ const Recipes = () => {
           onMoveDish={(r, to) => dishActions.moveRecipe(r.id, to).then(report)}
           onMoveNewDish={(r, n) => dishActions.moveToNewDish(r.id, n).then(report)}
           onUseAsCover={(d, r) => dishActions.setCover(d.id, r.imageUrl, r.id).then(report)}
+          onRename={handleRename}
+          onToggleFavorite={handleToggleFavorite}
+          onSaveNotes={handleSaveNotes}
         />
       ) : selectedDishId ? (
         <DishView
@@ -217,6 +235,7 @@ const Recipes = () => {
           currentUid={currentUid}
           groupDishes={dishActions.group}
           onOpenDish={openDish}
+          onToggleFavorite={handleToggleFavorite}
         />
       )}
 

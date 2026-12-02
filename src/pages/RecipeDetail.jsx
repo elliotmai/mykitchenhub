@@ -45,6 +45,7 @@ import {
   standInFor,
 } from '../utils/ingredientOntology';
 import ScaleControl from '../components/Recipes/ScaleControl';
+import { FavoriteButton, OurNotes, RecipeTitle } from '../components/Recipes/RecipePersonal';
 
 /** "https://www.example.com/x" → "example.com", or null for anything that isn't an http(s) URL. */
 const hostOf = (url) => {
@@ -68,6 +69,9 @@ const hostOf = (url) => {
  * @param {function} onCook          - (recipe) => void — logs a cook ("I cooked this")
  * @param {function} onEdit          - (recipe) => void
  * @param {function} onDelete        - (recipe) => void
+ * @param {function} onRename        - (recipe, name) => Promise — any recipe can be renamed
+ * @param {function} onToggleFavorite - (recipe) => void
+ * @param {function} onSaveNotes     - (recipe, text) => Promise — "Our notes"
  */
 const RecipeDetail = ({
   recipe,
@@ -84,6 +88,9 @@ const RecipeDetail = ({
   onMoveDish,
   onMoveNewDish,
   onUseAsCover,
+  onRename,
+  onToggleFavorite,
+  onSaveNotes,
 }) => {
   // Cook mode, opened by the Cook button: the recipe as step-by-step cards.
   const [cooking, setCooking] = useState(false);
@@ -160,8 +167,8 @@ const RecipeDetail = ({
 
         <Card.Body>
           <div className="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-2">
-            <div>
-              <h1 className="h3 mb-1">{recipe.name}</h1>
+            <div className="flex-grow-1 min-w-0">
+              <RecipeTitle recipe={recipe} onRename={onRename} />
               <small className="text-muted">
                 From {SOURCE_LABELS[recipe.source] ?? recipe.source}
                 {recipe.importedFrom === 'pestle' && ' · imported from Pestle'}
@@ -205,6 +212,7 @@ const RecipeDetail = ({
               >
                 <Play size={16} /> Cook
               </Button>
+              <FavoriteButton recipe={recipe} onToggle={onToggleFavorite} look="button" />
               <Button
                 variant="light"
                 className="d-flex align-items-center gap-2"
@@ -235,6 +243,8 @@ const RecipeDetail = ({
           </div>
 
           {recipe.description && <p className="mb-3">{recipe.description}</p>}
+
+          <OurNotes recipe={recipe} onSave={onSaveNotes} />
 
           {/* Facts strip */}
           <div className="d-flex gap-3 flex-wrap mb-3 text-muted">

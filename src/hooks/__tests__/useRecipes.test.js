@@ -171,6 +171,12 @@ describe('matchesSearch', () => {
     expect(matchesSearch(stirFry, 'soy')).toBe(true);
   });
 
+  it('matches on our notes', () => {
+    expect(matchesSearch({ ...recipe, ourNotes: 'Brought to Halloween 2004' }, 'halloween')).toBe(
+      true
+    );
+  });
+
   it('does not match unrelated text', () => {
     expect(matchesSearch(recipe, 'lasagne')).toBe(false);
   });
@@ -214,6 +220,15 @@ describe('filterRecipes', () => {
 
   it('filters by source', () => {
     expect(filterRecipes(library, { source: 'legacy' }).map((r) => r.id)).toEqual(['b']);
+  });
+
+  it('keeps only favorites when asked', () => {
+    const list = [
+      { id: 'a', name: 'A', favorite: true },
+      { id: 'b', name: 'B' },
+    ];
+    expect(filterRecipes(list, { favorites: true }).map((r) => r.id)).toEqual(['a']);
+    expect(filterRecipes(list, {})).toHaveLength(2);
   });
 
   it('filters by difficulty', () => {
@@ -575,9 +590,79 @@ describe('useRecipes.updateRecipe', () => {
     expect(patch.updatedAt).toEqual({ __sentinel: 'serverTimestamp' });
   });
 
-  // The rules compare `name` and `createdAt` against the stored document, so an
-  // update carrying either fails outright — even when the value is unchanged.
-  it('never sends the immutable fields, even when asked to', async () => {
+  it('renames a recipe, trimmed', async () => {
+    const { result } = await renderRecipes([makeRecipe({ id: 'r1', name: 'Original' })]);
+
+    let outcome;
+    await act(async () => {
+      outcome = await result.current.updateRecipe('r1', { name: '  Halloween Chili  ' });
+    });
+
+    expect(outcome.success).toBe(true);
+    expect(fs.updateDoc.mock.calls[0][1].name).toBe('Halloween Chili');
+  });
+
+  it('renames the planned meals that carry the old name, not ones named by hand', async () => {
+    const { result } = await renderRecipes([makeRecipe({ id: 'r1', name: 'Chili' })]);
+    fs.getDocs.mockResolvedValueOnce(
+      fs.__querySnapshot([
+        fs.__doc('e1', { recipeId: 'r1', recipeName: 'Chili' }),
+        fs.__doc('e2', { recipeId: 'r1', recipeName: 'Chili for the party' }),
+      ])
+    );
+
+    await act(async () => {
+      await result.current.updateRecipe('r1', { name: 'Halloween Chili' });
+    });
+
+    const writes = fs.updateDoc.mock.calls.map(([ref, patch]) => [fs.pathOf(ref), patch]);
+    expect(writes).toContainEqual([
+      'users/test-uid/mealPlanEntries/e1',
+      { recipeName: 'Halloween Chili' },
+    ]);
+    expect(writes.map(([path]) => path)).not.toContain('users/test-uid/mealPlanEntries/e2');
+  });
+
+  it('refuses a blank new name', async () => {
+    const { result } = await renderRecipes([makeRecipe({ id: 'r1', name: 'Original' })]);
+
+    let outcome;
+    await act(async () => {
+      outcome = await result.current.updateRecipe('r1', { name: '   ' });
+    });
+
+    expect(outcome.success).toBe(false);
+    expect(fs.updateDoc).not.toHaveBeenCalled();
+  });
+
+  it('saves a favorite and our notes as given, notes trimmed', async () => {
+    const { result } = await renderRecipes([makeRecipe({ id: 'r1' })]);
+
+    await act(async () => {
+      await result.current.updateRecipe('r1', {
+        favorite: true,
+        ourNotes: '  Brought to Halloween 2004, big hit\n',
+      });
+    });
+
+    const [, patch] = fs.updateDoc.mock.calls[0];
+    expect(patch.favorite).toBe(true);
+    expect(patch.ourNotes).toBe('Brought to Halloween 2004, big hit');
+  });
+
+  it('refuses notes over the limit', async () => {
+    const { result } = await renderRecipes([makeRecipe({ id: 'r1' })]);
+
+    let outcome;
+    await act(async () => {
+      outcome = await result.current.updateRecipe('r1', { ourNotes: 'x'.repeat(2001) });
+    });
+
+    expect(outcome.success).toBe(false);
+    expect(fs.updateDoc).not.toHaveBeenCalled();
+  });
+
+  it('never sends createdAt or source, even when asked to', async () => {
     const { result } = await renderRecipes([makeRecipe({ id: 'r1', name: 'Original' })]);
 
     await act(async () => {
@@ -590,7 +675,7 @@ describe('useRecipes.updateRecipe', () => {
     });
 
     const [, patch] = fs.updateDoc.mock.calls[0];
-    expect(patch).not.toHaveProperty('name');
+    expect(patch.name).toBe('Renamed');
     expect(patch).not.toHaveProperty('createdAt');
     expect(patch).not.toHaveProperty('source');
     expect(patch.servings).toBe(3);

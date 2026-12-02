@@ -508,6 +508,42 @@
   color: var(--mkh-text-primary);
 }
 
+.meal-tile__remove {
+  flex: 0 0 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-left: 1px solid var(--mkh-border-light);
+  background: transparent;
+  color: var(--mkh-text-muted);
+  border-radius: 0 var(--mkh-radius-lg) var(--mkh-radius-lg) 0;
+}
+
+/* The tick gives up its rounded corner when the bin sits after it. */
+.meal-tile__tick:not(:last-child) {
+  border-radius: 0;
+}
+
+.meal-tile__remove:focus-visible {
+  background: var(--mkh-danger);
+  color: var(--mkh-danger-text);
+}
+
+/* Hover only where there is a pointer: on a phone a tap leaves :hover stuck on
+   whichever tile slides up into the removed one's place. */
+@media (hover: hover) {
+  .meal-tile__remove:hover {
+    background: var(--mkh-danger);
+    color: var(--mkh-danger-text);
+  }
+}
+
+.meal-tile__remove:disabled,
+.meal-tile__tick:disabled {
+  opacity: 0.5;
+}
+
 .meal-tile__status {
   flex: 0 0 auto;
   align-self: center;
@@ -1083,7 +1119,7 @@
 }
 
 .meal-pick__star.is-on {
-  color: var(--mkh-warning-text);
+  color: var(--mkh-primary);
 }
 
 .meal-pick__footer {

@@ -478,7 +478,7 @@ export const isWritableEntry = (entry) =>
  * Usage:
  *   const {
  *     weekStart, weekDays, entries, entriesByDay, plan, shoppingList, batchTips,
- *     scheduleMeal, rescheduleMeal, removeMeal, markCooked, generatePlan,
+ *     scheduleMeal, rescheduleMeal, removeMeal, restoreMeal, markCooked, generatePlan,
  *     goToWeek, loading, error, generating,
  *   } = useMealPlan();
  */
@@ -832,6 +832,29 @@ const useMealPlan = () => {
   );
 
   /**
+   * Put a just-removed meal back, under its old id, exactly as it was — the
+   * Undo after removeMeal. `entry` is the meal as the week listed it.
+   */
+  const restoreMeal = useCallback(
+    async (entry) => {
+      if (!user?.uid) return { success: false, error: 'Not authenticated' };
+      if (!entry?.id) return { success: false, error: 'Nothing to put back.' };
+      const { id, ...data } = entry;
+      try {
+        await setDoc(doc(db, 'users', user.uid, 'mealPlanEntries', id), {
+          ...data,
+          createdAt: data.createdAt || serverTimestamp(),
+        });
+        return { success: true };
+      } catch (err) {
+        console.error('Error restoring meal:', err);
+        return { success: false, error: friendlyError(err, { action: 'put that meal back' }) };
+      }
+    },
+    [user?.uid]
+  );
+
+  /**
    * Mark a meal cooked and take its ingredients out of the kitchen.
    *
    * The inventory writes go through useInventory.updateItem, which patches
@@ -1093,6 +1116,7 @@ const useMealPlan = () => {
     updateMeal,
     rescheduleMeal,
     removeMeal,
+    restoreMeal,
     markCooked,
     generatePlan,
     goToWeek,

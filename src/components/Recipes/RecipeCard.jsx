@@ -5,8 +5,9 @@
 import { tagLabel } from '../../utils/tags';
 import React from 'react';
 import { Card, Badge, Button } from 'react-bootstrap';
-import { Clock, Users, ChefHat, Pencil, Trash2 } from 'lucide-react';
+import { Clock, Users, ChefHat, Pencil, Trash2, StickyNote } from 'lucide-react';
 import CoverPlaceholder from '../Common/CoverPlaceholder';
+import { FavoriteButton } from './RecipePersonal';
 import { totalTime, SOURCE_LABELS, canDeleteRecipe } from '../../hooks/useRecipes';
 
 const DIFFICULTY_STYLES = {
@@ -26,8 +27,9 @@ const MAX_VISIBLE_TAGS = 3;
  * @param {function} onDelete - (recipe) => void — optional
  * @param {function} onCook   - (recipe) => void — optional, bumps Times Cooked
  * @param {string}   currentUid - the signed-in cook's uid, for the delete guard
+ * @param {function} onToggleFavorite - (recipe) => void — optional, the star
  */
-const RecipeCard = ({ recipe, onView, onEdit, onDelete, onCook, currentUid }) => {
+const RecipeCard = ({ recipe, onView, onEdit, onDelete, onCook, currentUid, onToggleFavorite }) => {
   if (!recipe) return null;
 
   const minutes = totalTime(recipe);
@@ -53,16 +55,19 @@ const RecipeCard = ({ recipe, onView, onEdit, onDelete, onCook, currentUid }) =>
       }}
     >
       {/* Photo, or a neutral placeholder so the grid keeps its rhythm */}
-      {recipe.imageUrl ? (
-        <Card.Img
-          variant="top"
-          src={recipe.imageUrl}
-          alt={recipe.name}
-          style={{ height: 140, objectFit: 'cover' }}
-        />
-      ) : (
-        <CoverPlaceholder name={recipe.name} height={140} />
-      )}
+      <div className="recipe-card__photo">
+        {recipe.imageUrl ? (
+          <Card.Img
+            variant="top"
+            src={recipe.imageUrl}
+            alt={recipe.name}
+            style={{ height: 140, objectFit: 'cover' }}
+          />
+        ) : (
+          <CoverPlaceholder name={recipe.name} height={140} />
+        )}
+        <FavoriteButton recipe={recipe} onToggle={onToggleFavorite} />
+      </div>
 
       <Card.Body className="p-3 d-flex flex-column gap-2">
         <div className="d-flex justify-content-between align-items-start gap-2">
@@ -74,6 +79,7 @@ const RecipeCard = ({ recipe, onView, onEdit, onDelete, onCook, currentUid }) =>
             {recipe.name}
           </span>
           <Badge
+            bg=""
             style={{
               ...difficultyStyle,
               borderRadius: 'var(--mkh-radius-full)',
@@ -127,6 +133,13 @@ const RecipeCard = ({ recipe, onView, onEdit, onDelete, onCook, currentUid }) =>
               </Badge>
             )}
           </div>
+        )}
+
+        {recipe.ourNotes && (
+          <p className="recipe-card__note" title={recipe.ourNotes}>
+            <StickyNote size={12} aria-hidden="true" className="me-1" />
+            {recipe.ourNotes}
+          </p>
         )}
 
         <small className="text-muted" style={{ fontSize: 'var(--mkh-font-size-tiny)' }}>
