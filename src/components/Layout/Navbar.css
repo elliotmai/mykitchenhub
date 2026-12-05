@@ -324,6 +324,12 @@
 }
 
 /* Hive's button (hive-chrome.js), inside Hive only */
-.app-navbar__hive { margin-right: 10px; }
-.app-navbar__hive:empty { display: none; }
-.app-navbar__hive + .app-navbar__brand { margin-right: auto; }
+.app-navbar__hive {
+  margin-right: 10px;
+}
+.app-navbar__hive:empty {
+  display: none;
+}
+.app-navbar__hive + .app-navbar__brand {
+  margin-right: auto;
+}
