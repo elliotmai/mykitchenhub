@@ -13,12 +13,16 @@ import { createBrowserClient } from '@supabase/ssr';
 const ON_DEV_DEPLOY =
   typeof window !== 'undefined' &&
   /^(dev|sandbox)--[a-z0-9-]+\.netlify\.app$/.test(window.location.hostname);
-export const SUPABASE_URL = ON_DEV_DEPLOY
-  ? 'https://tlnexcgdobbgqmlgvujg.supabase.co'
-  : 'https://fcjiummxpacwriwopcho.supabase.co';
-export const SUPABASE_PUBLISHABLE_KEY = ON_DEV_DEPLOY
-  ? 'sb_publishable_sQF-X7NXiKpI4-7Rq5EyPw_QYkP-NEu'
-  : 'sb_publishable_fZo1FUg_j4O1EHH-W2Jr1A_4P8W3o2S';
+export const SUPABASE_URL =
+  process.env.REACT_APP_SUPABASE_URL ||
+  (ON_DEV_DEPLOY
+    ? 'https://tlnexcgdobbgqmlgvujg.supabase.co'
+    : 'https://fcjiummxpacwriwopcho.supabase.co');
+export const SUPABASE_PUBLISHABLE_KEY =
+  process.env.REACT_APP_SUPABASE_PUBLISHABLE_KEY ||
+  (ON_DEV_DEPLOY
+    ? 'sb_publishable_sQF-X7NXiKpI4-7Rq5EyPw_QYkP-NEu'
+    : 'sb_publishable_fZo1FUg_j4O1EHH-W2Jr1A_4P8W3o2S');
 export const HIVE_ORIGIN =
   process.env.REACT_APP_HIVE_ORIGIN || 'https://hive.flyingdoublemranch.com';
 
