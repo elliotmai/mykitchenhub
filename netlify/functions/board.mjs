@@ -16,6 +16,8 @@
  *                                   (all: ../lib/boardMeals.mjs, for Hive's chatbot)
  *   POST   /api/board/inventory    { items, store?, key, dryRun?, shoppingIds? } → put a shop away
  *                                   (../lib/boardInventory.mjs, receipts through Hive's chatbot)
+ *   POST   /api/board/inventory/remove { items: [{ itemId, remove?, take?, setTo? }], reason?, key, dryRun? }
+ *                                   → take food out (../lib/boardInventoryRemove.mjs)
  * Routes and answers are functions/src/board/board.js (timers: below); who is
  * calling is ../lib/kitchenAuth.mjs. Server to server: no CORS on purpose.
  */
@@ -26,6 +28,7 @@ import { fromRow, newTimerRow } from '../../src/timers/timerLogic.js';
 import { addRecipe, sameRecipe } from '../lib/boardRecipes.mjs';
 import { mealsRoute } from '../lib/boardMeals.mjs';
 import { addInventory } from '../lib/boardInventory.mjs';
+import { removeInventory } from '../lib/boardInventoryRemove.mjs';
 import fieldValueModule from '../../functions/src/utils/fieldValue.js';
 import { recipeFromUrl } from './recipe-web.mjs';
 
@@ -155,7 +158,7 @@ async function meals(req, rest) {
 }
 
 /** Putting a shop away (a receipt), for the caller's own household. */
-async function inventory(req) {
+async function inventory(req, removing = false) {
   if (req.method !== 'POST') return reply(404, { error: 'Not found.' });
   let who;
   try {
@@ -165,7 +168,7 @@ async function inventory(req) {
   }
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== 'object') return reply(400, { error: 'Body must be a JSON object.' });
-  const out = await addInventory({
+  const out = await (removing ? removeInventory : addInventory)({
     db: who.db,
     uid: who.uid,
     body,
@@ -177,9 +180,9 @@ async function inventory(req) {
 export default async (req) => {
   const url = new URL(req.url);
   const path = url.pathname.replace(/^\/api\/board/, '') || '/';
-  if (/^\/inventory\/?$/.test(path)) {
+  if (/^\/inventory(\/remove)?\/?$/.test(path)) {
     try {
-      return await inventory(req);
+      return await inventory(req, /remove/.test(path));
     } catch (err) {
       console.error('board inventory failed:', err.message);
       return reply(500, { error: 'Internal error.' });

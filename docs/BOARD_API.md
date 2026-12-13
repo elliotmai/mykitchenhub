@@ -319,3 +319,15 @@ to the shopping list.
   Pending typed shopping items for the same food are ticked off as bought
   (only `shoppingIds`, when given). `dryRun` answers `{ lines, shopping }` with
   what each line would do; a retry with the same `key` adds nothing again.
+
+### Taking food out of the kitchen (Hive's chatbot)
+
+`netlify/lib/boardInventoryRemove.mjs`, same authentication as above:
+
+- **`POST /inventory/remove`** `{ items: [{ itemId, remove?, take?, setTo? }], reason?, key, dryRun? }`
+  does one thing per item: `remove: true` deletes it, `take: n` takes n off,
+  `setTo: n` sets the amount (the Amount button). A lower amount comes off the
+  soonest-expiring batch first. An item that reaches 0 is deleted, except a
+  staple, which stays at 0. `reason` (composted, spoiled, used up) is kept on
+  the item's `removals` log. `dryRun` answers `{ lines }` with what each would
+  do; a retry with the same `key` changes nothing twice.
