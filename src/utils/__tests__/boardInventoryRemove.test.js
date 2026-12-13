@@ -1,5 +1,9 @@
 // The board API's remove route (netlify/lib/boardInventoryRemove.mjs), for Hive's chatbot.
-import { removeInventory, cleanRemoval, planRemoval } from '../../../netlify/lib/boardInventoryRemove.mjs';
+import {
+  removeInventory,
+  cleanRemoval,
+  planRemoval,
+} from '../../../netlify/lib/boardInventoryRemove.mjs';
 
 /** An in-memory stand-in for the household db (src/backend/serverDb.js). */
 function fakeDb(seed = {}) {
@@ -60,14 +64,24 @@ test('cleanRemoval wants exactly one of remove, take or setTo', () => {
 test('planRemoval deletes at zero except for a staple', () => {
   const item = { quantity: 2 };
   expect(planRemoval({ mode: 'take', amount: 5 }, item).action).toBe('delete');
-  expect(planRemoval({ mode: 'take', amount: 5 }, { ...item, alwaysHave: true })).toMatchObject({ action: 'reduce', after: 0, kept: true });
+  expect(planRemoval({ mode: 'take', amount: 5 }, { ...item, alwaysHave: true })).toMatchObject({
+    action: 'reduce',
+    after: 0,
+    kept: true,
+  });
   expect(planRemoval({ mode: 'set', amount: 2 }, item).action).toBe('none');
 });
 
 test('a dry run says what would happen and writes nothing', async () => {
   const db = fakeDb(seed());
   const before = new Map(db.docs);
-  const out = await run(db, { items: [{ itemId: 'squash', remove: true }, { itemId: 'ghost', take: 1 }], dryRun: true });
+  const out = await run(db, {
+    items: [
+      { itemId: 'squash', remove: true },
+      { itemId: 'ghost', take: 1 },
+    ],
+    dryRun: true,
+  });
   expect(out.status).toBe(200);
   expect(out.body.lines[0]).toMatchObject({ name: 'Squash', action: 'delete' });
   expect(out.body.lines[1]).toMatchObject({ missing: true, action: 'none' });
@@ -76,7 +90,11 @@ test('a dry run says what would happen and writes nothing', async () => {
 
 test('remove deletes the item; a retry with the same key is harmless', async () => {
   const db = fakeDb(seed());
-  const body = { items: [{ itemId: 'squash', remove: true }], key: 'abcd1234', reason: 'composted' };
+  const body = {
+    items: [{ itemId: 'squash', remove: true }],
+    key: 'abcd1234',
+    reason: 'composted',
+  };
   expect((await run(db, body)).body.changed).toBe(1);
   expect(db.docs.has(`${U}/inventory/squash`)).toBe(false);
   expect((await run(db, body)).body.changed).toBe(0);
@@ -97,7 +115,13 @@ test('lowering the amount comes off the soonest-expiring batch first and logs th
 
 test('a staple at zero stays; a plain item at zero goes', async () => {
   const db = fakeDb(seed());
-  await run(db, { items: [{ itemId: 'salt', setTo: 0 }, { itemId: 'squash', setTo: 0 }], key: 'abcd1234' });
+  await run(db, {
+    items: [
+      { itemId: 'salt', setTo: 0 },
+      { itemId: 'squash', setTo: 0 },
+    ],
+    key: 'abcd1234',
+  });
   expect(db.docs.get(`${U}/inventory/salt`).quantity).toBe(0);
   expect(db.docs.has(`${U}/inventory/squash`)).toBe(false);
 });
@@ -105,5 +129,15 @@ test('a staple at zero stays; a plain item at zero goes', async () => {
 test('needs a key to write, and one choice per item', async () => {
   const db = fakeDb(seed());
   expect((await run(db, { items: [{ itemId: 'milk', take: 1 }] })).status).toBe(400);
-  expect((await run(db, { items: [{ itemId: 'milk', take: 1 }, { itemId: 'milk', take: 1 }], key: 'abcd1234' })).status).toBe(400);
+  expect(
+    (
+      await run(db, {
+        items: [
+          { itemId: 'milk', take: 1 },
+          { itemId: 'milk', take: 1 },
+        ],
+        key: 'abcd1234',
+      })
+    ).status
+  ).toBe(400);
 });
