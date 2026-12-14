@@ -7,6 +7,8 @@ import {
   isHandsOff,
   planCards,
   stepIngredientIndexes,
+  stepNeeds,
+  scaleAmountText,
 } from '../cookPlan';
 
 describe('steps that can run together', () => {
@@ -79,5 +81,50 @@ describe('ingredients per step', () => {
     expect(ingredientParts('salt to taste')).toEqual({ amount: '', name: 'salt to taste' });
     expect(formatQuantity(0.25)).toBe('¼');
     expect(formatQuantity(2)).toBe('2');
+  });
+});
+
+describe('ingredients per step on a real recipe', () => {
+  const mac = [
+    'short-cut pasta, such as macaroni',
+    'whole milk',
+    'spinach artichoke dip',
+    'shredded sharp cheddar cheese',
+    'salted butter, plus more for greasing',
+    'crushed Ritz crackers',
+    'garlic powder',
+    'kosher salt',
+    'ground pepper',
+    'cayenne pepper',
+  ].map((name) => ({ name }));
+  const at = (step) => stepNeeds(step, mac);
+  it('finds ingredients named loosely and the share a step uses', () => {
+    expect(at('Preheat the oven to 375°F. Grease a 9x13 inch baking dish.')).toEqual([
+      { index: 4, amount: null },
+    ]);
+    expect(at('Add the pasta and cook, stirring occasionally, for 8 minutes.')).toEqual([
+      { index: 0, amount: null },
+    ]);
+    expect(at('Stir in the milk and spinach artichoke dip.').map((e) => e.index)).toEqual([1, 2]);
+    expect(
+      at(
+        'Off the heat, stir in 2 cups of the cheddar and 3 tbsp of the butter. Season with salt, pepper and cayenne.'
+      )
+    ).toEqual([
+      { index: 3, amount: '2 cups' },
+      { index: 4, amount: '3 tbsp' },
+      { index: 7, amount: null },
+      { index: 8, amount: null },
+      { index: 9, amount: null },
+    ]);
+    expect(at('top with the remaining ½ cup cheddar.')).toEqual([{ index: 3, amount: '½ cup' }]);
+  });
+  it('lets an explicit list win and scales a share', () => {
+    expect(stepNeeds('x', mac, [1, { index: 3, amount: '1 cup' }])).toEqual([
+      { index: 1, amount: null },
+      { index: 3, amount: '1 cup' },
+    ]);
+    expect(scaleAmountText('1½ cups', 2)).toBe('3 cups');
+    expect(scaleAmountText('3 tbsp', 0.5)).toBe('1½ tbsp');
   });
 });

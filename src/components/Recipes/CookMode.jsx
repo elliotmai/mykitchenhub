@@ -31,7 +31,7 @@ import { instructionSteps } from '../../hooks/useRecipes';
 import useCookingHold from '../../hooks/useCookingHold';
 import StepTimer from '../../timers/StepTimer';
 import { glyphs, scaleRecipe } from '../../utils/recipeScale';
-import { ingredientLine, ingredientParts, planCards, stepIngredientIndexes } from './cookPlan';
+import { ingredientLine, ingredientParts, planCards, scaleAmountText, stepNeeds } from './cookPlan';
 import ScaleControl from './ScaleControl';
 import './CookMode.css';
 
@@ -140,7 +140,15 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
     asWritten || !scaled.lines[n]
       ? ingredientParts(rawIngredients[n])
       : { amount: scaled.lines[n].amount, name: scaled.lines[n].name };
-  const needs = (stepIndex) => stepIngredientIndexes(steps[stepIndex], rawIngredients).map(partsOf);
+  const needs = (stepIndex) =>
+    stepNeeds(steps[stepIndex], rawIngredients, recipe.stepIngredients?.[stepIndex]).map(
+      ({ index, amount }) => {
+        const parts = partsOf(index);
+        if (!amount) return parts;
+        // A share the step names ("2 cups" of the cheddar) grows with the recipe.
+        return { amount: asWritten ? amount : scaleAmountText(amount, factor), name: parts.name };
+      }
+    );
   // Only what changes how to cook it: pan and timing, and baking warnings.
   const sizeNotes = scaled.notes.filter((note) => note.level !== 'info' || /pan/i.test(note.text));
   const plan = planCards(steps);
