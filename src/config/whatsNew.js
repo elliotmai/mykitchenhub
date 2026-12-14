@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.14',
+    date: 'December 2026',
+    items: [
+      '\u{1F9C2} Every recipe step now shows the ingredients it uses, with how much when the step uses only part (like 2 cups of the cheddar). It shows on the recipe page, the meal sheet and in cook mode.',
+    ],
+  },
+  {
     version: '2026.12.02.3',
     date: 'December 2026',
     items: [
