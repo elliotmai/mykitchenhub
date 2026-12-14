@@ -129,6 +129,13 @@ export const ingredientLine = (ingredient) => {
     .trim();
 };
 
+/** "salted butter, plus more for greasing" → "salted butter": the name alone, for a step. */
+export const shortName = (name) =>
+  String(name)
+    .replace(/\s*\(.*?\)/g, '')
+    .replace(/,.*$/, '')
+    .trim() || String(name).trim();
+
 /** Splits an ingredient line into its amount and its name, for display. */
 export const ingredientParts = (ingredient) => {
   if (ingredient && typeof ingredient === 'object' && ingredient.name && !ingredient.text) {
@@ -142,7 +149,10 @@ export const ingredientParts = (ingredient) => {
     /^([\d\s./½¼¾⅓⅔⅛-]+(?:\s*(?:cups?|tbsps?|tablespoons?|tsps?|teaspoons?|oz|ounces?|lbs?|pounds?|g|grams?|kg|ml|l|liters?|litres?|cloves?|cans?|pinch(?:es)?|dash(?:es)?|sticks?|slices?|bunch(?:es)?|sprigs?|heads?|packages?|pkgs?)\b\.?)?)\s+(.+)$/i.exec(
       line
     );
-  return m ? { amount: m[1].trim(), name: m[2].trim() } : { amount: '', name: line };
+  if (!m) return { amount: '', name: line };
+  // "1.5 cup" reads as "1½ cup".
+  const amount = m[1].trim().replace(/^\d*\.\d+(?=\s|$)/, (n) => formatQuantity(n));
+  return { amount, name: m[2].trim() };
 };
 
 const WORD = /[a-z]+/g;

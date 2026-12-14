@@ -4,7 +4,7 @@
 // recipe gets them, old or new.
 
 import React from 'react';
-import { ingredientParts, scaleAmountText, stepNeeds } from './cookPlan';
+import { ingredientParts, scaleAmountText, shortName, stepNeeds } from './cookPlan';
 import './StepNeeds.css';
 
 /**
@@ -33,7 +33,7 @@ const StepNeeds = ({ step, recipe, index, factor = 1, lines = [] }) => {
           : whole.amount;
         return (
           <li key={n}>
-            {shown && <strong>{shown}</strong>} {whole.name}
+            {shown && <strong>{shown}</strong>} {shortName(whole.name)}
           </li>
         );
       })}
