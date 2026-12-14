@@ -194,6 +194,23 @@ const FILLER = new Set([
   'plus',
   'more',
   'about',
+  // How an ingredient is prepared or cut, not what it is.
+  'salted',
+  'sharp',
+  'shredded',
+  'crushed',
+  'melted',
+  'grated',
+  'short',
+  'cut',
+  'such',
+  'plain',
+  'softened',
+  'cooked',
+  'frozen',
+  'canned',
+  'store',
+  'bought',
 ]);
 
 /** "tomatoes" and "tomato", "leaves" and "leaf", "berries" and "berry". */
@@ -211,14 +228,109 @@ const wordsOf = (text) =>
 
 /**
  * The words that pick an ingredient out in a step: its last real word (the
- * noun: "beef" of "ground beef", "oil" of "olive oil"), and the whole name.
+ * noun: "beef" of "ground beef", "oil" of "olive oil"), the whole name, and
+ * every real word it has ("cheddar" of "shredded sharp cheddar cheese").
  */
 const keysFor = (ingredient) => {
   const words = wordsOf(nameOf(ingredient).replace(/\(.*?\)|,.*$/g, '')).filter(
     (w) => !FILLER.has(w)
   );
   if (!words.length) return null;
-  return { phrase: words.join(' '), head: words[words.length - 1] };
+  return { phrase: words.join(' '), head: words[words.length - 1], words };
+};
+
+/** "1½ cups" at 2× → "3 cups". Amounts it cannot read stay as written. */
+export const scaleAmountText = (amount, factor) => {
+  const m = /^(\d+\s+\d+\/\d+|\d+\/\d+|\d*\.?\d+\s*[½¼¾⅓⅔⅛]?|[½¼¾⅓⅔⅛])\s*(.*)$/.exec(
+    String(amount).trim()
+  );
+  if (!m) return amount;
+  const glyph = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 0.125 };
+  const num = m[1]
+    .trim()
+    .split(/\s+/)
+    .reduce((sum, part) => {
+      if (glyph[part]) return sum + glyph[part];
+      const tail = /^(\d*\.?\d+)([½¼¾⅓⅔⅛])$/.exec(part);
+      if (tail) return sum + Number(tail[1]) + glyph[tail[2]];
+      if (part.includes('/')) {
+        const [x, y] = part.split('/').map(Number);
+        return sum + x / y;
+      }
+      return sum + Number(part);
+    }, 0);
+  if (!(num > 0)) return amount;
+  return `${formatQuantity(num * factor)} ${m[2]}`.trim();
+};
+
+const UNITS =
+  '(?:cups?|tbsps?|tablespoons?|tsps?|teaspoons?|oz|ounces?|lbs?|pounds?|g|grams?|kg|ml|l|cloves?|cans?|sticks?|slices?|pinch(?:es)?|dash(?:es)?)';
+const AMOUNT = '(?:\\d+\\s+\\d+/\\d+|\\d+(?:[./]\\d+)?\\s*[½¼¾⅓⅔⅛]?|[½¼¾⅓⅔⅛])';
+
+/** "2 cups of the cheddar" → "2 cups": how much of it this step uses, if it says. */
+const amountSaid = (step, triggers) => {
+  const text = String(step).toLowerCase();
+  for (const t of triggers) {
+    const word = t.slice(0, Math.max(3, t.length - 1)); // tolerate plural endings
+    const re = new RegExp(
+      `(${AMOUNT})\\s*(${UNITS})\\b\\.?\\s+(?:of\\s+)?(?:the\\s+|remaining\\s+|melted\\s+|more\\s+)*(?:[a-z-]+\\s+){0,2}?${word}`
+    );
+    const m = re.exec(text);
+    if (m) return `${m[1].trim()} ${m[2]}`;
+  }
+  return null;
+};
+
+/**
+ * What a step uses, in recipe order: { index, amount } where `amount` is the
+ * share the step names ("2 cups" of the 2½ cups of cheddar) or null for the
+ * whole line. An explicit list on the recipe (`stepIngredients`, one array of
+ * ingredient indexes or { index, amount } per step) wins over reading the words.
+ *
+ * @param {string} step
+ * @param {Array<object|string>} ingredients
+ * @param {Array<number|{index:number, amount?:string}>} [explicit]
+ */
+export const stepNeeds = (step, ingredients, explicit) => {
+  if (Array.isArray(explicit)) {
+    return explicit
+      .map((e) => (typeof e === 'number' ? { index: e, amount: null } : { amount: null, ...e }))
+      .filter((e) => Number.isInteger(e.index) && ingredients[e.index])
+      .sort((a, b) => a.index - b.index);
+  }
+  const said = wordsOf(step);
+  if (!said.length) return [];
+  const text = ` ${said.join(' ')} `;
+  const keys = ingredients.map(keysFor);
+  const count = (key) => {
+    const c = new Map();
+    keys.forEach(
+      (k) =>
+        k &&
+        new Set(k[key] === undefined ? [] : [].concat(k[key])).forEach((w) =>
+          c.set(w, (c.get(w) || 0) + 1)
+        )
+    );
+    return c;
+  };
+  const heads = count('head');
+  const allWords = count('words');
+  const greasing = /\bgreas(?:e|ed|ing)\b|\bbutter(?:ed)?\s+(?:a|the)\b/i.test(String(step));
+  const out = [];
+  keys.forEach((k, n) => {
+    if (!k) return;
+    const greased =
+      greasing && /greas/i.test(nameOf(ingredients[n]) + (ingredients[n]?.text || ''));
+    const byPhrase = text.includes(` ${k.phrase} `);
+    // A head word two ingredients share ("oil" in olive oil and sesame oil)
+    // only counts when the step says which.
+    const byHead = heads.get(k.head) === 1 && text.includes(` ${k.head} `);
+    const unique = k.words.filter((w) => allWords.get(w) === 1 && text.includes(` ${w} `));
+    if (!byPhrase && !byHead && !unique.length && !greased) return;
+    const triggers = [...new Set([...unique, k.head, ...k.words])];
+    out.push({ index: n, amount: amountSaid(step, triggers) });
+  });
+  return out;
 };
 
 /**
@@ -228,21 +340,5 @@ const keysFor = (ingredient) => {
  * @param {Array<object|string>} ingredients
  * @returns {number[]}
  */
-export const stepIngredientIndexes = (step, ingredients) => {
-  const said = wordsOf(step);
-  if (!said.length) return [];
-  const text = ` ${said.join(' ')} `;
-  const heads = new Map();
-  const keys = ingredients.map(keysFor);
-  keys.forEach((k) => {
-    if (k) heads.set(k.head, (heads.get(k.head) || 0) + 1);
-  });
-  return keys.reduce((found, k, n) => {
-    if (!k) return found;
-    if (text.includes(` ${k.phrase} `)) return [...found, n];
-    // A head word two ingredients share ("oil" in olive oil and sesame oil)
-    // only counts when the step says which.
-    if (heads.get(k.head) === 1 && text.includes(` ${k.head} `)) return [...found, n];
-    return found;
-  }, []);
-};
+export const stepIngredientIndexes = (step, ingredients) =>
+  stepNeeds(step, ingredients).map((e) => e.index);

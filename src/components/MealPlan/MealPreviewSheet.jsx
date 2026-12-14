@@ -16,6 +16,7 @@ import { Link } from 'react-router-dom';
 import CookMode from '../Recipes/CookMode';
 import DishPicker from '../../dishes/DishPicker';
 import { ingredientLine } from '../Recipes/cookPlan';
+import StepNeeds from '../Recipes/StepNeeds';
 import { instructionSteps } from '../../hooks/useRecipes';
 import { glyphs, knownServings, scaleRecipe, servingsFactor } from '../../utils/recipeScale';
 import { minutesLabel } from './DayCard';
@@ -210,7 +211,18 @@ const MealPreviewSheet = ({
                 <h3>Steps</h3>
                 <ol className="meal-sheet__steps">
                   {steps.map((step, i) => (
-                    <li key={i}>{step}</li>
+                    <li key={i}>
+                      {step}
+                      {recipe && (
+                        <StepNeeds
+                          step={step}
+                          recipe={recipe}
+                          index={i}
+                          factor={factor}
+                          lines={scaledToMeal ? scaleRecipe(recipe, { factor }).lines : []}
+                        />
+                      )}
+                    </li>
                   ))}
                 </ol>
               </section>
