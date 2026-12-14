@@ -44,6 +44,7 @@ import {
   satisfies,
   standInFor,
 } from '../utils/ingredientOntology';
+import StepNeeds from '../components/Recipes/StepNeeds';
 import ScaleControl from '../components/Recipes/ScaleControl';
 import { FavoriteButton, OurNotes, RecipeTitle } from '../components/Recipes/RecipePersonal';
 
@@ -395,6 +396,13 @@ const RecipeDetail = ({
                   {steps.map((step, index) => (
                     <li key={`step-${index}`} className="mb-2">
                       {step}
+                      <StepNeeds
+                        step={step}
+                        recipe={recipe}
+                        index={index}
+                        factor={factor}
+                        lines={scaled.lines}
+                      />
                       <div>
                         <StepTimer
                           recipeId={recipe.id}
