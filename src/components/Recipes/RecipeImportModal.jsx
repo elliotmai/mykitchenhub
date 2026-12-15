@@ -124,7 +124,11 @@ const RecipeImportModal = ({
       const site = SITE[page?.social];
       showRead(page, {
         fallback: page?.blocked
-          ? `${site || 'That site'} won’t show its caption to KitchenHub. Share a screenshot of the post or paste its caption below. Nothing is downloaded.`
+          ? `${site || 'That site'} won’t show its caption to KitchenHub. ${
+              page.social === 'facebook'
+                ? 'In Facebook, tap “See more”, press and hold the caption and choose Copy, then tap “Paste copied caption” below. A screenshot works too.'
+                : 'Share a screenshot of the post or paste its caption below.'
+            } Nothing is downloaded.`
           : site
             ? `No recipe in that ${site} post’s caption. If the recipe is in the video, share a screenshot of it below.`
             : 'No recipe was found on that page. Copy the recipe’s text and use “Paste a recipe”.',
@@ -145,6 +149,25 @@ const RecipeImportModal = ({
       })
     );
   };
+
+  /** One tap: read the caption the cook just copied (Facebook hides it from us). */
+  const readCopiedCaption = () =>
+    run(async () => {
+      let copied = '';
+      try {
+        copied = (await navigator.clipboard.readText()) || '';
+      } catch {
+        throw new Error(
+          'KitchenHub could not read your clipboard. Paste the caption into the box instead.'
+        );
+      }
+      setCaption(copied);
+      showRead(await recipeFromText(copied, link.trim()), {
+        sourceUrl: link.trim(),
+        fallback:
+          'The copied text has no recipe in it. Copy the caption (ingredients and steps) and try again.',
+      });
+    });
 
   const readScreenshot = (file) =>
     run(async () =>
@@ -411,7 +434,16 @@ const RecipeImportModal = ({
                       disabled={reading || committing}
                       className="mb-2"
                     />
-                    <div className="d-flex gap-2">
+                    <div className="d-flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline-primary"
+                        size="sm"
+                        onClick={readCopiedCaption}
+                        disabled={reading || committing}
+                      >
+                        Paste copied caption
+                      </Button>
                       <Button
                         type="submit"
                         variant="outline-primary"
