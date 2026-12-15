@@ -2,6 +2,10 @@
  * Recipes from the web, fetched here rather than in the browser (CORS):
  *   POST /api/recipeFromUrl  { url }            → { recipe, imageUrl, pageUrl }
  *        The page's schema.org Recipe (JSON-LD); its image, else og:image.
+ *   POST /api/recipeFromText { text, sourceUrl } → { recipe | null, warnings }
+ *        A pasted caption, read by Claude.
+ *   POST /api/recipeFromImage { image, mediaType } → { recipe | null, warnings }
+ *        A screenshot of a reel or post, read by Claude. Not stored.
  *   POST /api/recipeCover    { recipeId, imageUrl, household }
  *        → { imageUrl }  The photo copied into Storage at
  *        kitchen/<household>/recipes/<recipeId>/cover.jpg.
@@ -13,6 +17,13 @@
 import scraper from '../../functions/src/hellofresh/helloFreshScraper.js';
 import { callable, service } from '../lib/kitchen.mjs';
 import { publicFetch, PublicFetchError } from '../lib/publicFetch.mjs';
+import {
+  AiError,
+  isLoginWall,
+  recipeFromCaption,
+  recipeFromScreenshot,
+  socialOf,
+} from '../lib/recipeAi.mjs';
 
 const { extractJsonLd, findRecipeNode, parseJsonLdRecipe } = scraper;
 
@@ -71,6 +82,7 @@ const absolute = (value, base) => {
 };
 
 export async function recipeFromUrl({ data }) {
+  const social = socialOf(data.url);
   let page;
   try {
     page = await publicFetch(data.url, {
@@ -78,6 +90,11 @@ export async function recipeFromUrl({ data }) {
       maxBytes: 4_000_000,
     });
   } catch (err) {
+    // Instagram and Facebook turn visitors who aren't signed in away; say so
+    // instead of calling it a broken page.
+    if (social) {
+      return { recipe: null, title: '', caption: '', imageUrl: null, pageUrl: data.url, social, blocked: true };
+    }
     throw fail(
       err instanceof PublicFetchError ? err.message : 'That page could not be loaded right now.',
       'failed-precondition'
@@ -91,9 +108,29 @@ export async function recipeFromUrl({ data }) {
     pageUrl
   );
   if (!node) {
-    // No schema.org recipe (a reel, a TikTok, a post): its caption, for the
-    // caller to read a recipe out of.
-    return { recipe: null, title: titleOf(html), caption: metaDescription(html), imageUrl: image, pageUrl };
+    // No schema.org recipe (a reel, a TikTok, a post): its caption.
+    const title = titleOf(html);
+    const caption = metaDescription(html);
+    const blocked = Boolean(social) && isLoginWall({ pageUrl, title, caption });
+    const out = {
+      recipe: null,
+      title,
+      caption: blocked ? '' : caption,
+      imageUrl: blocked ? null : image,
+      pageUrl,
+      social,
+      blocked,
+    };
+    // The app asks for the caption to be read right away (the connector reads it itself).
+    if (data.readCaption && !blocked) {
+      try {
+        const read = await recipeFromCaption(caption, { sourceUrl: pageUrl });
+        if (read.recipe) return { ...out, recipe: read.recipe, fromCaption: true, warnings: read.warnings };
+      } catch (err) {
+        if (!(err instanceof AiError)) throw err;
+      }
+    }
+    return out;
   }
   const raw = parseJsonLdRecipe(node, pageUrl);
   return {
@@ -117,6 +154,20 @@ export async function recipeFromUrl({ data }) {
     pageUrl,
   };
 }
+
+const aiCall = (run) => async (ctx) => {
+  try {
+    return await run(ctx);
+  } catch (err) {
+    if (err instanceof AiError) throw fail(err.message, err.status);
+    throw err;
+  }
+};
+
+const recipeFromText = aiCall(({ data }) =>
+  recipeFromCaption(data.text, { sourceUrl: typeof data.sourceUrl === 'string' ? data.sourceUrl : '' })
+);
+const recipeFromImage = aiCall(({ data }) => recipeFromScreenshot(data.image, data.mediaType));
 
 const IMAGE_TYPES = /^image\/(jpeg|png|webp|gif|avif)\b/i;
 
@@ -186,11 +237,17 @@ async function coverIdeas({ data }) {
   return { ideas };
 }
 
-const HANDLERS = { recipeFromUrl, recipeCover, coverIdeas };
+const HANDLERS = { recipeFromUrl, recipeFromText, recipeFromImage, recipeCover, coverIdeas };
 
 export default async (req) => {
   const name = new URL(req.url).pathname.split('/').pop();
   return callable(HANDLERS[name] || recipeFromUrl)(req);
 };
 
-export const config = { path: ['/api/recipeFromUrl', '/api/recipeCover', '/api/coverIdeas'] };
+export const config = { path: [
+    '/api/recipeFromUrl',
+    '/api/recipeFromText',
+    '/api/recipeFromImage',
+    '/api/recipeCover',
+    '/api/coverIdeas',
+  ], };

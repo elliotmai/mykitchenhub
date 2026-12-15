@@ -284,4 +284,49 @@ describe('from a link', () => {
     await user.click(screen.getByRole('button', { name: 'Read' }));
     expect(await screen.findByText(/No recipe was found on that page/)).toBeInTheDocument();
   });
+
+  it('explains an Instagram sign-in wall and offers the caption and screenshot instead', async () => {
+    __callable('recipeFromUrl').mockResolvedValue({
+      data: { recipe: null, social: 'instagram', blocked: true, caption: '', pageUrl: 'https://www.instagram.com/reel/x/' },
+    });
+    const { user } = renderWithProviders(<RecipeImportModal show onHide={jest.fn()} />);
+    await user.click(screen.getByRole('tab', { name: 'From a link' }));
+    await user.type(screen.getByLabelText('Recipe page address'), 'https://www.instagram.com/reel/x/');
+    await user.click(screen.getByRole('button', { name: 'Read' }));
+    expect(await screen.findByText(/Instagram won’t show its caption/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Read a screenshot' })).toBeInTheDocument();
+  });
+
+  it('reads a pasted caption into a recipe', async () => {
+    __callable('recipeFromText').mockResolvedValue({
+      data: {
+        recipe: { name: 'Reel Pasta', ingredients: ['8 oz pasta'], instructions: ['Boil the 8 oz pasta.'], servings: 2, tags: [] },
+      },
+    });
+    const { user } = renderWithProviders(<RecipeImportModal show onHide={jest.fn()} />);
+    await user.click(screen.getByRole('tab', { name: 'From a link' }));
+    await user.type(
+      screen.getByLabelText('Caption text'),
+      'Easy pasta! 8 oz pasta, salt. Boil the pasta in salted water until tender.'
+    );
+    await user.click(screen.getByRole('button', { name: 'Read caption' }));
+    expect(await screen.findByText('Reel Pasta')).toBeInTheDocument();
+  });
+
+  it('opens on the link tab and reads a link shared from another app', async () => {
+    __callable('recipeFromUrl').mockResolvedValue({
+      data: {
+        recipe: { name: 'Shared Reel Soup', ingredients: ['1 onion'], instructions: ['Cook the onion.'], servings: 2, tags: [] },
+        fromCaption: true,
+        pageUrl: 'https://www.instagram.com/reel/y/',
+      },
+    });
+    renderWithProviders(
+      <RecipeImportModal show onHide={jest.fn()} initialLink="https://www.instagram.com/reel/y/" />
+    );
+    expect(await screen.findByText('Shared Reel Soup')).toBeInTheDocument();
+    expect(__callable('recipeFromUrl')).toHaveBeenCalledWith(
+      expect.objectContaining({ url: 'https://www.instagram.com/reel/y/' })
+    );
+  });
 });
