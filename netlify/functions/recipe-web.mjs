@@ -15,7 +15,7 @@
  * All three need a signed-in cook (callable in ../lib/kitchen.mjs).
  */
 import scraper from '../../functions/src/hellofresh/helloFreshScraper.js';
-import { callable, service } from '../lib/kitchen.mjs';
+import { callable, env, service } from '../lib/kitchen.mjs';
 import { publicFetch, PublicFetchError } from '../lib/publicFetch.mjs';
 import {
   AiError,
@@ -83,11 +83,16 @@ const absolute = (value, base) => {
 
 export async function recipeFromUrl({ data }) {
   const social = socialOf(data.url);
+  // Optional backup for Facebook: the cook's own signed-in session, kept as the
+  // FACEBOOK_COOKIE secret on this site (never in the repo) and sent only to
+  // facebook.com. Without it, Facebook shows its sign-in page.
+  const cookie = social === 'facebook' ? env('FACEBOOK_COOKIE', '') : '';
   let page;
   try {
     page = await publicFetch(data.url, {
       accept: 'text/html,application/xhtml+xml',
       maxBytes: 4_000_000,
+      cookie,
     });
   } catch (err) {
     // Instagram and Facebook turn visitors who aren't signed in away; say so

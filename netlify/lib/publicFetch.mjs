@@ -92,7 +92,7 @@ export function publicUrl(value) {
   return url;
 }
 
-function once(url, { accept, maxBytes, timeoutMs }) {
+function once(url, { accept, maxBytes, timeoutMs, cookie }) {
   return new Promise((resolve, reject) => {
     const lib = url.protocol === 'https:' ? https : http;
     const req = lib.request(
@@ -101,7 +101,12 @@ function once(url, { accept, maxBytes, timeoutMs }) {
         method: 'GET',
         lookup: safeLookup,
         timeout: timeoutMs,
-        headers: { 'user-agent': USER_AGENT, accept, 'accept-encoding': 'identity' },
+        headers: {
+          'user-agent': USER_AGENT,
+          accept,
+          'accept-encoding': 'identity',
+          ...(cookie ? { cookie } : {}),
+        },
       },
       (res) => {
         const status = res.statusCode || 0;
@@ -161,12 +166,19 @@ function once(url, { accept, maxBytes, timeoutMs }) {
 /** GET a public URL: { body: Buffer, type, url } (the final URL after redirects). */
 export async function publicFetch(
   value,
-  { accept = '*/*', maxBytes = 3_000_000, timeoutMs = 10_000, redirects = 3 } = {}
+  { accept = '*/*', maxBytes = 3_000_000, timeoutMs = 10_000, redirects = 3, cookie = '' } = {}
 ) {
   let url = publicUrl(value);
   if (!url) throw new PublicFetchError('That link can’t be opened.');
+  const cookieHost = url.hostname;
   for (let hop = 0; hop <= redirects; hop += 1) {
-    const out = await once(url, { accept, maxBytes, timeoutMs });
+    // A cookie goes only to the host it was given for, never along a redirect elsewhere.
+    const out = await once(url, {
+      accept,
+      maxBytes,
+      timeoutMs,
+      cookie: url.hostname === cookieHost ? cookie : '',
+    });
     if (!out.redirect) return out;
     url = publicUrl(out.redirect.href);
     if (!url) throw new PublicFetchError('That link can’t be opened.');
