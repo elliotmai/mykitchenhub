@@ -6,11 +6,20 @@ import { registerRoute, setCatchHandler } from 'workbox-routing';
 import { StaleWhileRevalidate, CacheFirst, NetworkFirst } from 'workbox-strategies';
 import { CacheableResponsePlugin } from 'workbox-cacheable-response';
 import { BackgroundSyncPlugin } from 'workbox-background-sync';
+import { handleShare, SHARE_PATH } from './utils/shareTarget';
 
 // Skip waiting immediately when requested - this is key for updates!
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting();
+  }
+});
+
+// Share sheet -> KitchenHub (a link, caption or screenshot from Instagram,
+// Facebook, a browser...). See utils/shareTarget.js.
+self.addEventListener('fetch', (event) => {
+  if (event.request.method === 'POST' && new URL(event.request.url).pathname === SHARE_PATH) {
+    event.respondWith(handleShare(event.request, self.caches));
   }
 });
 

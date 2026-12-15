@@ -14,6 +14,20 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.15.2',
+    date: 'December 2026',
+    items: [
+      '\u{1F4D8} Facebook hides reel captions from other apps, so KitchenHub now has a Paste copied caption button: copy the caption in Facebook, open the link tab and tap it.',
+    ],
+  },
+  {
+    version: '2026.12.15',
+    date: 'December 2026',
+    items: [
+      '\u{1F4F1} Share an Instagram or Facebook reel straight to KitchenHub and its recipe is read from the caption. No video is downloaded. If the recipe is only in the video, share a screenshot of it instead.',
+    ],
+  },
+  {
     version: '2026.12.14',
     date: 'December 2026',
     items: [

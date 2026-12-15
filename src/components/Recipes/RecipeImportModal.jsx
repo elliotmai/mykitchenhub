@@ -19,7 +19,7 @@ import { Upload, CheckCircle, Copy, Check } from 'lucide-react';
 
 import useRecipeImport from '../../hooks/useRecipeImport';
 import { RECIPE_FORMAT_PROMPT, webRecipeToMarkdown } from '../../utils/recipeImport';
-import { recipeFromUrl } from '../../services/recipeWeb';
+import { recipeFromUrl, recipeFromText, recipeFromImage } from '../../services/recipeWeb';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
@@ -49,6 +49,8 @@ const copyText = async (text) => {
  * @param {array}    existingRecipes - the current library, to skip duplicates
  * @param {string}   initialTab      - 'paste' (default) or 'pestle'
  * @param {string}   initialText     - prefill for the paste box (from the share sheet)
+ * @param {string}   initialLink     - a shared link: opens "From a link" and reads it
+ * @param {File}     initialImage    - a shared screenshot: opens "From a link" and reads it
  * @param {function} onOpenRecipe    - (id) => void, offered after a single import
  * @param {function} onImported      - ({ ids, recipes }) => void, after a save
  */
@@ -58,6 +60,8 @@ const RecipeImportModal = ({
   existingRecipes = [],
   initialTab = IMPORT_TABS.paste,
   initialText = '',
+  initialLink = '',
+  initialImage = null,
   onOpenRecipe,
   onImported,
 }) => {
@@ -80,34 +84,98 @@ const RecipeImportModal = ({
   const [link, setLink] = useState('');
   const [reading, setReading] = useState(false);
   const [linkProblem, setLinkProblem] = useState('');
+  const [caption, setCaption] = useState('');
+  const shotRef = useRef(null);
 
-  const readLink = async (event) => {
-    event.preventDefault();
+  const SITE = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
+
+  /** Turn what Claude or the page gave back into a preview, or say what is missing. */
+  const showRead = (page, { sourceUrl = '', fallback }) => {
+    if (!page?.recipe?.name) {
+      setLinkProblem(fallback);
+      return;
+    }
+    prepareText(webRecipeToMarkdown(page.recipe, page.pageUrl || sourceUrl), {
+      origin: 'web',
+      extra: {
+        ...(page.pageUrl || sourceUrl ? { sourceUrl: page.pageUrl || sourceUrl } : {}),
+        imageUrl: page.imageUrl || null,
+        ...(page.imageUrl ? { coverSource: { kind: 'web', pageUrl: page.pageUrl } } : {}),
+      },
+    });
+  };
+
+  const run = async (work) => {
     reset();
     setLinkProblem('');
     setReading(true);
     try {
-      const page = await recipeFromUrl(link);
-      if (!page?.recipe?.name) {
-        setLinkProblem(
-          'No recipe was found on that page. Copy the recipe’s text and use “Paste a recipe”.'
-        );
-        return;
-      }
-      prepareText(webRecipeToMarkdown(page.recipe, page.pageUrl), {
-        origin: 'web',
-        extra: {
-          sourceUrl: page.pageUrl,
-          imageUrl: page.imageUrl || null,
-          ...(page.imageUrl ? { coverSource: { kind: 'web', pageUrl: page.pageUrl } } : {}),
-        },
-      });
+      await work();
     } catch (err) {
-      setLinkProblem(err.message || 'That page could not be read.');
+      setLinkProblem(err.message || 'That could not be read.');
     } finally {
       setReading(false);
     }
   };
+
+  const readLinkAt = (address) =>
+    run(async () => {
+      const page = await recipeFromUrl(address);
+      const site = SITE[page?.social];
+      showRead(page, {
+        fallback: page?.blocked
+          ? `${site || 'That site'} won’t show its caption to KitchenHub. ${
+              page.social === 'facebook'
+                ? 'In Facebook, tap “See more”, press and hold the caption and choose Copy, then tap “Paste copied caption” below. A screenshot works too.'
+                : 'Share a screenshot of the post or paste its caption below.'
+            } Nothing is downloaded.`
+          : site
+            ? `No recipe in that ${site} post’s caption. If the recipe is in the video, share a screenshot of it below.`
+            : 'No recipe was found on that page. Copy the recipe’s text and use “Paste a recipe”.',
+      });
+    });
+
+  const readLink = (event) => {
+    event.preventDefault();
+    return readLinkAt(link);
+  };
+
+  const readCaption = (event) => {
+    event.preventDefault();
+    return run(async () =>
+      showRead(await recipeFromText(caption, link.trim()), {
+        sourceUrl: link.trim(),
+        fallback: 'No recipe in that text. Include the ingredients and the steps.',
+      })
+    );
+  };
+
+  /** One tap: read the caption the cook just copied (Facebook hides it from us). */
+  const readCopiedCaption = () =>
+    run(async () => {
+      let copied = '';
+      try {
+        copied = (await navigator.clipboard.readText()) || '';
+      } catch {
+        throw new Error(
+          'KitchenHub could not read your clipboard. Paste the caption into the box instead.'
+        );
+      }
+      setCaption(copied);
+      showRead(await recipeFromText(copied, link.trim()), {
+        sourceUrl: link.trim(),
+        fallback:
+          'The copied text has no recipe in it. Copy the caption (ingredients and steps) and try again.',
+      });
+    });
+
+  const readScreenshot = (file) =>
+    run(async () =>
+      showRead(await recipeFromImage(file), {
+        fallback:
+          'No recipe could be read in that picture. Try a screenshot of the caption or the recipe on screen.',
+      })
+    );
 
   const save = async () => {
     const outcome = await commit();
@@ -116,13 +184,25 @@ const RecipeImportModal = ({
 
   useEffect(() => {
     if (show) {
-      setTab(initialTab);
+      setTab(initialLink || initialImage ? IMPORT_TABS.link : initialTab);
       setText(initialText);
+      if (initialLink) {
+        setLink(initialLink);
+        readLinkAt(initialLink);
+      }
     } else {
+      setCaption('');
       reset();
       setCopied(false);
     }
-  }, [show, initialTab, initialText, reset]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, initialTab, initialText, initialLink, reset]);
+
+  // A screenshot can arrive a moment after the sheet opens (read from the cache).
+  useEffect(() => {
+    if (show && initialImage) readScreenshot(initialImage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, initialImage]);
 
   const switchTab = (key) => {
     if (committing) return;
@@ -336,7 +416,67 @@ const RecipeImportModal = ({
                   {reading ? <Spinner size="sm" /> : 'Read'}
                 </Button>
               </Form>
-              {(linkProblem || error) && <Alert variant="danger">{linkProblem || error}</Alert>}
+              {(linkProblem || error) && <Alert variant="warning">{linkProblem || error}</Alert>}
+              {!plan && (
+                <>
+                  <p className="text-muted small mb-1">
+                    Instagram or Facebook reel? Share it to KitchenHub from the share sheet, or give
+                    it a screenshot or its caption. The video is never downloaded.
+                  </p>
+                  <Form onSubmit={readCaption} className="mb-2">
+                    <Form.Control
+                      as="textarea"
+                      rows={3}
+                      aria-label="Caption text"
+                      placeholder="Paste the caption here…"
+                      value={caption}
+                      onChange={(e) => setCaption(e.target.value)}
+                      disabled={reading || committing}
+                      className="mb-2"
+                    />
+                    <div className="d-flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline-primary"
+                        size="sm"
+                        onClick={readCopiedCaption}
+                        disabled={reading || committing}
+                      >
+                        Paste copied caption
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="outline-primary"
+                        size="sm"
+                        disabled={caption.trim().length < 40 || reading || committing}
+                      >
+                        Read caption
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline-secondary"
+                        size="sm"
+                        onClick={() => shotRef.current?.click()}
+                        disabled={reading || committing}
+                      >
+                        Read a screenshot
+                      </Button>
+                      <input
+                        ref={shotRef}
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        aria-label="Screenshot of a recipe"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (file) readScreenshot(file);
+                        }}
+                      />
+                    </div>
+                  </Form>
+                </>
+              )}
               {summary}
             </Tab>
 

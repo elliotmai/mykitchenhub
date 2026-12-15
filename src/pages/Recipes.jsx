@@ -22,6 +22,7 @@ import useDishes from '../dishes/useDishes';
 import DishView from '../dishes/DishView';
 import { dishOf } from '../dishes/dishLogic';
 import RecipeFinish from '../dishes/RecipeFinish';
+import { firstUrl, takeSharedImage } from '../utils/shareTarget';
 import { adoptWebCover, dishFor, placeInDish } from '../dishes/newRecipe';
 
 const RECIPE_PARAM = 'recipe';
@@ -29,7 +30,7 @@ const DISH_PARAM = 'dish';
 
 // The Android share sheet (manifest.json `share_target`) lands here with the
 // shared text in these params, which open the importer's paste tab.
-export const SHARE_PARAMS = ['share-text', 'share-title', 'share-url'];
+export const SHARE_PARAMS = ['share-text', 'share-title', 'share-url', 'share-image'];
 
 const Recipes = () => {
   const {
@@ -62,15 +63,25 @@ const Recipes = () => {
   const [showSync, setShowSync] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [sharedText, setSharedText] = useState('');
+  const [sharedLink, setSharedLink] = useState('');
+  const [sharedImage, setSharedImage] = useState(null);
 
   // Something shared from another app: open the importer with it, then tidy
   // the URL so Back and refresh don't import it twice.
   // The "Import Recipe" home-screen shortcut opens /recipes?action=import.
   useEffect(() => {
     const text = searchParams.get('share-text') || searchParams.get('share-url') || '';
+    const hasImage = searchParams.get('share-image') === '1';
     const fromShortcut = searchParams.get('action') === 'import';
-    if (!text.trim() && !fromShortcut) return;
-    setSharedText(text);
+    if (!text.trim() && !fromShortcut && !hasImage) return;
+    // A reel or post shared from Instagram/Facebook is a link (often with a
+    // line of words in front): read the link instead of pasting it as a recipe.
+    const link = firstUrl(searchParams.get('share-url'), text);
+    const wordsAreJustTheLink = link && text.replace(link, '').trim().split(/\s+/).length < 12;
+    setSharedLink(wordsAreJustTheLink ? link : '');
+    setSharedText(wordsAreJustTheLink ? '' : text);
+    setSharedImage(null);
+    if (hasImage) takeSharedImage(window.caches).then(setSharedImage);
     setShowImport(true);
     const next = new URLSearchParams(searchParams);
     [...SHARE_PARAMS, 'action'].forEach((key) => next.delete(key));
@@ -80,6 +91,8 @@ const Recipes = () => {
   const closeImport = () => {
     setShowImport(false);
     setSharedText('');
+    setSharedLink('');
+    setSharedImage(null);
   };
   const [actionError, setActionError] = useState('');
   const report = (result) => {
@@ -255,6 +268,8 @@ const Recipes = () => {
         onHide={closeImport}
         existingRecipes={recipes}
         initialText={sharedText}
+        initialLink={sharedLink}
+        initialImage={sharedImage}
         onOpenRecipe={(id) => setSearchParams({ [RECIPE_PARAM]: id })}
         onImported={handleImported}
       />

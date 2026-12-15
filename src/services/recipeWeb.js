@@ -6,12 +6,33 @@
 
 import { getFunctions, httpsCallable } from '../backend/functions';
 import { myHousehold } from '../backend/supabase';
+import { compressImage } from '../utils/imageCompression';
 
 const call = (name) => httpsCallable(getFunctions(), name);
 
-/** { recipe | null, title, imageUrl, pageUrl } */
+/**
+ * { recipe | null, title, caption, imageUrl, pageUrl, social, blocked, fromCaption }
+ * `blocked` is Instagram/Facebook turning the server away at their sign-in page.
+ * A reel's caption is read into a recipe on the spot (`fromCaption`).
+ */
 export const recipeFromUrl = async (url) =>
-  (await call('recipeFromUrl')({ url: String(url ?? '').trim() })).data;
+  (await call('recipeFromUrl')({ url: String(url ?? '').trim(), readCaption: true })).data;
+
+/** A pasted caption → { recipe | null, warnings } */
+export const recipeFromText = async (text, sourceUrl = '') =>
+  (await call('recipeFromText')({ text, sourceUrl })).data;
+
+/** A screenshot (File or Blob) of a reel or post → { recipe | null, warnings }. Nothing is kept. */
+export const recipeFromImage = async (original) => {
+  const file = await compressImage(original);
+  const image = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('That picture could not be read.'));
+    reader.readAsDataURL(file);
+  });
+  return (await call('recipeFromImage')({ image, mediaType: file.type })).data;
+};
 
 /** Copy a photo into Storage as the recipe's cover: { imageUrl }. */
 export const copyCover = async (recipeId, imageUrl) =>
