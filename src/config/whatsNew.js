@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.15.2',
+    date: 'December 2026',
+    items: [
+      '\u{1F4D8} Facebook hides reel captions from other apps, so KitchenHub now has a Paste copied caption button: copy the caption in Facebook, open the link tab and tap it.',
+    ],
+  },
+  {
     version: '2026.12.15',
     date: 'December 2026',
     items: [

@@ -350,4 +350,47 @@ describe('from a link', () => {
       expect.objectContaining({ url: 'https://www.instagram.com/reel/y/' })
     );
   });
+
+  it('reads the caption copied from Facebook in one tap', async () => {
+    __callable('recipeFromUrl').mockResolvedValue({
+      data: {
+        recipe: null,
+        social: 'facebook',
+        blocked: true,
+        caption: '',
+        pageUrl: 'https://www.facebook.com/reel/1',
+      },
+    });
+    __callable('recipeFromText').mockResolvedValue({
+      data: {
+        recipe: {
+          name: 'Facebook Chili',
+          ingredients: ['1 lb beef'],
+          instructions: ['Brown the 1 lb beef.'],
+          servings: 4,
+          tags: [],
+        },
+      },
+    });
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        readText: jest
+          .fn()
+          .mockResolvedValue(
+            'Chili! 1 lb beef. Brown the beef then simmer for an hour with beans.'
+          ),
+      },
+    });
+    const { user } = renderWithProviders(<RecipeImportModal show onHide={jest.fn()} />);
+    await user.click(screen.getByRole('tab', { name: 'From a link' }));
+    await user.type(
+      screen.getByLabelText('Recipe page address'),
+      'https://www.facebook.com/reel/1'
+    );
+    await user.click(screen.getByRole('button', { name: 'Read' }));
+    expect(await screen.findByText(/tap “See more”/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Paste copied caption' }));
+    expect(await screen.findByText('Facebook Chili')).toBeInTheDocument();
+  });
 });
