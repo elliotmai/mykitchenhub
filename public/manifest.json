@@ -58,11 +58,7 @@
   "theme_color": "#2E7D32",
   "background_color": "#ffffff",
   "orientation": "portrait-primary",
-  "categories": [
-    "food",
-    "lifestyle",
-    "utilities"
-  ],
+  "categories": ["food", "lifestyle", "utilities"],
   "shortcuts": [
     {
       "name": "Add Item",
@@ -104,9 +100,7 @@
       "files": [
         {
           "name": "image",
-          "accept": [
-            "image/*"
-          ]
+          "accept": ["image/*"]
         }
       ]
     }

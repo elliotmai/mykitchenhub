@@ -287,11 +287,20 @@ describe('from a link', () => {
 
   it('explains an Instagram sign-in wall and offers the caption and screenshot instead', async () => {
     __callable('recipeFromUrl').mockResolvedValue({
-      data: { recipe: null, social: 'instagram', blocked: true, caption: '', pageUrl: 'https://www.instagram.com/reel/x/' },
+      data: {
+        recipe: null,
+        social: 'instagram',
+        blocked: true,
+        caption: '',
+        pageUrl: 'https://www.instagram.com/reel/x/',
+      },
     });
     const { user } = renderWithProviders(<RecipeImportModal show onHide={jest.fn()} />);
     await user.click(screen.getByRole('tab', { name: 'From a link' }));
-    await user.type(screen.getByLabelText('Recipe page address'), 'https://www.instagram.com/reel/x/');
+    await user.type(
+      screen.getByLabelText('Recipe page address'),
+      'https://www.instagram.com/reel/x/'
+    );
     await user.click(screen.getByRole('button', { name: 'Read' }));
     expect(await screen.findByText(/Instagram won’t show its caption/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Read a screenshot' })).toBeInTheDocument();
@@ -300,7 +309,13 @@ describe('from a link', () => {
   it('reads a pasted caption into a recipe', async () => {
     __callable('recipeFromText').mockResolvedValue({
       data: {
-        recipe: { name: 'Reel Pasta', ingredients: ['8 oz pasta'], instructions: ['Boil the 8 oz pasta.'], servings: 2, tags: [] },
+        recipe: {
+          name: 'Reel Pasta',
+          ingredients: ['8 oz pasta'],
+          instructions: ['Boil the 8 oz pasta.'],
+          servings: 2,
+          tags: [],
+        },
       },
     });
     const { user } = renderWithProviders(<RecipeImportModal show onHide={jest.fn()} />);
@@ -316,7 +331,13 @@ describe('from a link', () => {
   it('opens on the link tab and reads a link shared from another app', async () => {
     __callable('recipeFromUrl').mockResolvedValue({
       data: {
-        recipe: { name: 'Shared Reel Soup', ingredients: ['1 onion'], instructions: ['Cook the onion.'], servings: 2, tags: [] },
+        recipe: {
+          name: 'Shared Reel Soup',
+          ingredients: ['1 onion'],
+          instructions: ['Cook the onion.'],
+          servings: 2,
+          tags: [],
+        },
         fromCaption: true,
         pageUrl: 'https://www.instagram.com/reel/y/',
       },

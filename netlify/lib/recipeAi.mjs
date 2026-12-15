@@ -44,18 +44,44 @@ export function isLoginWall({ pageUrl = '', title = '', caption = '' } = {}) {
 const RECIPE_SCHEMA = {
   type: 'object',
   properties: {
-    found: { type: 'boolean', description: 'False when there is no recipe in what you were given.' },
+    found: {
+      type: 'boolean',
+      description: 'False when there is no recipe in what you were given.',
+    },
     name: { type: 'string' },
     description: { type: 'string', description: 'One short sentence. Empty if none.' },
     servings: { type: 'integer', description: '0 when not stated.' },
     prepTime: { type: 'integer', description: 'Minutes, 0 when not stated.' },
     cookTime: { type: 'integer', description: 'Minutes, 0 when not stated.' },
     tags: { type: 'array', items: { type: 'string' }, description: 'Short lowercase labels.' },
-    ingredients: { type: 'array', items: { type: 'string' }, description: 'One per entry, amount first: "2 cups flour".' },
-    instructions: { type: 'array', items: { type: 'string' }, description: 'One step per entry, in order.' },
-    warnings: { type: 'array', items: { type: 'string' }, description: 'Anything you guessed or could not read.' },
+    ingredients: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'One per entry, amount first: "2 cups flour".',
+    },
+    instructions: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'One step per entry, in order.',
+    },
+    warnings: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Anything you guessed or could not read.',
+    },
   },
-  required: ['found', 'name', 'description', 'servings', 'prepTime', 'cookTime', 'tags', 'ingredients', 'instructions', 'warnings'],
+  required: [
+    'found',
+    'name',
+    'description',
+    'servings',
+    'prepTime',
+    'cookTime',
+    'tags',
+    'ingredients',
+    'instructions',
+    'warnings',
+  ],
   additionalProperties: false,
 };
 
@@ -76,7 +102,11 @@ export class AiError extends Error {
 
 function client() {
   const key = apiKey();
-  if (!key) throw new AiError('Reading captions and screenshots is not switched on here yet.', 'failed-precondition');
+  if (!key)
+    throw new AiError(
+      'Reading captions and screenshots is not switched on here yet.',
+      'failed-precondition'
+    );
   return new Anthropic({ apiKey: key, timeout: 60_000, maxRetries: 1 });
 }
 
@@ -92,7 +122,10 @@ async function ask(content) {
     });
   } catch (err) {
     if (err instanceof AiError) throw err;
-    throw new AiError('The recipe reader did not answer. Try again in a moment.', 'failed-precondition');
+    throw new AiError(
+      'The recipe reader did not answer. Try again in a moment.',
+      'failed-precondition'
+    );
   }
   const text = (message?.content || []).find((b) => b?.type === 'text')?.text;
   if (!text) throw new AiError('The recipe reader returned nothing.', 'failed-precondition');
@@ -106,13 +139,18 @@ async function ask(content) {
 }
 
 const strings = (list, max) =>
-  (Array.isArray(list) ? list : []).map((s) => String(s ?? '').trim()).filter(Boolean).slice(0, max);
+  (Array.isArray(list) ? list : [])
+    .map((s) => String(s ?? '').trim())
+    .filter(Boolean)
+    .slice(0, max);
 
 /** Model output → the recipe shape recipeFromUrl returns, or null when there is no recipe. */
 export function shape(out) {
   const ingredients = strings(out?.ingredients, 80);
   const instructions = strings(out?.instructions, 60);
-  const name = String(out?.name ?? '').trim().slice(0, 120);
+  const name = String(out?.name ?? '')
+    .trim()
+    .slice(0, 120);
   if (!out?.found || !name || !ingredients.length || !instructions.length) {
     return { recipe: null, warnings: strings(out?.warnings, 5) };
   }
@@ -120,7 +158,9 @@ export function shape(out) {
   return {
     recipe: {
       name,
-      description: String(out.description ?? '').trim().slice(0, 600),
+      description: String(out.description ?? '')
+        .trim()
+        .slice(0, 600),
       servings: n(out.servings),
       prepTime: n(out.prepTime),
       cookTime: n(out.cookTime),
@@ -134,7 +174,9 @@ export function shape(out) {
 
 /** A caption (or any pasted text) → { recipe | null, warnings }. */
 export async function recipeFromCaption(text, { sourceUrl = '' } = {}) {
-  const body = String(text ?? '').trim().slice(0, 12_000);
+  const body = String(text ?? '')
+    .trim()
+    .slice(0, 12_000);
   if (body.length < 40) return { recipe: null, warnings: [] };
   return ask([
     { type: 'text', text: `${sourceUrl ? `Posted at ${sourceUrl}\n\n` : ''}Caption:\n${body}` },
@@ -147,13 +189,21 @@ export async function recipeFromScreenshot(image, declaredType) {
   const m = raw.match(/^data:([a-z]+\/[a-z0-9.+-]+);base64,(.*)$/is);
   const data = m ? m[2] : raw;
   const mediaType = String(m?.[1] ?? declaredType ?? 'image/jpeg').toLowerCase();
-  if (!data || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new AiError('That picture could not be read. Try another screenshot.', 'invalid-argument');
-  if (!IMAGE_TYPES.includes(mediaType)) throw new AiError('Use a JPEG, PNG, WebP or GIF picture.', 'invalid-argument');
+  if (!data || !/^[A-Za-z0-9+/]+=*$/.test(data))
+    throw new AiError(
+      'That picture could not be read. Try another screenshot.',
+      'invalid-argument'
+    );
+  if (!IMAGE_TYPES.includes(mediaType))
+    throw new AiError('Use a JPEG, PNG, WebP or GIF picture.', 'invalid-argument');
   if (Math.floor((data.replace(/=+$/, '').length * 3) / 4) > MAX_IMAGE_BYTES) {
     throw new AiError('That picture is too large. Try a smaller screenshot.', 'invalid-argument');
   }
   return ask([
     { type: 'image', source: { type: 'base64', media_type: mediaType, data } },
-    { type: 'text', text: 'Read the recipe in this screenshot (caption, on-screen text or a recipe card).' },
+    {
+      type: 'text',
+      text: 'Read the recipe in this screenshot (caption, on-screen text or a recipe card).',
+    },
   ]);
 }

@@ -93,7 +93,15 @@ export async function recipeFromUrl({ data }) {
     // Instagram and Facebook turn visitors who aren't signed in away; say so
     // instead of calling it a broken page.
     if (social) {
-      return { recipe: null, title: '', caption: '', imageUrl: null, pageUrl: data.url, social, blocked: true };
+      return {
+        recipe: null,
+        title: '',
+        caption: '',
+        imageUrl: null,
+        pageUrl: data.url,
+        social,
+        blocked: true,
+      };
     }
     throw fail(
       err instanceof PublicFetchError ? err.message : 'That page could not be loaded right now.',
@@ -125,7 +133,8 @@ export async function recipeFromUrl({ data }) {
     if (data.readCaption && !blocked) {
       try {
         const read = await recipeFromCaption(caption, { sourceUrl: pageUrl });
-        if (read.recipe) return { ...out, recipe: read.recipe, fromCaption: true, warnings: read.warnings };
+        if (read.recipe)
+          return { ...out, recipe: read.recipe, fromCaption: true, warnings: read.warnings };
       } catch (err) {
         if (!(err instanceof AiError)) throw err;
       }
@@ -165,7 +174,9 @@ const aiCall = (run) => async (ctx) => {
 };
 
 const recipeFromText = aiCall(({ data }) =>
-  recipeFromCaption(data.text, { sourceUrl: typeof data.sourceUrl === 'string' ? data.sourceUrl : '' })
+  recipeFromCaption(data.text, {
+    sourceUrl: typeof data.sourceUrl === 'string' ? data.sourceUrl : '',
+  })
 );
 const recipeFromImage = aiCall(({ data }) => recipeFromScreenshot(data.image, data.mediaType));
 
@@ -244,10 +255,12 @@ export default async (req) => {
   return callable(HANDLERS[name] || recipeFromUrl)(req);
 };
 
-export const config = { path: [
+export const config = {
+  path: [
     '/api/recipeFromUrl',
     '/api/recipeFromText',
     '/api/recipeFromImage',
     '/api/recipeCover',
     '/api/coverIdeas',
-  ], };
+  ],
+};

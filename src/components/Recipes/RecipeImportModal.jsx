@@ -98,7 +98,7 @@ const RecipeImportModal = ({
     prepareText(webRecipeToMarkdown(page.recipe, page.pageUrl || sourceUrl), {
       origin: 'web',
       extra: {
-        ...((page.pageUrl || sourceUrl) ? { sourceUrl: page.pageUrl || sourceUrl } : {}),
+        ...(page.pageUrl || sourceUrl ? { sourceUrl: page.pageUrl || sourceUrl } : {}),
         imageUrl: page.imageUrl || null,
         ...(page.imageUrl ? { coverSource: { kind: 'web', pageUrl: page.pageUrl } } : {}),
       },
@@ -149,7 +149,8 @@ const RecipeImportModal = ({
   const readScreenshot = (file) =>
     run(async () =>
       showRead(await recipeFromImage(file), {
-        fallback: 'No recipe could be read in that picture. Try a screenshot of the caption or the recipe on screen.',
+        fallback:
+          'No recipe could be read in that picture. Try a screenshot of the caption or the recipe on screen.',
       })
     );
 

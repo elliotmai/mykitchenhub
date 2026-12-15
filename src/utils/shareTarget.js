@@ -28,14 +28,21 @@ export async function handleShare(request, caches) {
     form = new FormData();
   }
   const query = new URLSearchParams();
-  for (const [field, param] of [['title', 'share-title'], ['text', 'share-text'], ['url', 'share-url']]) {
+  for (const [field, param] of [
+    ['title', 'share-title'],
+    ['text', 'share-text'],
+    ['url', 'share-url'],
+  ]) {
     const v = form.get(field);
     if (typeof v === 'string' && v.trim()) query.set(param, v.trim().slice(0, 4000));
   }
   const image = form.get('image');
   if (image && typeof image === 'object' && /^image\//.test(image.type || '')) {
     const cache = await caches.open(SHARE_CACHE);
-    await cache.put(SHARE_IMAGE_KEY, new Response(image, { headers: { 'content-type': image.type } }));
+    await cache.put(
+      SHARE_IMAGE_KEY,
+      new Response(image, { headers: { 'content-type': image.type } })
+    );
     query.set('share-image', '1');
   }
   return new Response(null, { status: 303, headers: { Location: `/recipes?${query.toString()}` } });
