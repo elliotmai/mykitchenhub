@@ -90,12 +90,19 @@
   "related_applications": [],
   "prefer_related_applications": false,
   "share_target": {
-    "action": "/recipes",
-    "method": "GET",
+    "action": "/share-target",
+    "method": "POST",
+    "enctype": "multipart/form-data",
     "params": {
-      "title": "share-title",
-      "text": "share-text",
-      "url": "share-url"
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        {
+          "name": "image",
+          "accept": ["image/*"]
+        }
+      ]
     }
   }
 }
