@@ -1,56 +1,47 @@
 // src/components/Recipes/RecipeImportModal.jsx
-// "Import recipes": paste one that ChatGPT or Claude wrote, or pick the zip
-// Pestle's "Export all" produced. Either way the cook sees what will come in
-// before anything is saved.
+// The one "Add a recipe" sheet. Type or paste text, paste a link, or attach
+// photos, PDFs and files; Claude reads it all into a recipe, and the cook sees
+// it before anything is saved. "Type it in myself" opens the manual form.
+// A Pestle "Export all" zip still comes in whole, without Claude.
 
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Modal,
-  Button,
-  Form,
-  Alert,
-  ProgressBar,
-  ListGroup,
-  Spinner,
-  Tabs,
-  Tab,
-} from 'react-bootstrap';
-import { Upload, CheckCircle, Copy, Check } from 'lucide-react';
+import { Modal, Button, Form, Alert, ProgressBar, ListGroup, Spinner } from 'react-bootstrap';
+import { Upload, CheckCircle, Paperclip, PencilLine, Sparkles } from 'lucide-react';
 
 import useRecipeImport from '../../hooks/useRecipeImport';
-import { RECIPE_FORMAT_PROMPT, webRecipeToMarkdown } from '../../utils/recipeImport';
-import { recipeFromUrl, recipeFromText, recipeFromImage } from '../../services/recipeWeb';
+import { webRecipeToMarkdown } from '../../utils/recipeImport';
+import { recipeFromUrl, recipeFromAnything } from '../../services/recipeWeb';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-export const IMPORT_TABS = { paste: 'paste', link: 'link', pestle: 'pestle' };
+const SITE = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
+const URL_ONLY = /^https?:\/\/\S+$/i;
+const FIRST_URL = /https?:\/\/[^\s<>"')]+/i;
+const isZip = (f) => /\.zip$/i.test(f.name) || f.type === 'application/zip';
+const isPdf = (f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+const isImage = (f) =>
+  /^image\//i.test(f.type) || /\.(jpe?g|png|webp|gif|heic|avif)$/i.test(f.name);
 
-/** Clipboard write with a fallback for browsers that refuse the async API. */
-const copyText = async (text) => {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    const area = document.createElement('textarea');
-    area.value = text;
-    document.body.appendChild(area);
-    area.select();
-    const ok = typeof document.execCommand === 'function' && document.execCommand('copy');
-    area.remove();
-    return Boolean(ok);
-  }
-};
+const readText = (file) =>
+  typeof file.text === 'function'
+    ? file.text()
+    : new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(new Error('A file could not be read.'));
+        reader.readAsText(file);
+      });
 
 /**
- * RecipeImportModal
+ * RecipeImportModal: the one "Add a recipe" sheet.
  *
  * @param {boolean}  show
  * @param {function} onHide
  * @param {array}    existingRecipes - the current library, to skip duplicates
- * @param {string}   initialTab      - 'paste' (default) or 'pestle'
- * @param {string}   initialText     - prefill for the paste box (from the share sheet)
- * @param {string}   initialLink     - a shared link: opens "From a link" and reads it
- * @param {File}     initialImage    - a shared screenshot: opens "From a link" and reads it
+ * @param {string}   initialText     - prefill (from the share sheet)
+ * @param {string}   initialLink     - a shared link: read right away
+ * @param {File}     initialImage    - a shared screenshot: read right away
+ * @param {function} onManual        - () => void, opens the type-it-yourself form
  * @param {function} onOpenRecipe    - (id) => void, offered after a single import
  * @param {function} onImported      - ({ ids, recipes }) => void, after a save
  */
@@ -58,10 +49,10 @@ const RecipeImportModal = ({
   show,
   onHide,
   existingRecipes = [],
-  initialTab = IMPORT_TABS.paste,
   initialText = '',
   initialLink = '',
   initialImage = null,
+  onManual,
   onOpenRecipe,
   onImported,
 }) => {
@@ -77,24 +68,20 @@ const RecipeImportModal = ({
     commit,
     reset,
   } = useRecipeImport(existingRecipes);
-  const inputRef = useRef(null);
-  const [tab, setTab] = useState(initialTab);
+  const fileRef = useRef(null);
   const [text, setText] = useState(initialText);
-  const [copied, setCopied] = useState(false);
-  const [link, setLink] = useState('');
+  const [files, setFiles] = useState([]);
   const [reading, setReading] = useState(false);
-  const [linkProblem, setLinkProblem] = useState('');
-  const [caption, setCaption] = useState('');
-  const shotRef = useRef(null);
-
-  const SITE = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
+  const [problem, setProblem] = useState('');
+  const [warnings, setWarnings] = useState([]);
 
   /** Turn what Claude or the page gave back into a preview, or say what is missing. */
   const showRead = (page, { sourceUrl = '', fallback }) => {
     if (!page?.recipe?.name) {
-      setLinkProblem(fallback);
+      setProblem(fallback);
       return;
     }
+    setWarnings(page.warnings || []);
     prepareText(webRecipeToMarkdown(page.recipe, page.pageUrl || sourceUrl), {
       origin: 'web',
       extra: {
@@ -107,12 +94,13 @@ const RecipeImportModal = ({
 
   const run = async (work) => {
     reset();
-    setLinkProblem('');
+    setProblem('');
+    setWarnings([]);
     setReading(true);
     try {
       await work();
     } catch (err) {
-      setLinkProblem(err.message || 'That could not be read.');
+      setProblem(err.message || 'That could not be read.');
     } finally {
       setReading(false);
     }
@@ -124,58 +112,42 @@ const RecipeImportModal = ({
       const site = SITE[page?.social];
       showRead(page, {
         fallback: page?.blocked
-          ? `${site || 'That site'} won’t show its caption to KitchenHub. ${
-              page.social === 'facebook'
-                ? 'In Facebook, tap “See more”, press and hold the caption and choose Copy, then tap “Paste copied caption” below. A screenshot works too.'
-                : 'Share a screenshot of the post or paste its caption below.'
-            } Nothing is downloaded.`
+          ? `${site || 'That site'} won’t show its caption to KitchenHub. Copy the caption (tap “See more” first) and paste it here, or attach a screenshot of the post. Nothing is downloaded.`
           : site
-            ? `No recipe in that ${site} post’s caption. If the recipe is in the video, share a screenshot of it below.`
-            : 'No recipe was found on that page. Copy the recipe’s text and use “Paste a recipe”.',
+            ? `No recipe in that ${site} post’s caption. If the recipe is in the video, attach a screenshot of it.`
+            : 'No recipe was found on that page. Copy the recipe’s text and paste it here.',
       });
     });
 
-  const readLink = (event) => {
-    event.preventDefault();
-    return readLinkAt(link);
-  };
-
-  const readCaption = (event) => {
-    event.preventDefault();
-    return run(async () =>
-      showRead(await recipeFromText(caption, link.trim()), {
-        sourceUrl: link.trim(),
-        fallback: 'No recipe in that text. Include the ingredients and the steps.',
-      })
-    );
-  };
-
-  /** One tap: read the caption the cook just copied (Facebook hides it from us). */
-  const readCopiedCaption = () =>
+  const readFiles = (list, typed = '') =>
     run(async () => {
-      let copied = '';
-      try {
-        copied = (await navigator.clipboard.readText()) || '';
-      } catch {
-        throw new Error(
-          'KitchenHub could not read your clipboard. Paste the caption into the box instead.'
-        );
+      const all = Array.from(list);
+      if (all.some(isZip)) {
+        await prepareFiles(all.filter(isZip));
+        return;
       }
-      setCaption(copied);
-      showRead(await recipeFromText(copied, link.trim()), {
-        sourceUrl: link.trim(),
+      const images = all.filter(isImage);
+      const pdfs = all.filter(isPdf);
+      const others = all.filter((f) => !isImage(f) && !isPdf(f));
+      const fileText = await Promise.all(others.map(readText));
+      const body = [typed, ...fileText]
+        .map((t) => t.trim())
+        .filter(Boolean)
+        .join('\n\n');
+      const sourceUrl = body.match(FIRST_URL)?.[0] || '';
+      const page = await recipeFromAnything({ text: body, sourceUrl, images, pdfs });
+      showRead(page, {
+        sourceUrl,
         fallback:
-          'The copied text has no recipe in it. Copy the caption (ingredients and steps) and try again.',
+          'Claude couldn’t find a recipe in that. Add the ingredients and steps, a clearer photo, or just describe the dish.',
       });
     });
 
-  const readScreenshot = (file) =>
-    run(async () =>
-      showRead(await recipeFromImage(file), {
-        fallback:
-          'No recipe could be read in that picture. Try a screenshot of the caption or the recipe on screen.',
-      })
-    );
+  const readIt = () => {
+    const typed = text.trim();
+    if (!files.length && URL_ONLY.test(typed)) return readLinkAt(typed);
+    return readFiles(files, typed);
+  };
 
   const save = async () => {
     const outcome = await commit();
@@ -184,50 +156,54 @@ const RecipeImportModal = ({
 
   useEffect(() => {
     if (show) {
-      setTab(initialLink || initialImage ? IMPORT_TABS.link : initialTab);
       setText(initialText);
       if (initialLink) {
-        setLink(initialLink);
+        setText(initialLink);
         readLinkAt(initialLink);
       }
     } else {
-      setCaption('');
+      setFiles([]);
+      setProblem('');
       reset();
-      setCopied(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, initialTab, initialText, initialLink, reset]);
+  }, [show, initialText, initialLink, reset]);
 
   // A screenshot can arrive a moment after the sheet opens (read from the cache).
   useEffect(() => {
-    if (show && initialImage) readScreenshot(initialImage);
+    if (show && initialImage) {
+      setFiles([initialImage]);
+      readFiles([initialImage]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [show, initialImage]);
 
-  const switchTab = (key) => {
-    if (committing) return;
-    reset();
-    setTab(key);
+  const edited = () => {
+    if (plan || error || problem) {
+      reset();
+      setProblem('');
+    }
   };
 
-  const handleFiles = (event) => {
-    const { files } = event.target;
-    if (files?.length) prepareFiles(files);
+  const addFiles = (event) => {
+    const picked = Array.from(event.target.files || []);
+    event.target.value = '';
+    if (!picked.length) return;
+    edited();
+    setFiles((prev) => [...prev, ...picked].slice(0, 8));
   };
 
-  const handleCopyFormat = async () => {
-    setCopied(await copyText(RECIPE_FORMAT_PROMPT));
-  };
-
+  const busy = reading || preparing || committing;
   const done = Boolean(result?.success);
   const readyCount = plan?.ready.length ?? 0;
   const missingSteps = plan?.ready.filter((r) => r.missingSteps) ?? [];
   const singleId = done && result.ids?.length === 1 ? result.ids[0] : null;
+  const canRead = Boolean(text.trim() || files.length) && !busy;
 
   const summary = plan && !preparing && (
     <>
       <Alert variant={readyCount > 0 ? 'info' : 'secondary'} className="mb-3">
-        <strong>{plural(readyCount, 'recipe')}</strong> ready to import.
+        <strong>{plural(readyCount, 'recipe')}</strong> ready to add.
         {plan.duplicates.length > 0 && (
           <>
             {' '}
@@ -236,19 +212,19 @@ const RecipeImportModal = ({
             .
           </>
         )}
-        {plan.problems.length > 0 && (
-          <>
-            {' '}
-            {plural(plan.problems.length, tab === IMPORT_TABS.paste ? 'part' : 'file')} couldn’t be
-            read.
-          </>
-        )}
+        {plan.problems.length > 0 && <> {plural(plan.problems.length, 'file')} couldn’t be read.</>}
       </Alert>
+
+      {warnings.length > 0 && (
+        <Alert variant="warning" className="mb-3">
+          Claude noted: {warnings.join(' ')}
+        </Alert>
+      )}
 
       {missingSteps.length > 0 && (
         <Alert variant="warning" className="mb-3">
-          No steps found for {missingSteps.map((r) => r.name).join(', ')}. It will be imported with
-          a reminder to add them.
+          No steps found for {missingSteps.map((r) => r.name).join(', ')}. It will be added with a
+          reminder to add them.
         </Alert>
       )}
 
@@ -299,7 +275,7 @@ const RecipeImportModal = ({
       aria-labelledby="recipe-import-title"
     >
       <Modal.Header closeButton={!committing}>
-        <Modal.Title id="recipe-import-title">Import recipes</Modal.Title>
+        <Modal.Title id="recipe-import-title">Add a recipe</Modal.Title>
       </Modal.Header>
 
       <Modal.Body>
@@ -310,204 +286,97 @@ const RecipeImportModal = ({
               className="mb-2"
               style={{ color: 'var(--mkh-success, #198754)' }}
             />
-            <p className="mb-1 fw-semibold">
+            <p className="mb-0 fw-semibold">
               {plural(result.imported, 'recipe')} added to your library.
             </p>
-            {tab === IMPORT_TABS.pestle && (
-              <p className="text-muted mb-0">
-                They’re tagged <strong>pestle</strong> so you can filter to them.
-              </p>
-            )}
           </div>
         ) : (
-          <Tabs
-            activeKey={tab}
-            onSelect={switchTab}
-            className="mb-3"
-            fill
-            mountOnEnter
-            unmountOnExit
-          >
-            <Tab eventKey={IMPORT_TABS.paste} title="Paste a recipe" disabled={committing}>
-              <p className="text-muted small mb-2">
-                Paste a recipe from ChatGPT, Claude or anywhere else. For the cleanest result, copy
-                the format below and send it to the assistant with your request — or after it, as
-                “rewrite that recipe in this format”.
-              </p>
+          <>
+            <p className="text-muted small mb-2">
+              Paste a link or the recipe’s text, describe a dish, or attach photos, PDFs and files.
+              Claude reads it and you check it before it’s saved.
+            </p>
+            <Form.Group controlId="recipe-add-text" className="mb-2">
+              <Form.Label className="visually-hidden">Recipe link or text</Form.Label>
+              <Form.Control
+                as="textarea"
+                rows={6}
+                placeholder="https://…  or paste the recipe  or “grandma’s chili”"
+                value={text}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  edited();
+                }}
+                disabled={busy}
+              />
+            </Form.Group>
 
-              <div className="d-flex gap-2 flex-wrap mb-2">
+            {files.length > 0 && (
+              <div className="d-flex flex-wrap gap-2 mb-2">
+                {files.map((f, i) => (
+                  <span
+                    key={`${f.name}-${i}`}
+                    className="badge text-bg-light border d-inline-flex align-items-center gap-1 py-2"
+                  >
+                    {f.name}
+                    <button
+                      type="button"
+                      className="btn-close ms-1"
+                      style={{ fontSize: '0.6rem' }}
+                      aria-label={`Remove ${f.name}`}
+                      disabled={busy}
+                      onClick={() => {
+                        edited();
+                        setFiles((prev) => prev.filter((_, j) => j !== i));
+                      }}
+                    />
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="d-flex flex-wrap gap-2 mb-3">
+              <Button
+                variant="outline-secondary"
+                className="d-flex align-items-center gap-2"
+                onClick={() => fileRef.current?.click()}
+                disabled={busy}
+              >
+                <Paperclip size={16} /> Photos or files
+              </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                hidden
+                aria-label="Photos or files"
+                accept="image/*,.pdf,.txt,.md,.markdown,.zip,application/pdf,text/plain,text/markdown,application/zip"
+                onChange={addFiles}
+              />
+              {onManual && (
                 <Button
                   variant="outline-secondary"
-                  size="sm"
-                  className="d-flex align-items-center gap-1"
-                  onClick={handleCopyFormat}
+                  className="d-flex align-items-center gap-2"
+                  onClick={onManual}
+                  disabled={busy}
                 >
-                  {copied ? <Check size={14} /> : <Copy size={14} />}
-                  {copied ? 'Format copied' : 'Copy format for ChatGPT / Claude'}
+                  <PencilLine size={16} /> Type it in myself
                 </Button>
-              </div>
-
-              <details className="small mb-3">
-                <summary>Show the format</summary>
-                <pre
-                  className="mt-2 mb-0 p-2"
-                  style={{
-                    whiteSpace: 'pre-wrap',
-                    background: 'var(--mkh-bg-subtle, #f6f6f6)',
-                    borderRadius: 'var(--mkh-radius-md, 6px)',
-                    fontSize: '0.8rem',
-                  }}
-                >
-                  {RECIPE_FORMAT_PROMPT}
-                </pre>
-              </details>
-
-              <Form.Group controlId="recipe-import-text" className="mb-2">
-                <Form.Label className="visually-hidden">Recipe text</Form.Label>
-                <Form.Control
-                  as="textarea"
-                  rows={8}
-                  placeholder={
-                    '# Recipe name\n\n## Ingredients\n* 1 cup rice\n\n## Instructions\n1. Cook the rice.'
-                  }
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                    if (plan || error) reset();
-                  }}
-                  disabled={committing}
-                />
-              </Form.Group>
-
-              <div className="d-flex justify-content-end mb-3">
-                <Button
-                  variant="outline-primary"
-                  size="sm"
-                  onClick={() => prepareText(text)}
-                  disabled={!text.trim() || committing}
-                >
-                  Preview
-                </Button>
-              </div>
-
-              {error && <Alert variant="danger">{error}</Alert>}
-              {summary}
-            </Tab>
-
-            <Tab eventKey={IMPORT_TABS.link} title="From a link" disabled={committing}>
-              <p className="text-muted small mb-2">
-                Paste the address of a recipe page. Its photo comes along as the cover.
-              </p>
-              <Form onSubmit={readLink} className="d-flex gap-2 mb-3">
-                <Form.Control
-                  type="url"
-                  inputMode="url"
-                  aria-label="Recipe page address"
-                  placeholder="https://…"
-                  value={link}
-                  onChange={(e) => setLink(e.target.value)}
-                  disabled={reading || committing}
-                />
-                <Button
-                  type="submit"
-                  variant="outline-primary"
-                  disabled={!link.trim() || reading || committing}
-                >
-                  {reading ? <Spinner size="sm" /> : 'Read'}
-                </Button>
-              </Form>
-              {(linkProblem || error) && <Alert variant="warning">{linkProblem || error}</Alert>}
-              {!plan && (
-                <>
-                  <p className="text-muted small mb-1">
-                    Instagram or Facebook reel? Share it to KitchenHub from the share sheet, or give
-                    it a screenshot or its caption. The video is never downloaded.
-                  </p>
-                  <Form onSubmit={readCaption} className="mb-2">
-                    <Form.Control
-                      as="textarea"
-                      rows={3}
-                      aria-label="Caption text"
-                      placeholder="Paste the caption here…"
-                      value={caption}
-                      onChange={(e) => setCaption(e.target.value)}
-                      disabled={reading || committing}
-                      className="mb-2"
-                    />
-                    <div className="d-flex flex-wrap gap-2">
-                      <Button
-                        type="button"
-                        variant="outline-primary"
-                        size="sm"
-                        onClick={readCopiedCaption}
-                        disabled={reading || committing}
-                      >
-                        Paste copied caption
-                      </Button>
-                      <Button
-                        type="submit"
-                        variant="outline-primary"
-                        size="sm"
-                        disabled={caption.trim().length < 40 || reading || committing}
-                      >
-                        Read caption
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline-secondary"
-                        size="sm"
-                        onClick={() => shotRef.current?.click()}
-                        disabled={reading || committing}
-                      >
-                        Read a screenshot
-                      </Button>
-                      <input
-                        ref={shotRef}
-                        type="file"
-                        accept="image/*"
-                        hidden
-                        aria-label="Screenshot of a recipe"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          e.target.value = '';
-                          if (file) readScreenshot(file);
-                        }}
-                      />
-                    </div>
-                  </Form>
-                </>
               )}
-              {summary}
-            </Tab>
+              <Button
+                variant="primary"
+                className="d-flex align-items-center gap-2 ms-auto"
+                onClick={readIt}
+                disabled={!canRead}
+              >
+                {reading || preparing ? <Spinner size="sm" /> : <Sparkles size={16} />}
+                {reading || preparing ? 'Reading…' : 'Read it'}
+              </Button>
+            </div>
 
-            <Tab eventKey={IMPORT_TABS.pestle} title="Pestle export" disabled={committing}>
-              <p className="text-muted">
-                In Pestle, use <strong>Export all</strong> and choose the .zip it gives you. You can
-                also pick individual .md recipe files.
-              </p>
-
-              <Form.Group controlId="pestle-import-file" className="mb-3">
-                <Form.Label className="visually-hidden">Pestle export</Form.Label>
-                <Form.Control
-                  ref={inputRef}
-                  type="file"
-                  accept=".zip,.md,.markdown,application/zip,text/markdown"
-                  multiple
-                  onChange={handleFiles}
-                  disabled={preparing || committing}
-                />
-              </Form.Group>
-
-              {preparing && (
-                <div className="d-flex align-items-center gap-2 text-muted">
-                  <Spinner size="sm" /> Reading recipes…
-                </div>
-              )}
-
-              {error && <Alert variant="danger">{error}</Alert>}
-              {summary}
-            </Tab>
-          </Tabs>
+            {(problem || error) && <Alert variant="warning">{problem || error}</Alert>}
+            {summary}
+          </>
         )}
       </Modal.Body>
 
@@ -541,7 +410,7 @@ const RecipeImportModal = ({
               disabled={!readyCount || preparing || committing}
             >
               {committing ? <Spinner size="sm" /> : <Upload size={16} />}
-              {committing ? 'Importing…' : `Import ${readyCount || ''}`.trim()}
+              {committing ? 'Adding…' : `Add ${readyCount || ''}`.trim()}
             </Button>
           </>
         )}

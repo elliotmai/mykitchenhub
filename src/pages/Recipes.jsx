@@ -114,7 +114,10 @@ const Recipes = () => {
   const closeRecipe = () => setSearchParams({});
 
   // ── Create / edit ────────────────────────────────────────────────────────
-  const openAdd = () => {
+  // The one Add button opens the Claude-read sheet; "Type it in myself" goes on to the form.
+  const openAdd = () => setShowImport(true);
+  const openManual = () => {
+    closeImport();
     setEditRecipe(null);
     setShowRecipeModal(true);
   };
@@ -244,7 +247,6 @@ const Recipes = () => {
           onDelete={setDeleteTarget}
           onCook={handleCook}
           onOpenSync={() => setShowSync(true)}
-          onOpenImport={() => setShowImport(true)}
           currentUid={currentUid}
           groupDishes={dishActions.group}
           onOpenDish={openDish}
@@ -270,6 +272,7 @@ const Recipes = () => {
         initialText={sharedText}
         initialLink={sharedLink}
         initialImage={sharedImage}
+        onManual={openManual}
         onOpenRecipe={(id) => setSearchParams({ [RECIPE_PARAM]: id })}
         onImported={handleImported}
       />
