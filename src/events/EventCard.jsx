@@ -6,10 +6,11 @@
 
 import React, { useId, useMemo, useState } from 'react';
 import { Badge, Button, Card, Form, InputGroup } from 'react-bootstrap';
-import { CalendarDays, Clock, Plus, ShoppingCart, Trash2, Users, X } from 'lucide-react';
+import { CalendarDays, Clock, Plus, Printer, ShoppingCart, Trash2, Users, X } from 'lucide-react';
 
 import { recipeLabel } from '../components/MealPlan/ScheduleMealModal';
 import CookingTimeline from '../components/MealPlan/CookingTimeline';
+import PrintCards from './PrintCards';
 import ShareControls from '../sharing/ShareControls';
 import {
   EVENT_STATUSES,
@@ -194,6 +195,8 @@ const EventCard = ({
   const [editing, setEditing] = useState(false);
   // The day whose cooking timeline is open.
   const [timelineDayId, setTimelineDayId] = useState(null);
+  // The day whose menu and place cards are being printed.
+  const [printDayId, setPrintDayId] = useState(null);
   const [name, setName] = useState(event.name);
   const [guests, setGuests] = useState(event.guests || '');
   const [notes, setNotes] = useState(event.notes || '');
@@ -419,6 +422,30 @@ const EventCard = ({
                 >
                   <ShoppingCart size={14} aria-hidden="true" /> Add {day.name} to the shopping list
                 </Button>
+              )}
+
+              {(menu.length > 0 || event.guests) && (
+                <>
+                  <Button
+                    size="sm"
+                    variant="outline-secondary"
+                    className="align-self-start d-flex align-items-center gap-1"
+                    onClick={() => setPrintDayId(day.id)}
+                  >
+                    <Printer size={14} aria-hidden="true" /> Print menu and place cards
+                  </Button>
+                  {printDayId === day.id && (
+                    <PrintCards
+                      show
+                      onHide={() => setPrintDayId(null)}
+                      event={event}
+                      day={day}
+                      menu={menu}
+                      canEdit={canEdit}
+                      onSave={save}
+                    />
+                  )}
+                </>
               )}
 
               {/* A timeline counts back from a serving time on a day, so an

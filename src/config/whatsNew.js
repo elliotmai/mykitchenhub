@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.22',
+    date: 'December 2026',
+    items: [
+      'Print place cards and a menu right from an event. Each dish gets a little tent card with what it contains, ready to fold, three across on landscape paper. Edit the cards, add your own, and ask for a theme like "spooky Halloween" to get colors and fun dish names.',
+    ],
+  },
+  {
     version: '2026.12.15.2',
     date: 'December 2026',
     items: [

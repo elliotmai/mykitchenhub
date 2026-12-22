@@ -1,0 +1,161 @@
+/* Tent place cards and menus (PrintCards.jsx). Sizes are real inches so the
+   printout matches the preview; the preview just scales the page down. */
+
+.pc-page {
+  width: 11in;
+  height: 8.5in;
+  padding: 0.4in 0.45in;
+  display: grid;
+  grid-template-columns: repeat(3, 3.3in);
+  grid-template-rows: repeat(2, 3.25in);
+  gap: 0.1in 0.1in;
+  justify-content: center;
+  align-content: start;
+  background: #fff;
+  break-after: page;
+}
+
+.pc-tent {
+  width: 3.3in;
+  height: 3.25in;
+  display: grid;
+  grid-template-rows: 1.45in 1.45in 0.35in;
+  border: 1px dashed #9aa39d;
+  color: var(--pc-ink);
+}
+
+.pc-face {
+  background: var(--pc-bg);
+  border: 0.06in solid var(--pc-accent);
+  margin: 0.04in;
+  padding: 0.08in 0.18in;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  overflow: hidden;
+  font-family: var(--pc-font);
+}
+
+.pc-back {
+  transform: rotate(180deg);
+}
+
+.pc-title {
+  color: var(--pc-accent);
+  font-weight: 700;
+  font-size: 0.27in;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.pc-title.is-long {
+  font-size: 0.2in;
+}
+
+.pc-desc {
+  margin-top: 0.05in;
+  font-size: 0.135in;
+  line-height: 1.25;
+}
+
+.pc-contains {
+  margin-top: 0.05in;
+  font-size: 0.11in;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--pc-accent);
+}
+
+.pc-tab {
+  border-top: 1px dashed #9aa39d;
+  background: repeating-linear-gradient(135deg, #f1f1ee 0 4px, #fff 4px 8px);
+  font:
+    600 0.09in/0.35in system-ui,
+    sans-serif;
+  text-align: center;
+  color: #6b756f;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.pc-fold {
+  position: relative;
+}
+
+/* The menu is one portrait page. */
+.pc-menu {
+  width: 8.5in;
+  height: 11in;
+  padding: 0.9in 1in;
+  background: var(--pc-bg);
+  color: var(--pc-ink);
+  font-family: var(--pc-font);
+  border: 0.12in double var(--pc-accent);
+  text-align: center;
+  box-sizing: border-box;
+  break-after: page;
+}
+
+.pc-menu h1 {
+  color: var(--pc-accent);
+  font-size: 0.55in;
+  margin: 0 0 0.05in;
+}
+
+.pc-menu .pc-date {
+  font-size: 0.17in;
+  margin-bottom: 0.5in;
+}
+
+.pc-menu .pc-item {
+  font-size: 0.26in;
+  font-weight: 700;
+  margin-top: 0.22in;
+}
+
+.pc-menu .pc-item-desc {
+  font-size: 0.15in;
+}
+
+/* On screen: the preview scales the page down; the real print copy is hidden. */
+.pc-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+  max-height: 60vh;
+  overflow: auto;
+  background: #e8e6df;
+  padding: 12px;
+  border-radius: var(--mkh-radius-md, 8px);
+}
+
+.pc-preview-frame {
+  box-shadow:
+    0 1px 2px #0002,
+    0 6px 16px #0002;
+  background: #fff;
+}
+
+.pc-print-root {
+  display: none;
+}
+
+@media print {
+  body.mkh-printing > *:not(.pc-print-root) {
+    display: none !important;
+  }
+
+  body.mkh-printing .pc-print-root {
+    display: block;
+  }
+
+  body.mkh-printing {
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
