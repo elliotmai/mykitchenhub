@@ -16,6 +16,8 @@ import { shoppingLines, sortEvents } from '../events/eventLogic';
 import ConfirmModal from '../components/Common/ConfirmModal';
 import { useToast } from '../components/Common';
 import { useKitchen } from '../components/Auth/HouseholdGate';
+import PlanSwitch from '../components/Layout/PlanSwitch';
+import './Events.css';
 
 const todayKey = () => {
   const d = new Date();
@@ -38,6 +40,8 @@ const Events = () => {
   const [date, setDate] = useState('');
   const [guests, setGuests] = useState('');
   const [adding, setAdding] = useState(false);
+  // Phones keep the form folded away until asked for, so the events come first.
+  const [formOpen, setFormOpen] = useState(false);
   const [showPast, setShowPast] = useState(false);
   const [deleting, setDeleting] = useState(null);
 
@@ -58,6 +62,7 @@ const Events = () => {
       setName('');
       setDate('');
       setGuests('');
+      setFormOpen(false);
     }
   };
 
@@ -96,19 +101,44 @@ const Events = () => {
 
   return (
     <div className="events-page d-flex flex-column gap-3">
-      <div>
-        <h1 className="h3 mb-0">Events</h1>
-        <small className="text-muted">
-          {active
-            ? `Planning with ${active.household}${canEdit ? '' : ' (view only)'}.`
-            : 'Plan the menu for a holiday or a get-together, then shop for it in one go.'}
-        </small>
+      <PlanSwitch />
+      <div className="d-flex align-items-start justify-content-between gap-2">
+        <div>
+          <h1 className="h3 mb-0">Events</h1>
+          <small className="text-muted">
+            {active
+              ? `Planning with ${active.household}${canEdit ? '' : ' (view only)'}.`
+              : 'Plan the menu for a holiday or a get-together, then shop for it in one go.'}
+          </small>
+        </div>
+        {canCreate && (
+          <Button
+            className="events-page__new d-md-none d-flex align-items-center gap-1 flex-shrink-0"
+            variant={formOpen ? 'outline-secondary' : 'primary'}
+            aria-expanded={formOpen}
+            aria-controls="new-event-form"
+            onClick={() => setFormOpen((o) => !o)}
+          >
+            {formOpen ? (
+              'Cancel'
+            ) : (
+              <>
+                <Plus size={16} aria-hidden="true" /> New event
+              </>
+            )}
+          </Button>
+        )}
       </div>
 
       {error && <Alert variant="danger">{error}</Alert>}
 
       {canCreate && (
-        <Form onSubmit={submit} aria-label="New event">
+        <Form
+          id="new-event-form"
+          className={formOpen ? '' : 'd-none d-md-block'}
+          onSubmit={submit}
+          aria-label="New event"
+        >
           <Row className="g-2 align-items-end">
             <Col xs={12} md={4}>
               <Form.Label htmlFor="event-name" className="small mb-1">
@@ -145,7 +175,7 @@ const Events = () => {
             <Col xs={12} md={2}>
               <Button
                 type="submit"
-                className="w-100 d-flex align-items-center justify-content-center gap-1"
+                className="events-page__submit w-100 d-flex align-items-center justify-content-center gap-1"
                 disabled={!name.trim() || adding}
               >
                 <Plus size={16} aria-hidden="true" /> Add event
@@ -162,7 +192,7 @@ const Events = () => {
       ) : upcoming.length === 0 && past.length === 0 ? (
         <div className="text-center text-muted py-5">
           <CalendarHeart size={48} className="mb-2 opacity-50" aria-hidden="true" />
-          <p className="mb-0">No events yet. Add one above to start its menu.</p>
+          <p className="mb-0">No events yet. Add one to start its menu.</p>
         </div>
       ) : (
         <>
