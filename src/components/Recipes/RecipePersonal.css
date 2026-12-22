@@ -217,4 +217,6 @@
 }
 
 /* The whole card opens the recipe. */
-.recipe-card { cursor: pointer; }
+.recipe-card {
+  cursor: pointer;
+}

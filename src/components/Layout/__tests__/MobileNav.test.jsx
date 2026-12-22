@@ -43,6 +43,14 @@ describe('MobileNav', () => {
     );
   });
 
+  it('lights the Plan tab on Events, which shares it', () => {
+    renderNav({}, { route: '/events' });
+
+    expect(within(bar()).getByRole('link', { name: 'Plan' })).toHaveClass(
+      'mobile-nav__link--active'
+    );
+  });
+
   it('stays at five tabs — a sixth cannot hold 44px on a 360px screen', () => {
     // The bar is the one place where the touch-target floor is a layout
     // constraint rather than a style, so it is asserted rather than commented.
