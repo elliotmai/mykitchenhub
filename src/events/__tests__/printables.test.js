@@ -40,6 +40,8 @@ describe('cards', () => {
     const cards = cardsFor('both', { guests: 'Sue', menu }, id);
     expect(cards.map((c) => c.title)).toEqual(['Pie', 'Mystery dish', 'Sue']);
     expect(cards[0]).toMatchObject({ description: 'Classic.', contains: 'eggs' });
+    expect(cards[0].unchecked).toBeUndefined();
+    expect(cards[1]).toMatchObject({ contains: '', unchecked: true });
     expect(cardsFor('guests', { guests: 'Sue', menu }, id)).toHaveLength(1);
     expect(cardsFor('dishes', { guests: 'Sue', menu }, id)).toHaveLength(2);
   });

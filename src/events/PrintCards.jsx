@@ -269,6 +269,11 @@ const PrintCards = ({ show, onHide, event, day, menu, canEdit, onSave }) => {
                       disabled={!canEdit}
                       onChange={(e) => change(c.id, { description: e.target.value.slice(0, 200) })}
                     />
+                    {c.unchecked && !c.contains && (
+                      <span className="text-warning-emphasis small" role="note">
+                        No ingredients on file, so no Contains line. Check for allergens.
+                      </span>
+                    )}
                     <Form.Control
                       size="sm"
                       value={c.contains}
@@ -310,7 +315,8 @@ const PrintCards = ({ show, onHide, event, day, menu, canEdit, onSave }) => {
             </div>
             <p className="text-muted mt-2 mb-0" style={{ fontSize: 'var(--mkh-font-size-tiny)' }}>
               Cut out each strip and fold on the dashed line so the back reads from the other side.
-              Glue the tab inside to make a tent.
+              Glue the tab inside to make a tent. Contains lines are guessed from ingredient names,
+              so check them before guests rely on them.
             </p>
           </div>
         </div>

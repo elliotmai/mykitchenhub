@@ -70,8 +70,13 @@ let counter = 0;
 const newId = () => `c${Date.now().toString(36)}${(counter++).toString(36)}`;
 
 /** One blank-able card. */
-export const makeCard = ({ title = '', description = '', contains = '' } = {}, makeId = newId) => ({
+export const makeCard = (
+  { title = '', description = '', contains = '', unchecked = false } = {},
+  makeId = newId
+) => ({
   id: makeId(),
+  // True when there were no ingredients to read, so a blank Contains line means "not checked".
+  ...(unchecked ? { unchecked: true } : {}),
   title: String(title).trim().slice(0, 80),
   description: String(description).trim().slice(0, 200),
   contains: String(contains).trim().slice(0, 100),
@@ -85,6 +90,7 @@ export const dishCards = (menu = [], makeId = newId) =>
         title: label,
         description: recipe?.description || '',
         contains: containsOf(recipe),
+        unchecked: !(recipe?.ingredients || []).length,
       },
       makeId
     )
