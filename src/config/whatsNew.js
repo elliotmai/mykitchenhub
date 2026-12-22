@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.22.2',
+    date: 'December 2026',
+    items: [
+      'Print tent cards and a menu for any event day: open the event on the Events page and tap Print tents and menu. Describe a theme and AI makes the look and fun dish names, or start from Halloween, Harvest, Game day or Christmas. Cards print three to a page, ready to cut, fold and stand up.',
+    ],
+  },
+  {
     version: '2026.12.22',
     date: 'December 2026',
     items: [

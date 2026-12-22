@@ -1,0 +1,644 @@
+/* Event tents and menus (PrintSheets.jsx, PrintPanel.jsx). On the paper every
+   length is a multiple of --in, one printed inch. */
+
+/* ---- The panel ---- */
+.ep-panel-grid {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: var(--mkh-spacing-lg, 24px);
+  align-items: start;
+}
+
+.ep-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.ep-controls .form-label {
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.ep-looks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ep-look {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 6px 8px;
+  text-align: left;
+  font-weight: 600;
+  font-size: var(--mkh-font-size-small);
+  color: var(--mkh-text-primary);
+  background: var(--mkh-bg-card);
+  border: 1px solid var(--mkh-border-strong);
+  border-radius: var(--mkh-radius-sm);
+}
+
+.ep-look > span:first-child {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 5px;
+  border: 1px solid var(--mkh-border);
+}
+
+.ep-look svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ep-look[aria-pressed='true'] {
+  border-color: var(--mkh-primary);
+  box-shadow: 0 0 0 2px var(--mkh-primary);
+}
+
+.ep-look:focus-visible,
+.ep-card summary:focus-visible {
+  outline: 3px solid var(--mkh-primary);
+  outline-offset: 2px;
+}
+
+.ep-card {
+  border-bottom: 1px solid var(--mkh-border);
+}
+
+.ep-card summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 600;
+  font-size: var(--mkh-font-size-small);
+  cursor: pointer;
+}
+
+.ep-card summary::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px;
+  border: solid var(--mkh-text-muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.ep-card[open] summary::after {
+  transform: rotate(-135deg);
+}
+
+.ep-card summary > span:first-child {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ep-card.is-off summary > span:first-child {
+  color: var(--mkh-text-muted);
+  text-decoration: line-through;
+}
+
+.ep-check {
+  color: var(--mkh-danger-text);
+  white-space: nowrap;
+}
+
+.ep-fields {
+  display: grid;
+  gap: 8px;
+  padding: 2px 2px 14px;
+}
+
+.ep-fields .form-label {
+  font-size: var(--mkh-font-size-tiny);
+  margin-bottom: 2px;
+}
+
+.ep-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.ep-toolbar button {
+  min-height: 44px;
+}
+
+.ep-view {
+  padding: 8px 14px;
+  font-weight: 600;
+  color: var(--mkh-text-secondary);
+  background: none;
+  border: 0;
+  border-radius: var(--mkh-radius-sm);
+}
+
+.ep-view[aria-pressed='true'] {
+  color: var(--mkh-primary);
+  background: var(--mkh-primary-soft);
+}
+
+.ep-desk {
+  padding: 20px;
+  background: var(--mkh-secondary-active);
+  border-radius: var(--mkh-radius-md);
+}
+
+.ep-hint {
+  margin: 10px 0 0;
+  max-width: 75ch;
+  color: var(--mkh-text-secondary);
+  font-size: var(--mkh-font-size-small);
+}
+
+@media (max-width: 991px) {
+  .ep-panel-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ep-preview {
+    order: -1;
+  }
+
+  .ep-desk {
+    padding: 10px;
+  }
+}
+
+/* ---- The paper ---- */
+.ep-sheets {
+  display: grid;
+  gap: 20px;
+  justify-items: center;
+}
+
+.ep-sheets *,
+.ep-sheets *::before,
+.ep-sheets *::after {
+  box-sizing: border-box;
+}
+
+.ep-paper {
+  width: 100%;
+  container-type: inline-size;
+  background: #fff;
+  box-shadow:
+    0 1px 2px rgb(60 56 40 / 0.3),
+    0 10px 24px rgb(60 56 40 / 0.22);
+}
+
+.ep-landscape {
+  --wide: 11;
+  aspect-ratio: 11 / 8.5;
+}
+
+.ep-portrait {
+  --wide: 8.5;
+  aspect-ratio: 8.5 / 11;
+  max-width: 620px;
+}
+
+.ep-page,
+.ep-scene {
+  --in: calc(100cqw / var(--wide));
+  position: relative;
+}
+
+.ep-page {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.ep-row {
+  display: flex;
+  gap: calc(0.1 * var(--in));
+  padding: calc(1.3 * var(--in)) 0 0 calc(0.3 * var(--in));
+}
+
+.ep-tent {
+  flex: none;
+  width: calc(3.4 * var(--in));
+}
+
+.ep-face {
+  position: relative;
+  width: calc(3.4 * var(--in));
+  height: calc(1.9 * var(--in));
+  overflow: hidden;
+  background: var(--b);
+  color: var(--t);
+  font-family: var(--bf);
+  font-weight: 500;
+  text-align: center;
+}
+
+.ep-back {
+  transform: rotate(180deg);
+}
+
+.ep-motif {
+  position: absolute;
+  display: block;
+}
+
+.ep-line {
+  position: absolute;
+  inset: calc(0.07 * var(--in));
+  border: calc(0.022 * var(--in)) solid var(--f);
+}
+
+.ep-line.ep-inner {
+  inset: calc(0.12 * var(--in));
+  border-width: calc(0.009 * var(--in));
+}
+
+.ep-band {
+  --q: calc(0.13 * var(--in));
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(2 * var(--q));
+  background: color-mix(in srgb, var(--s) 12%, #fff);
+}
+
+.ep-strip-gingham .ep-band {
+  --tint: color-mix(in srgb, var(--s) 65%, transparent);
+  background:
+    repeating-linear-gradient(90deg, var(--tint) 0 var(--q), transparent 0 calc(2 * var(--q))),
+    repeating-linear-gradient(0deg, var(--tint) 0 var(--q), transparent 0 calc(2 * var(--q))),
+    color-mix(in srgb, var(--s) 10%, #fff);
+}
+
+.ep-strip-stripes .ep-band {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--s) 0 var(--q),
+    color-mix(in srgb, var(--s) 10%, #fff) 0 calc(2 * var(--q))
+  );
+}
+
+.ep-strip-gingham .ep-line,
+.ep-strip-stripes .ep-line {
+  bottom: calc(0.33 * var(--in));
+}
+
+.ep-strip-gingham .ep-line.ep-inner,
+.ep-strip-stripes .ep-line.ep-inner {
+  bottom: calc(0.38 * var(--in));
+}
+
+.ep-text {
+  position: absolute;
+  inset: calc(0.17 * var(--in)) calc(0.6 * var(--in));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+}
+
+.ep-strip-gingham .ep-text,
+.ep-strip-stripes .ep-text {
+  bottom: calc(0.42 * var(--in));
+}
+
+.ep-course {
+  flex: none;
+  color: var(--a);
+  font-weight: 600;
+  font-size: calc(0.115 * var(--small, 1) * var(--in));
+  line-height: 1.25;
+}
+
+.ep-name {
+  flex: none;
+  max-width: 100%;
+  color: var(--h);
+  font-family: var(--df);
+  font-weight: var(--dw);
+  font-size: calc(var(--fs, 0.3) * var(--in));
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.ep-divider {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: calc(0.05 * var(--in));
+  width: 60%;
+  margin: calc(0.045 * var(--in)) 0;
+  color: var(--f);
+}
+
+.ep-divider::before,
+.ep-divider::after {
+  content: '';
+  flex: 1;
+  height: max(1px, calc(0.01 * var(--in)));
+  background: currentColor;
+}
+
+.ep-divider svg {
+  width: calc(0.11 * var(--in));
+  height: calc(0.11 * var(--in));
+}
+
+.ep-about,
+.ep-contains {
+  flex: none;
+  max-width: 100%;
+  font-size: calc(0.135 * var(--small, 1) * var(--in));
+  line-height: 1.22;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.ep-contains {
+  margin-top: calc(0.03 * var(--in));
+  font-weight: 600;
+}
+
+/* Room for the corner decorations. */
+.ep-frame .ep-contains,
+.ep-frame .ep-about {
+  max-width: calc(100% - 0.2 * var(--in));
+}
+
+/* Jersey */
+.ep-jersey .ep-text {
+  inset: calc(0.16 * var(--in)) calc(0.3 * var(--in)) calc(0.12 * var(--in));
+  justify-content: space-between;
+}
+
+.ep-collar {
+  position: absolute;
+  top: calc(-0.12 * var(--in));
+  left: 50%;
+  width: calc(0.7 * var(--in));
+  height: calc(0.2 * var(--in));
+  background: var(--f);
+  border-radius: 50%;
+  transform: translateX(-50%);
+}
+
+.ep-stripe {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(0.2 * var(--in));
+  background: linear-gradient(90deg, var(--f) 0 35%, #fff 35% 65%, var(--f) 65%);
+}
+
+.ep-stripe.ep-right {
+  right: 0;
+  left: auto;
+}
+
+.ep-number {
+  flex: none;
+  color: #fff;
+  font-family: var(--df);
+  font-weight: var(--dw);
+  font-size: calc(0.62 * var(--in));
+  line-height: 1.1;
+  -webkit-text-stroke: calc(0.035 * var(--in)) var(--f);
+  paint-order: stroke;
+}
+
+.ep-panel {
+  flex: none;
+  width: 100%;
+  padding: calc(0.04 * var(--in)) calc(0.08 * var(--in));
+  color: #1c1c22;
+  background: #fff;
+  border-radius: calc(0.05 * var(--in));
+}
+
+/* Where to fold and glue */
+.ep-fold {
+  height: 0;
+  border-top: max(1px, calc(0.01 * var(--in))) dashed #8a8a8a;
+}
+
+.ep-base,
+.ep-tab {
+  display: grid;
+  place-items: center;
+  color: #666;
+  font: 400 calc(0.1 * var(--in)) / 1 var(--mkh-font-family, sans-serif);
+  border: max(1px, calc(0.008 * var(--in))) solid #b5b5b5;
+}
+
+.ep-base {
+  height: calc(1.25 * var(--in));
+  border-top-style: dashed;
+}
+
+.ep-tab {
+  height: calc(0.42 * var(--in));
+  margin: 0 calc(0.35 * var(--in));
+  border-top: 0;
+}
+
+/* Standing on a table */
+.ep-table {
+  --wide: 11;
+  overflow: hidden;
+  border-radius: 6px;
+  background: linear-gradient(#b9c4bb 0 46%, #8a6246 46%, #6d4a33);
+  box-shadow: none;
+}
+
+.ep-scene {
+  display: flex;
+  justify-content: center;
+  gap: calc(0.2 * var(--in));
+  padding: calc(0.7 * var(--in)) 0 calc(0.8 * var(--in));
+  perspective: calc(16 * var(--in));
+}
+
+.ep-standing {
+  position: relative;
+  transform-style: preserve-3d;
+}
+
+.ep-standing .ep-face {
+  transform: rotateX(22deg);
+  transform-origin: bottom;
+}
+
+.ep-standing::after {
+  content: '';
+  position: absolute;
+  right: -4%;
+  bottom: calc(-0.12 * var(--in));
+  left: 2%;
+  z-index: -1;
+  height: calc(0.2 * var(--in));
+  background: rgb(42 25 14 / 0.6);
+  filter: blur(calc(0.06 * var(--in)));
+}
+
+/* Menu */
+.ep-menu {
+  position: absolute;
+  inset: 0;
+  color: var(--t);
+  background: var(--b);
+  font-family: var(--bf);
+  text-align: center;
+}
+
+.ep-menu > .ep-line {
+  inset: calc(0.2 * var(--in));
+  border-width: calc(0.04 * var(--in));
+}
+
+.ep-menu > .ep-line.ep-inner {
+  inset: calc(0.3 * var(--in));
+  border-width: calc(0.015 * var(--in));
+}
+
+.ep-menu > .ep-band {
+  --q: calc(0.28 * var(--in));
+}
+
+.ep-menu.ep-strip-gingham > .ep-line,
+.ep-menu.ep-strip-stripes > .ep-line {
+  bottom: calc(0.7 * var(--in));
+}
+
+.ep-menu.ep-strip-gingham > .ep-line.ep-inner,
+.ep-menu.ep-strip-stripes > .ep-line.ep-inner {
+  bottom: calc(0.8 * var(--in));
+}
+
+.ep-list {
+  position: absolute;
+  inset: calc(0.8 * var(--in)) calc(1.6 * var(--in)) calc(1 * var(--in));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: safe center;
+}
+
+.ep-list > * {
+  flex: none;
+  max-width: 100%;
+}
+
+.ep-heading,
+.ep-group-name {
+  font-family: var(--df);
+  font-weight: var(--dw);
+  line-height: 1.12;
+  text-wrap: balance;
+}
+
+.ep-heading {
+  color: var(--h);
+  font-size: calc(0.8 * var(--scale, 1) * var(--in));
+}
+
+.ep-list .ep-divider {
+  width: calc(2.8 * var(--in));
+  margin: calc(0.14 * var(--scale, 1) * var(--in)) 0;
+}
+
+.ep-list .ep-divider svg {
+  width: calc(0.18 * var(--in));
+  height: calc(0.18 * var(--in));
+}
+
+.ep-group {
+  margin-bottom: calc(0.14 * var(--scale, 1) * var(--in));
+}
+
+.ep-group-name {
+  color: var(--a);
+  font-size: calc(0.4 * var(--scale, 1) * var(--in));
+}
+
+.ep-item {
+  font-size: calc(0.27 * var(--scale, 1) * var(--in));
+  font-weight: 500;
+  line-height: 1.38;
+}
+
+/* ---- The copy that prints: real inches, laid out off screen to be measured ---- */
+.ep-print {
+  position: fixed;
+  top: 0;
+  left: -30000px;
+  display: block;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.ep-print .ep-paper {
+  max-width: none;
+  aspect-ratio: auto;
+  box-shadow: none;
+}
+
+.ep-print .ep-page {
+  --in: 1in;
+}
+
+.ep-print .ep-landscape {
+  width: 11in;
+  height: 8.48in;
+}
+
+.ep-print .ep-portrait {
+  width: 8.5in;
+  height: 10.98in;
+}
+
+@media print {
+  body.ep-printing {
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  body.ep-printing > *:not(.ep-print) {
+    display: none !important;
+  }
+
+  body.ep-printing .ep-print {
+    position: static;
+    visibility: visible;
+  }
+
+  .ep-print,
+  .ep-print * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .ep-print .ep-paper {
+    break-after: page;
+    break-inside: avoid;
+  }
+
+  .ep-print .ep-paper:last-child {
+    break-after: auto;
+  }
+}
