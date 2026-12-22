@@ -6,6 +6,8 @@
  *        A pasted caption, read by Claude.
  *   POST /api/recipeFromImage { image, mediaType } → { recipe | null, warnings }
  *        A screenshot of a reel or post, read by Claude. Not stored.
+ *   POST /api/recipeFromAnything { text, images[], pdfs[], sourceUrl } → { recipe | null, warnings }
+ *        The one Add button: typed text, photos and PDFs read together by Claude.
  *   POST /api/recipeCover    { recipeId, imageUrl, household }
  *        → { imageUrl }  The photo copied into Storage at
  *        kitchen/<household>/recipes/<recipeId>/cover.jpg.
@@ -21,6 +23,7 @@ import {
   AiError,
   isLoginWall,
   recipeFromCaption,
+  recipeFromParts,
   recipeFromScreenshot,
   socialOf,
 } from '../lib/recipeAi.mjs';
@@ -183,6 +186,14 @@ const recipeFromText = aiCall(({ data }) =>
     sourceUrl: typeof data.sourceUrl === 'string' ? data.sourceUrl : '',
   })
 );
+const recipeFromAnything = aiCall(({ data }) =>
+  recipeFromParts({
+    text: data.text,
+    sourceUrl: typeof data.sourceUrl === 'string' ? data.sourceUrl : '',
+    images: data.images,
+    pdfs: data.pdfs,
+  })
+);
 const recipeFromImage = aiCall(({ data }) => recipeFromScreenshot(data.image, data.mediaType));
 
 const IMAGE_TYPES = /^image\/(jpeg|png|webp|gif|avif)\b/i;
@@ -253,7 +264,14 @@ async function coverIdeas({ data }) {
   return { ideas };
 }
 
-const HANDLERS = { recipeFromUrl, recipeFromText, recipeFromImage, recipeCover, coverIdeas };
+const HANDLERS = {
+  recipeFromUrl,
+  recipeFromText,
+  recipeFromImage,
+  recipeFromAnything,
+  recipeCover,
+  coverIdeas,
+};
 
 export default async (req) => {
   const name = new URL(req.url).pathname.split('/').pop();
@@ -265,6 +283,7 @@ export const config = {
     '/api/recipeFromUrl',
     '/api/recipeFromText',
     '/api/recipeFromImage',
+    '/api/recipeFromAnything',
     '/api/recipeCover',
     '/api/coverIdeas',
   ],

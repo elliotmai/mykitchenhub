@@ -21,6 +21,13 @@ export const WHATS_NEW = [
     ],
   },
   {
+    version: '2026.12.22.2',
+    date: 'December 2026',
+    items: [
+      '\u{2795} Add recipe is now one button. Paste a link or the recipe text, describe a dish, or attach photos, PDFs and files, and Claude reads it into a recipe for you to check. Prefer to type it yourself? That is a button too.',
+    ],
+  },
+  {
     version: '2026.12.15.2',
     date: 'December 2026',
     items: [
