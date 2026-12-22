@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.22.1',
+    date: 'December 2026',
+    items: [
+      "If you plan events in someone else's kitchen, you now see only Events, Recipes and Shopping, with no waste-alerts bell.",
+    ],
+  },
+  {
     version: '2026.12.15.2',
     date: 'December 2026',
     items: [
