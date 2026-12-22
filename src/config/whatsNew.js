@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.22',
+    date: 'December 2026',
+    items: [
+      'Events are one tap from Plan on your phone: switch between This week and Events at the top. The new event form folds away until you tap New event.',
+    ],
+  },
+  {
     version: '2026.12.15.2',
     date: 'December 2026',
     items: [
