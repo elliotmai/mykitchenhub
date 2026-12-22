@@ -18,6 +18,7 @@ export const WHATS_NEW = [
     date: 'December 2026',
     items: [
       'Events are one tap from Plan on your phone: switch between This week and Events at the top. The new event form folds away until you tap New event.',
+      'Print place cards and a menu right from an event. Each dish gets a little tent card with what it contains, ready to fold, three across on landscape paper. Edit the cards, add your own, and ask for a theme like "spooky Halloween" to get colors and fun dish names.',
     ],
   },
   {
