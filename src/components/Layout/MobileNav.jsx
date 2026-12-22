@@ -13,7 +13,7 @@
 // the sidebar breakpoint.
 
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { Home, Package, BookOpen, CalendarDays, CalendarHeart, ShoppingCart } from 'lucide-react';
 import { useKitchen } from '../Auth/HouseholdGate';
 import './MobileNav.css';
@@ -28,13 +28,15 @@ export const MOBILE_NAV_ITEMS = [
   { path: '/dashboard', icon: Home, label: 'Home' },
   { path: '/inventory', icon: Package, label: 'Inventory' },
   { path: '/recipes', icon: BookOpen, label: 'Recipes' },
-  { path: '/meal-plan', icon: CalendarDays, label: 'Plan' },
+  // Events shares this tab: PlanSwitch at the top of both pages flips between them.
+  { path: '/meal-plan', icon: CalendarDays, label: 'Plan', alsoActive: ['/events'] },
   { path: '/shopping-list', icon: ShoppingCart, label: 'Shopping' },
 ];
 
 /** MobileNav */
 const MobileNav = () => {
   const { active } = useKitchen();
+  const { pathname } = useLocation();
   // A shared kitchen offers the event side of the app only.
   const items = active
     ? [
@@ -50,9 +52,10 @@ const MobileNav = () => {
           <li key={item.path} className="mobile-nav__item">
             <NavLink
               to={item.path}
-              className={({ isActive }) =>
-                `mobile-nav__link ${isActive ? 'mobile-nav__link--active' : ''}`
-              }
+              className={({ isActive }) => {
+                const lit = isActive || (item.alsoActive || []).some((p) => pathname.startsWith(p));
+                return `mobile-nav__link ${lit ? 'mobile-nav__link--active' : ''}`;
+              }}
             >
               <span className="mobile-nav__icon-wrap">
                 <item.icon size={22} strokeWidth={2} aria-hidden="true" />
