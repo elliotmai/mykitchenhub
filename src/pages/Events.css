@@ -1,0 +1,37 @@
+/* Events on a phone: every control is a real tap target and rows never run
+   off the 360px screen. Desktop keeps the compact controls. */
+@media (max-width: 767.98px) {
+  .events-page__new,
+  .events-page__submit {
+    min-height: 44px;
+  }
+
+  .events-page .card .btn,
+  .events-page .card .form-control,
+  .events-page .card .form-select {
+    min-height: 44px;
+  }
+
+  /* Day controls: date and status share a row, "Remove day" sits under them. */
+  .events-page .card section > div.d-flex.flex-wrap.gap-2 > .form-control,
+  .events-page .card section > div.d-flex.flex-wrap.gap-2 > .form-select {
+    flex: 1 1 9rem;
+    width: auto !important;
+  }
+
+  /* Menu lines: dish name on its own row, then who's bringing it and the remove button. */
+  .events-page .card ul > li.d-flex {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .events-page .card ul > li > .flex-grow-1 {
+    flex-basis: 100%;
+  }
+  .events-page .card ul > li > .form-control {
+    flex: 1 1 0;
+    max-width: none !important;
+  }
+  .events-page .card ul > li > .btn-link {
+    min-width: 44px;
+  }
+}

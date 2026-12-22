@@ -104,23 +104,25 @@ const Navbar = ({ alertCount = 0 }) => {
         <div className="app-navbar__right">
           <KitchenSwitcher className="d-none d-sm-block" />
           {/* Notifications */}
-          <button
-            type="button"
-            className="app-navbar__icon-btn"
-            onClick={() => navigate('/waste-alerts')}
-            aria-label={
-              alertCount > 0
-                ? `${alertCount} ${alertCount === 1 ? 'item' : 'items'} going off, see waste alerts`
-                : 'Waste alerts'
-            }
-          >
-            <Bell size={20} />
-            {alertCount > 0 && (
-              <Badge pill bg="danger" className="app-navbar__badge">
-                {alertCount > 9 ? '9+' : alertCount}
-              </Badge>
-            )}
-          </button>
+          {!active && (
+            <button
+              type="button"
+              className="app-navbar__icon-btn"
+              onClick={() => navigate('/waste-alerts')}
+              aria-label={
+                alertCount > 0
+                  ? `${alertCount} ${alertCount === 1 ? 'item' : 'items'} going off, see waste alerts`
+                  : 'Waste alerts'
+              }
+            >
+              <Bell size={20} />
+              {alertCount > 0 && (
+                <Badge pill bg="danger" className="app-navbar__badge">
+                  {alertCount > 9 ? '9+' : alertCount}
+                </Badge>
+              )}
+            </button>
+          )}
 
           {/* User Menu */}
           <Dropdown show={showDropdown} onToggle={(show) => setShowDropdown(show)} align="end">
