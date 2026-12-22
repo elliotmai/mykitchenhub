@@ -215,3 +215,6 @@
     transition: none;
   }
 }
+
+/* The whole card opens the recipe. */
+.recipe-card { cursor: pointer; }

@@ -48,6 +48,9 @@ const RecipeCard = ({ recipe, onView, onEdit, onDelete, onCook, currentUid, onTo
   return (
     <Card
       className="h-100 shadow-sm recipe-card"
+      // The whole card opens the recipe (the View button stays for keyboards);
+      // taps on any button or link inside keep their own job.
+      onClick={(e) => { if (!e.target.closest('button, a, input, select, textarea')) onView?.(recipe); }}
       style={{
         borderRadius: 'var(--mkh-radius-lg)',
         border: '1px solid var(--mkh-border)',

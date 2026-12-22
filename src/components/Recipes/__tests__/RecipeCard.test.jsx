@@ -6,6 +6,7 @@
 
 import React from 'react';
 import { renderWithProviders, screen, makeRecipe } from '../../../test-utils';
+import userEvent from '@testing-library/user-event';
 import RecipeCard from '../RecipeCard';
 
 const ME = 'test-uid';
@@ -15,6 +16,24 @@ const render = (props = {}) =>
   renderWithProviders(<RecipeCard recipe={makeRecipe()} currentUid={ME} {...props} />);
 
 describe('RecipeCard', () => {
+  it('opens the recipe when the name or the card body is tapped', async () => {
+    const onView = jest.fn();
+    render({ recipe: makeRecipe({ name: 'Sheet Pan Salmon' }), onView });
+
+    await userEvent.click(screen.getByText('Sheet Pan Salmon'));
+
+    expect(onView).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not open the recipe twice when a button inside the card is tapped', async () => {
+    const onView = jest.fn();
+    render({ onView });
+
+    await userEvent.click(screen.getByRole('button', { name: 'View' }));
+
+    expect(onView).toHaveBeenCalledTimes(1);
+  });
+
   it('shows the recipe name', () => {
     render({ recipe: makeRecipe({ name: 'Sheet Pan Salmon' }) });
 
