@@ -4,9 +4,9 @@
 // event's) goes onto the shopping list by item, no amounts, each line in the
 // store it's usually bought at.
 
-import React, { useId, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useId, useMemo, useState } from 'react';
 import { Badge, Button, Card, Form, InputGroup } from 'react-bootstrap';
-import { CalendarDays, Clock, Plus, ShoppingCart, Trash2, Users, X } from 'lucide-react';
+import { CalendarDays, Clock, Plus, Printer, ShoppingCart, Trash2, Users, X } from 'lucide-react';
 
 import { recipeLabel } from '../components/MealPlan/ScheduleMealModal';
 import CookingTimeline from '../components/MealPlan/CookingTimeline';
@@ -24,6 +24,9 @@ import {
   sortedDays,
   updateDay,
 } from './eventLogic';
+
+// Its fonts and decorations load only when someone opens it.
+const PrintPanel = lazy(() => import('./print/PrintPanel'));
 
 const SMALL = { fontSize: 'var(--mkh-font-size-small)' };
 const TINY = { fontSize: 'var(--mkh-font-size-tiny)', color: 'var(--mkh-text-muted)' };
@@ -194,6 +197,8 @@ const EventCard = ({
   const [editing, setEditing] = useState(false);
   // The day whose cooking timeline is open.
   const [timelineDayId, setTimelineDayId] = useState(null);
+  // The day whose tents and menu are being printed.
+  const [printDayId, setPrintDayId] = useState(null);
   const [name, setName] = useState(event.name);
   const [guests, setGuests] = useState(event.guests || '');
   const [notes, setNotes] = useState(event.notes || '');
@@ -419,6 +424,29 @@ const EventCard = ({
                 >
                   <ShoppingCart size={14} aria-hidden="true" /> Add {day.name} to the shopping list
                 </Button>
+              )}
+
+              {menu.length > 0 && (
+                <Button
+                  size="sm"
+                  variant="outline-secondary"
+                  className="align-self-start d-flex align-items-center gap-1"
+                  onClick={() => setPrintDayId(day.id)}
+                >
+                  <Printer size={14} aria-hidden="true" /> Print tents and menu
+                </Button>
+              )}
+              {printDayId === day.id && (
+                <Suspense fallback={null}>
+                  <PrintPanel
+                    event={event}
+                    day={day}
+                    menu={menu}
+                    canEdit={canEdit}
+                    onSave={save}
+                    onHide={() => setPrintDayId(null)}
+                  />
+                </Suspense>
               )}
 
               {/* A timeline counts back from a serving time on a day, so an

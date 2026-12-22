@@ -422,6 +422,11 @@ a:hover {
   background-color: var(--mkh-bg-card);
 }
 
+.btn-outline-primary:disabled {
+  border-color: var(--mkh-border-strong);
+  color: var(--mkh-text-primary);
+}
+
 .btn-outline-primary:hover,
 .btn-outline-secondary:hover {
   background-color: var(--mkh-bg-hover);
