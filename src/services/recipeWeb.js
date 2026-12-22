@@ -34,6 +34,29 @@ export const recipeFromImage = async (original) => {
   return (await call('recipeFromImage')({ image, mediaType: file.type })).data;
 };
 
+const toDataUrl = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error('A file could not be read.'));
+    reader.readAsDataURL(file);
+  });
+
+/**
+ * Everything the one Add button takes, read together by Claude:
+ * typed or pasted text, photos (File/Blob) and PDFs. → { recipe | null, warnings }
+ */
+export const recipeFromAnything = async ({ text = '', sourceUrl = '', images = [], pdfs = [] }) => {
+  const shots = await Promise.all(
+    images.map(async (original) => {
+      const file = await compressImage(original);
+      return { image: await toDataUrl(file), mediaType: file.type };
+    })
+  );
+  const docs = await Promise.all(pdfs.map(toDataUrl));
+  return (await call('recipeFromAnything')({ text, sourceUrl, images: shots, pdfs: docs })).data;
+};
+
 /** Copy a photo into Storage as the recipe's cover: { imageUrl }. */
 export const copyCover = async (recipeId, imageUrl) =>
   (await call('recipeCover')({ recipeId, imageUrl, household: await myHousehold() })).data;

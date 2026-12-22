@@ -272,6 +272,7 @@ describe('Recipes page — creating', () => {
     const { user } = await renderRecipes();
 
     await user.click(screen.getAllByRole('button', { name: /add recipe/i })[0]);
+    await user.click(await screen.findByRole('button', { name: /type it in myself/i }));
 
     const modal = await screen.findByRole('dialog');
     await user.type(within(modal).getByPlaceholderText(/Sheet Pan Salmon/), 'Weeknight Pasta');
@@ -387,25 +388,25 @@ describe('Recipes page — failures', () => {
 });
 
 describe('Recipes page — importing', () => {
-  it('opens the importer from the toolbar', async () => {
+  it('opens the one add sheet from the toolbar', async () => {
     const { user } = await renderRecipes();
-    await user.click(screen.getByRole('button', { name: /^import$/i }));
-    expect(await screen.findByRole('dialog', { name: /import recipes/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^add recipe$/i }));
+    expect(await screen.findByRole('dialog', { name: /add a recipe/i })).toBeInTheDocument();
   });
 
-  it('opens the paste tab with text shared from another app', async () => {
+  it('opens the add sheet with text shared from another app', async () => {
     await renderRecipes({
       route:
         '/recipes?share-title=ChatGPT&share-text=%23%20Tomato%20Soup%0A%0A%23%23%20Ingredients%0A*%202%20cans%20tomatoes',
     });
-    const dialog = await screen.findByRole('dialog', { name: /import recipes/i });
-    expect(within(dialog).getByLabelText(/recipe text/i, { selector: 'textarea' })).toHaveValue(
-      '# Tomato Soup\n\n## Ingredients\n* 2 cans tomatoes'
-    );
+    const dialog = await screen.findByRole('dialog', { name: /add a recipe/i });
+    expect(
+      within(dialog).getByLabelText(/recipe link or text/i, { selector: 'textarea' })
+    ).toHaveValue('# Tomato Soup\n\n## Ingredients\n* 2 cans tomatoes');
   });
 
   it('opens the importer from the home-screen shortcut', async () => {
     await renderRecipes({ route: '/recipes?action=import' });
-    expect(await screen.findByRole('dialog', { name: /import recipes/i })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /add a recipe/i })).toBeInTheDocument();
   });
 });

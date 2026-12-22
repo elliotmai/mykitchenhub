@@ -7,7 +7,7 @@
 import { tagLabel } from '../../utils/tags';
 import React, { useState, useMemo } from 'react';
 import { Row, Col, Form, InputGroup, Button, Spinner } from 'react-bootstrap';
-import { Search, Plus, X, BookOpen, RefreshCw, Upload, Star } from 'lucide-react';
+import { Search, Plus, X, BookOpen, RefreshCw, Star } from 'lucide-react';
 
 import { FilterPanel, ChipFilter } from '../Common';
 
@@ -42,7 +42,6 @@ const TIME_FILTERS = [
  * @param {function} onCook      - (recipe) => void
  * @param {string}   currentUid  - the signed-in cook's uid, for the delete guard
  * @param {function} onOpenSync  - () => void — opens the legacy sync dashboard
- * @param {function} onOpenImport - () => void — opens the Pestle import
  * @param {function} onToggleFavorite - (recipe) => void — the star on each card
  */
 const RecipeList = ({
@@ -54,7 +53,6 @@ const RecipeList = ({
   onDelete,
   onCook,
   onOpenSync,
-  onOpenImport,
   currentUid,
   groupDishes,
   onOpenDish,
@@ -156,19 +154,9 @@ const RecipeList = ({
               Legacy Sync
             </Button>
           )}
-          {onOpenImport && (
-            <Button
-              variant="outline-secondary"
-              className="d-flex align-items-center gap-2"
-              onClick={onOpenImport}
-            >
-              <Upload size={16} />
-              Import
-            </Button>
-          )}
           <Button variant="primary" className="d-flex align-items-center gap-2" onClick={onAdd}>
             <Plus size={18} />
-            Add Recipe
+            Add recipe
           </Button>
         </div>
       </div>
