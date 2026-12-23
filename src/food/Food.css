@@ -692,3 +692,8 @@
     animation: none;
   }
 }
+
+/* In the middle of a sentence, so it grows for a thumb without moving the lines. */
+.alerts > p a {
+  padding-block: 12px;
+}
