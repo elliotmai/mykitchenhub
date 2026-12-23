@@ -16,16 +16,19 @@ export const layoutBoard = (width) => {
   if (phone) {
     const col = (W - 32) / 7;
     const r = { breakfast: col * 0.33, lunch: col * 0.37, dinner: col * 0.465 };
-    const lane = 134 + col * 0.37 + 11;
-    const dinner = 134 + col * 0.37 + 34 + col * 0.465;
+    // Wide phones and small tablets have bigger plates, so the rows move apart.
+    const breakfast = Math.max(88, 70 + r.breakfast);
+    const lunch = Math.max(134, breakfast + r.breakfast + r.lunch + 8);
+    const lane = lunch + r.lunch + 11;
+    const dinner = lunch + r.lunch + 34 + r.dinner;
     return {
       W,
       phone,
       gutter: 26,
       col,
       r,
-      y: { breakfast: 88, lunch: 134, dinner },
-      H: Math.round(dinner + col * 0.465 + 18),
+      y: { breakfast, lunch, dinner },
+      H: Math.round(dinner + r.dinner + 18),
       lane,
       laneStep: 9,
       portionWidth: 2.2,

@@ -1,7 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Modal, Button, Stack } from 'react-bootstrap';
-// eslint-disable-next-line
-import { Download, X, Smartphone, Monitor } from 'lucide-react';
+import { Bell, Download, Home, Share, Smartphone, WifiOff, X, Zap } from 'lucide-react';
+
+const REASONS = [
+  [WifiOff, 'Works offline'],
+  [Zap, 'Opens faster'],
+  [Bell, 'Tells you when food is about to go off'],
+  [Home, 'One tap from your home screen'],
+];
 
 const InstallPrompt = () => {
   const [deferredPrompt, setDeferredPrompt] = useState(null);
@@ -90,8 +96,8 @@ const InstallPrompt = () => {
           <p>To install this app on your iPhone/iPad:</p>
           <ol className="mb-0">
             <li>
-              Tap the <strong>Share</strong> button <span style={{ fontSize: '1.2em' }}>⎙</span> at
-              the bottom of Safari
+              Tap the <strong>Share</strong> button <Share size={18} aria-hidden="true" /> at the
+              bottom of Safari
             </li>
             <li>
               Scroll down and tap <strong>"Add to Home Screen"</strong>
@@ -124,11 +130,13 @@ const InstallPrompt = () => {
       <Modal.Body>
         <Stack gap={3}>
           <p className="mb-0">Install MyKitchenHub for a better experience:</p>
-          <ul className="mb-0">
-            <li>📱 Works offline</li>
-            <li>⚡ Faster loading</li>
-            <li>🔔 Push notifications for expiring items</li>
-            <li>🏠 Quick access from home screen</li>
+          <ul className="list-unstyled mb-0">
+            {REASONS.map(([Icon, reason]) => (
+              <li key={reason} className="d-flex align-items-center gap-2 py-1">
+                <Icon size={18} aria-hidden="true" />
+                <span>{reason}</span>
+              </li>
+            ))}
           </ul>
         </Stack>
       </Modal.Body>

@@ -430,7 +430,7 @@ const OpenBook = forwardRef(function OpenBook(
   };
 
   const hold = useRef(null);
-  const suppressClick = useRef(0);
+  const suppressClick = useRef(-Infinity);
   const onPointerDown = (e) => {
     hurry();
     if (e.button || motion.current.busy) return;

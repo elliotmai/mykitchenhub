@@ -16,7 +16,7 @@ const useDragPlates = (onMerge) => {
   const table = useRef(null);
   const merge = useRef(onMerge);
   merge.current = onMerge;
-  const dropped = useRef(0);
+  const dropped = useRef(-Infinity);
 
   useEffect(() => {
     const el = table.current;

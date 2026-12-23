@@ -235,7 +235,7 @@ describe('Recipes page — browsing', () => {
       items: [makeItem({ name: 'Salmon', normalized: 'salmon' })],
     });
 
-    const row = (await screen.findByText('2 fillet')).closest('li');
+    const row = (await screen.findByText('2 fillets')).closest('li');
     expect(within(row).getByText(/in your kitchen/i)).toBeInTheDocument();
   });
 
