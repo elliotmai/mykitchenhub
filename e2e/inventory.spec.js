@@ -7,6 +7,7 @@ const {
   inventoryItem,
   seedInventoryItem,
   shoppingItem,
+  deleteShoppingItem,
 } = require('./kitchen-db');
 
 /** A named food's row. */
@@ -161,5 +162,8 @@ test.describe('inventory', () => {
     await expect
       .poll(async () => Boolean(await shoppingItem(itemName)), { timeout: 10_000 })
       .toBe(true);
+
+    // The fridge board's spec counts this account's whole list.
+    await deleteShoppingItem((await shoppingItem(itemName)).id);
   });
 });
