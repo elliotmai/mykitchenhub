@@ -362,6 +362,7 @@ const DayNoteField = ({ dayKey, label, value, onSave }) => {
  * @param {Array}    weekEntries  - every meal this week, for where leftovers go
  * @param {Array}    trails       - leftoverTrails(weekEntries)
  * @param {Array}    events       - [{ id, name, dayName }] happening this day
+ * @param {number}   [eaters]     - how many usually eat; the rest is left over
  */
 const DayDetail = ({
   day,
@@ -380,7 +381,7 @@ const DayDetail = ({
   busyEntryId = null,
   busyItemId = null,
   leftoverItemFor,
-  leftoverSuggested = 1,
+  eaters = 0,
   onSelect,
   onStep,
   onAdd,
@@ -461,7 +462,7 @@ const DayDetail = ({
           shares={mainSource ? [] : sharesOf(main)}
           extra={extraFor(main)}
           leftoverItem={leftoverItemFor(main)}
-          leftoverSuggested={leftoverSuggested}
+          leftoverSuggested={Math.max(1, (Number(main.servings) || 0) - eaters)}
           busy={busyEntryId === main.id}
           onCook={onCook}
           onChange={onChange}

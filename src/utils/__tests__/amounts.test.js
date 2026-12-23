@@ -21,6 +21,9 @@ describe('amounts', () => {
     expect(amountText(2, 'can')).toBe('2 cans');
     expect(amountText(1, 'cans')).toBe('1 can');
     expect(amountText(0, 'cup')).toBe('');
+    expect(amountText(2, 'fillet')).toBe('2 fillets');
+    expect(amountText(3, 'leaf')).toBe('3 leaves');
+    expect(amountText(1, 'loaves')).toBe('1 loaf');
   });
 
   it('turns metric into US measures', () => {

@@ -3,7 +3,7 @@
 
 import React from 'react';
 
-import Kiosk, { KIOSK_VISIBLE_ROWS } from '../Kiosk';
+import Kiosk from '../Kiosk';
 import {
   renderWithProviders,
   screen,
@@ -24,6 +24,23 @@ import {
 } from '../../test-utils/factories';
 
 const UID = 'test-uid';
+
+/** Longer than any panel shows at once. */
+const LONG = 11;
+
+/**
+ * jsdom lays nothing out. This gives every list room for `fits` rows, each 40
+ * tall, so the ones past it are out of sight.
+ */
+const roomFor = (fits) =>
+  jest.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function rect() {
+    const bottom = this.classList.contains('kiosk__scroller')
+      ? fits * 40
+      : this.matches('.kiosk__item')
+        ? ([...this.parentElement.children].indexOf(this) + 1) * 40
+        : 0;
+    return { top: 0, left: 0, right: 0, width: 0, height: 0, bottom };
+  });
 
 const LOCATIONS = [
   makeLocation({ id: 'loc-fridge', label: 'Main Fridge', type: 'fridge', isDefault: true }),
@@ -67,53 +84,58 @@ describe('Kiosk board', () => {
     };
   });
 
-  afterEach(() => delete navigator.wakeLock);
+  afterEach(() => {
+    delete navigator.wakeLock;
+    jest.restoreAllMocks();
+  });
 
   it('lists what needs eating, worst first', async () => {
     await renderBoard();
 
     const names = screen.getAllByText(/Old Yogurt|Spinach/).map((el) => el.textContent);
     expect(names[0]).toBe('Old Yogurt');
-    expect(screen.getByText(/Expired 1d ago/)).toBeInTheDocument();
+    expect(screen.getByText('Past its date')).toBeInTheDocument();
   });
 
   it('says so plainly when nothing is about to go off', async () => {
     await renderBoard({
       items: [makeItem({ id: 'ok', name: 'Rice', expiresAt: daysFromNow(300) })],
     });
-    expect(await screen.findByText(/Nothing about to go off/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing is about to go off/i)).toBeInTheDocument();
   });
 
   // The panel scrolls, so nothing is cut off. What it must not do is quietly
   // show a subset — the old behavior — because a board that hides two items
   // behind a count sends you to another device to read them.
   it('keeps every expiring item on the board, however many there are', async () => {
-    const many = Array.from({ length: KIOSK_VISIBLE_ROWS + 4 }, (_, i) =>
+    const many = Array.from({ length: LONG }, (_, i) =>
       makeItem({ id: `x${i}`, name: `Item ${i}`, expiresAt: daysFromNow(1) })
     );
     await renderBoard({ items: many });
 
     expect(screen.getByText('Item 0')).toBeInTheDocument();
-    expect(screen.getByText(`Item ${KIOSK_VISIBLE_ROWS + 3}`)).toBeInTheDocument();
+    expect(screen.getByText(`Item ${LONG - 1}`)).toBeInTheDocument();
     expect(within(screen.getByTestId('kiosk-eat-list')).getAllByRole('listitem')).toHaveLength(
-      KIOSK_VISIBLE_ROWS + 4
+      LONG
     );
   });
 
   // A scrollbar is not visible from two meters away, so the panel says it.
   it('says how many more are below the fold', async () => {
-    const many = Array.from({ length: KIOSK_VISIBLE_ROWS + 4 }, (_, i) =>
+    const many = Array.from({ length: LONG }, (_, i) =>
       makeItem({ id: `x${i}`, name: `Item ${i}`, expiresAt: daysFromNow(1) })
     );
+    roomFor(7);
     await renderBoard({ items: many });
 
-    expect(screen.getByText(/scroll for 4 more/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '4 more' })).toBeInTheDocument();
   });
 
   it('stays quiet when the whole list already fits', async () => {
+    roomFor(7);
     await renderBoard();
 
-    expect(screen.queryByText(/scroll for/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /more$/ })).not.toBeInTheDocument();
   });
 
   it('counts the whole kitchen, not just the expiring corner of it', async () => {
@@ -123,11 +145,11 @@ describe('Kiosk board', () => {
     expect(screen.getByText(/3 items in the kitchen/i)).toBeInTheDocument();
   });
 
-  it('offers a way into the full app', async () => {
+  it('has a way out of the display', async () => {
     await renderBoard();
-    expect(screen.getByRole('link', { name: /open the full app/i })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Leave the display' })).toHaveAttribute(
       'href',
-      '/dashboard'
+      '/meal-plan'
     );
   });
 
@@ -153,13 +175,13 @@ describe('Kiosk board', () => {
         .filter((li) => li.className.includes('kiosk__day'));
       expect(days).toHaveLength(7);
       expect(days.map((li) => li.querySelector('.kiosk__day-name').textContent)).toEqual([
-        'Mon',
-        'Tue',
-        'Wed',
-        'Thu',
-        'Fri',
-        'Sat',
-        'Sun',
+        'Monday',
+        'Tuesday',
+        'Wednesday',
+        'Thursday',
+        'Friday',
+        'Saturday',
+        'Sunday',
       ]);
     });
 
@@ -196,10 +218,7 @@ describe('Kiosk board', () => {
 
     it('leaves an empty night visibly empty rather than hiding it', async () => {
       await renderBoard({ entries: [] });
-      const dashes = Array.from(document.querySelectorAll('.kiosk__day-meal')).filter(
-        (el) => el.textContent === '—'
-      );
-      expect(dashes).toHaveLength(7);
+      expect(screen.getAllByText('Nothing planned')).toHaveLength(7);
     });
   });
 
@@ -274,14 +293,15 @@ describe('Kiosk board', () => {
     });
 
     it('keeps the whole errand list on the board, however long it is', async () => {
-      const many = Array.from({ length: KIOSK_VISIBLE_ROWS + 3 }, (_, i) =>
+      const many = Array.from({ length: LONG }, (_, i) =>
         makeShoppingItem({ id: `s${i}`, name: `Thing ${i}` })
       );
+      roomFor(8);
       await renderBoard({ shopping: many });
 
-      expect(within(panel()).getAllByRole('listitem')).toHaveLength(KIOSK_VISIBLE_ROWS + 3);
-      expect(within(panel()).getByText(`Thing ${KIOSK_VISIBLE_ROWS + 2}`)).toBeInTheDocument();
-      expect(within(panel()).getByText(/scroll for 3 more/i)).toBeInTheDocument();
+      expect(within(panel()).getAllByRole('listitem')).toHaveLength(LONG);
+      expect(within(panel()).getByText(`Thing ${LONG - 1}`)).toBeInTheDocument();
+      expect(within(panel()).getByRole('button', { name: '3 more' })).toBeInTheDocument();
     });
 
     it('counts the derived half toward what is below the fold too', async () => {
@@ -291,10 +311,11 @@ describe('Kiosk board', () => {
       const entries = Array.from({ length: 5 }, (_, i) =>
         mealNeeding(`Needed ${i}`, { id: `m${i}` })
       );
+      roomFor(5);
       await renderBoard({ shopping, entries });
 
       expect(within(panel()).getAllByRole('listitem')).toHaveLength(7);
-      expect(within(panel()).getByText(/scroll for 2 more/i)).toBeInTheDocument();
+      expect(within(panel()).getByRole('button', { name: '2 more' })).toBeInTheDocument();
     });
 
     it('gives one errand one row when both halves name it', async () => {
@@ -423,7 +444,7 @@ describe('Kiosk board', () => {
 
       expect(screen.getByRole('link', { name: 'Sheet Pan Salmon' })).toHaveAttribute(
         'href',
-        '/recipes?recipe=r-salmon'
+        '/recipes?recipe=r-salmon&from=board'
       );
     });
 
@@ -466,13 +487,13 @@ describe('Kiosk board', () => {
         ],
       });
 
-      expect(screen.getByRole('link', { name: 'Porridge' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: /^Breakfast\s*Porridge$/ })).toHaveAttribute(
         'href',
-        '/recipes?recipe=r-1'
+        '/recipes?recipe=r-1&from=board'
       );
       expect(screen.getByRole('link', { name: 'Salmon' })).toHaveAttribute(
         'href',
-        '/recipes?recipe=r-2'
+        '/recipes?recipe=r-2&from=board'
       );
     });
   });
@@ -536,7 +557,7 @@ describe('the counts on the two right-column panels', () => {
     // thing to focus on and dismiss from across a kitchen.
     expect(eatCount()).not.toBeInTheDocument();
     expect(shoppingCount()).not.toBeInTheDocument();
-    expect(screen.getByText(/nothing about to go off/i)).toBeInTheDocument();
+    expect(screen.getByText(/nothing is about to go off/i)).toBeInTheDocument();
     expect(screen.getByText(/nothing to pick up/i)).toBeInTheDocument();
   });
 

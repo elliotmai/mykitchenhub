@@ -28,15 +28,39 @@ const CONTAINERS = [
 ];
 const PLURALS = [
   ...CONTAINERS,
+  'bar',
+  'block',
+  'breast',
+  'chop',
   'clove',
+  'cube',
   'cup',
+  'dash',
+  'ear',
+  'envelope',
+  'fillet',
   'gallon',
+  'handful',
+  'leaf',
+  'link',
+  'patty',
   'piece',
+  'pinch',
   'pint',
   'portion',
   'quart',
+  'rib',
+  'roll',
+  'sausage',
   'serving',
+  'sheet',
   'slice',
+  'sprig',
+  'stalk',
+  'steak',
+  'strip',
+  'thigh',
+  'wedge',
 ];
 const ABBREVIATIONS = {
   pound: 'lb',
@@ -52,15 +76,18 @@ const ABBREVIATIONS = {
 /** "3 count" says nothing "3" does not. */
 const NO_UNIT = new Set(['', 'count', 'each', 'ea', 'item', 'unit', 'whole', 'pc', 'pcs']);
 
+const IRREGULAR = { leaf: 'leaves', loaf: 'loaves', patty: 'patties' };
+
 const singular = (word) => {
-  if (word === 'loaves') return 'loaf';
+  const odd = Object.keys(IRREGULAR).find((one) => IRREGULAR[one] === word);
+  if (odd) return odd;
   if (/(ches|xes|shes)$/.test(word)) return word.slice(0, -2);
   if (/[^s]s$/.test(word)) return word.slice(0, -1);
   return word;
 };
 
 const plural = (word) => {
-  if (word === 'loaf') return 'loaves';
+  if (IRREGULAR[word]) return IRREGULAR[word];
   return /(ch|x|sh)$/.test(word) ? `${word}es` : `${word}s`;
 };
 

@@ -209,7 +209,9 @@ describe('Recipes page — browsing', () => {
   it('opens straight into a recipe from a shared link', async () => {
     await renderRecipes({ route: '/recipes?recipe=r2' });
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Grandma Chili' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Grandma Chili' })
+    ).toBeInTheDocument();
   });
 
   it('goes back to the library', async () => {

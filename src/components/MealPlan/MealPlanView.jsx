@@ -722,11 +722,7 @@ const MealPlanView = () => {
             busyEntryId={busyEntryId}
             busyItemId={busyItemId}
             leftoverItemFor={leftoverItemFor}
-            leftoverSuggested={Math.max(
-              1,
-              (Number(byEntryId.get(selected.id)?.servings) || 0) -
-                (Number(planPrefs.defaultServings) || 0)
-            )}
+            eaters={Number(planPrefs.defaultServings) || 0}
             onSelect={selectPlate}
             onStep={step}
             onAdd={(date, mealType) => setAdding({ date, mealType })}
