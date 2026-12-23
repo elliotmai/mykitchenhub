@@ -354,3 +354,18 @@
   outline: 3px solid var(--mkh-primary-ring, var(--mkh-primary));
   outline-offset: 3px;
 }
+
+/* An open cookbook fills a phone and does not scroll, so the button would sit on
+   Cook and the next page. There, Ask is in the recipe's three-dot menu instead. */
+@media (max-width: 767.98px) {
+  body:has(.cb-table) .ask-fab {
+    display: none;
+  }
+}
+
+/* Scrolled to the end, the last line of the page clears the button. */
+@media (max-width: 767.98px) {
+  body:has(.ask-fab):not(:has(.cb-table)) .app-footer {
+    padding-bottom: 72px;
+  }
+}

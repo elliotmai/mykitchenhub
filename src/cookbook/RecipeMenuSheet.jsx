@@ -2,7 +2,7 @@
 // Everything else you can do with a recipe, behind the three dots.
 
 import React from 'react';
-import { ChefHat, ExternalLink, Image, Layers, Pencil, Soup, Trash2 } from 'lucide-react';
+import { ChefHat, ExternalLink, Image, Layers, Pencil, Soup, Sparkles, Trash2 } from 'lucide-react';
 
 import Sheet from '../components/Common/Sheet';
 import MoveToDish from '../dishes/MoveToDish';
@@ -23,6 +23,7 @@ const RecipeMenuSheet = ({
   onMoveDish,
   onMoveNewDish,
   onUseAsCover,
+  onAsk,
 }) => {
   const host = hostOf(recipe.sourceUrl);
   const cooked = Number(recipe.timesCooked) || 0;
@@ -70,6 +71,15 @@ const RecipeMenuSheet = ({
           <button type="button" onClick={then(() => onUseAsCover(dish, recipe))}>
             <Image size={20} aria-hidden="true" />
             <span>Use as dish cover</span>
+          </button>
+        )}
+        {onAsk && (
+          <button type="button" onClick={then(onAsk)}>
+            <Sparkles size={20} aria-hidden="true" />
+            <span>
+              Ask KitchenHub
+              <small>Plan a dinner, add groceries, use things up</small>
+            </span>
           </button>
         )}
         {host && (

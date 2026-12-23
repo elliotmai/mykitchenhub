@@ -168,3 +168,15 @@ describe('what the kitchen has that will do', () => {
     expect(screen.queryByRole('button', { name: /^Swap/ })).not.toBeInTheDocument();
   });
 });
+
+it('has Ask in the recipe menu, but not for an event partner', () => {
+  const recipe = makeRecipe({ id: 'r1', name: 'Lasagna' });
+  const { unmount } = render(<RecipeDetail recipe={recipe} onBack={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'More for Lasagna' }));
+  expect(screen.getByRole('button', { name: /Ask KitchenHub/ })).toBeInTheDocument();
+  unmount();
+
+  render(<RecipeDetail recipe={recipe} kitchen={false} onBack={jest.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'More for Lasagna' }));
+  expect(screen.queryByRole('button', { name: /Ask KitchenHub/ })).not.toBeInTheDocument();
+});

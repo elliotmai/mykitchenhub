@@ -1,6 +1,6 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import AskKitchen from '../AskKitchen';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import AskKitchen, { openAsk } from '../AskKitchen';
 
 jest.mock('../../../backend/askHive', () => ({
   ask: jest.fn(async () => ({
@@ -28,5 +28,12 @@ describe('AskKitchen', () => {
       expect(confirmDraft).toHaveBeenCalledWith('11111111-2222-3333-4444-555555555555')
     );
     await screen.findByText('Saved');
+  });
+
+  it('opens from elsewhere, for the pages that hide the button', () => {
+    render(<AskKitchen />);
+    expect(screen.queryByPlaceholderText(/ask or tell hive/i)).toBeNull();
+    act(() => openAsk());
+    expect(screen.getByPlaceholderText(/ask or tell hive/i)).toBeInTheDocument();
   });
 });

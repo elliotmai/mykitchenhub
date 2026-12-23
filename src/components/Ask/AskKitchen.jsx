@@ -2,7 +2,7 @@
 // The "Ask" button and panel: questions about the kitchen, and drafts for
 // changes (plan a dinner, a receipt photo into the pantry, a recipe link).
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import { AskPanel } from './AskPanel';
 import { ask, askFacts, confirmDraft, forgetFact } from '../../backend/askHive';
@@ -14,8 +14,18 @@ const EXAMPLES = [
   'We are out of eggs',
 ];
 
+const OPEN_ASK = 'mykitchenhub:open-ask';
+
+/** Open the panel from elsewhere: an open cookbook on a phone has no room for the button. */
+export const openAsk = () => window.dispatchEvent(new Event(OPEN_ASK));
+
 const AskKitchen = () => {
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_ASK, show);
+    return () => window.removeEventListener(OPEN_ASK, show);
+  }, []);
   return (
     <>
       <button type="button" className="ask-fab" onClick={() => setOpen(true)}>
