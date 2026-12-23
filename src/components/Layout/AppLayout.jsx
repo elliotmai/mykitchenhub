@@ -11,6 +11,7 @@ import Navbar from './Navbar';
 import MobileNav from './MobileNav';
 import Footer from './Footer';
 import { WhatsNew } from '../Common';
+import AskKitchen from '../Ask/AskKitchen';
 import { useKitchen } from '../Auth/HouseholdGate';
 import './AppLayout.css';
 
@@ -47,6 +48,9 @@ const AppLayout = () => {
       </main>
 
       <MobileNav alertCount={alertCount} />
+
+      {/* Ask: not on the fridge tablet or for an event partner (who sees only part of the kitchen). */}
+      {!partnerKitchen && !isKioskDevice() && <AskKitchen />}
 
       {/* Not for an event partner: it names the pages they do not have. */}
       {!partnerKitchen && <WhatsNew />}
