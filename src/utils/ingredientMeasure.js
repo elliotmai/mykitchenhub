@@ -133,6 +133,9 @@ const cutTrailingPrep = (words) => {
 export const cleanIngredientName = (name) => {
   const segments = String(name ?? '')
     .toLowerCase()
+    // "Spice Blend: ¼ tsp ground cumin": the mix it goes in, then its amount.
+    .replace(/^[a-z][a-z' ]*:\s*(?=[\d¼½¾⅓⅔⅛])/, '')
+    .replace(/^[\d¼½¾⅓⅔⅛./\s]+(tsp|tbsp|teaspoons?|tablespoons?|cups?|oz|lb)\b\.?\s+/, '')
     .replace(/\([^)]*\)/g, ' ')
     .replace(/\s&\s/g, ' and ')
     // "vegetables—diced carrots, corn, peas": an em dash starts a note, spaced or not.

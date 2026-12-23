@@ -15,6 +15,7 @@ import {
   query,
   orderBy,
   serverTimestamp,
+  setDoc,
 } from '../backend/firestore';
 import { db } from '../services/firebase';
 import { useAuth } from './useAuth';
@@ -433,7 +434,7 @@ const useInventory = () => {
         const expiresAt = alwaysHave ? null : calcExpiresAt(locationType, resolvedShelfLife);
         const now = new Date();
 
-        await addDoc(collection(db, 'users', user.uid, 'inventory'), {
+        const ref = await addDoc(collection(db, 'users', user.uid, 'inventory'), {
           name: name.trim(),
           normalized: name.trim().toLowerCase(),
           quantity: Number(quantity),
@@ -461,7 +462,7 @@ const useInventory = () => {
         });
 
         const ticked = await tickTypedItems([name.trim()]);
-        return { success: true, ticked };
+        return { success: true, id: ref?.id ?? null, ticked };
       } catch (err) {
         console.error('Error adding inventory item:', err);
         return { success: false, error: friendlyError(err, { action: 'add that item' }) };
@@ -689,6 +690,66 @@ const useInventory = () => {
   );
 
   // ---------------------------------------------------------------------------
+  // Replace: a new one, and the old one is gone
+  // ---------------------------------------------------------------------------
+
+  /**
+   * Swap what is there for a fresh purchase: whatever was left goes, and the
+   * new amount starts its own use-by date today.
+   */
+  const replaceItem = useCallback(
+    (itemId, quantity) => {
+      const existing = items.find((i) => i.id === itemId);
+      const amount = Number(quantity);
+      if (!existing || !(amount > 0)) {
+        return Promise.resolve({
+          success: false,
+          error: 'That item is no longer in your kitchen.',
+        });
+      }
+      const now = new Date();
+      const days =
+        Number(existing.shelfLifeDays) ||
+        resolveShelfLifeDays(existing.name, existing.locationType);
+      return updateItem(itemId, {
+        batches: [
+          {
+            quantity: amount,
+            addedAt: now,
+            expiresAt: isStaple(existing) ? null : calcExpiresAt(existing.locationType, days),
+          },
+        ],
+        purchaseHistory: [
+          ...(Array.isArray(existing.purchaseHistory) ? existing.purchaseHistory : []),
+          { addedAt: now, quantity: amount, unit: existing.unit || '', price: null, store: '' },
+        ],
+        totalTimesPurchased: (Number(existing.totalTimesPurchased) || 1) + 1,
+        countedAt: now,
+      });
+    },
+    [items, updateItem]
+  );
+
+  // ---------------------------------------------------------------------------
+  // Restore: put an item back exactly as it was, for Undo
+  // ---------------------------------------------------------------------------
+  const restoreItem = useCallback(
+    async (item) => {
+      if (!user?.uid) return { success: false, error: 'Not authenticated' };
+      const { id, ...data } = item || {};
+      if (!id) return { success: false, error: 'Nothing to put back.' };
+      try {
+        await setDoc(doc(db, 'users', user.uid, 'inventory', id), data);
+        return { success: true };
+      } catch (err) {
+        console.error('Error restoring inventory item:', err);
+        return { success: false, error: friendlyError(err, { action: 'put that back' }) };
+      }
+    },
+    [user?.uid]
+  );
+
+  // ---------------------------------------------------------------------------
   // Delete item
   // ---------------------------------------------------------------------------
   const deleteItem = useCallback(
@@ -735,6 +796,8 @@ const useInventory = () => {
     updateItem,
     restockItem,
     confirmAmount,
+    replaceItem,
+    restoreItem,
     deleteItem,
     getItemById,
     getItemsByLocation,

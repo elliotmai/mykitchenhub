@@ -120,8 +120,9 @@ const CSVImporter = ({
             </strong>
             {result.skipped > 0 && (
               <div className="small">
-                {result.skipped} row{result.skipped === 1 ? '' : 's'} skipped — fix them in your
-                spreadsheet and import again.
+                {result.skipped === 1
+                  ? '1 row skipped. Fix it in your spreadsheet and import again.'
+                  : `${result.skipped} rows skipped. Fix them in your spreadsheet and import again.`}
               </div>
             )}
           </div>
@@ -143,7 +144,7 @@ const CSVImporter = ({
     <>
       <p className="text-muted mb-3">
         <FileText size={16} className="me-1" />
-        {fileName} — {analysis.totalRows} row{analysis.totalRows === 1 ? '' : 's'}
+        {fileName}, {analysis.totalRows} {analysis.totalRows === 1 ? 'row' : 'rows'}
       </p>
 
       {/* Announced on its own: the counts are the answer to "what will this
@@ -266,7 +267,7 @@ const CSVImporter = ({
 
       {reading && (
         <p className="text-muted d-flex align-items-center gap-2" role="status">
-          <Spinner size="sm" aria-hidden="true" /> Reading {fileName}…
+          <Spinner as="span" size="sm" aria-hidden="true" /> Reading {fileName}…
         </p>
       )}
 
@@ -295,7 +296,7 @@ const CSVImporter = ({
           <ul className="text-muted small mb-0 ps-3">
             {history.map((entry) => (
               <li key={entry.id}>
-                {formatImportedAt(entry.importedAt)} — {entry.fileName}: {entry.itemsImported} added
+                {formatImportedAt(entry.importedAt)}, {entry.fileName}: {entry.itemsImported} added
                 {entry.itemsSkipped > 0 ? `, ${entry.itemsSkipped} skipped` : ''}
               </li>
             ))}

@@ -4,7 +4,7 @@
 
 import React from 'react';
 import { renderWithProviders, screen, within, makeRecipe } from '../../../test-utils';
-import RecipeList from '../RecipeList';
+import RecipeList, { LIBRARY_START } from '../RecipeList';
 
 const LIBRARY = [
   makeRecipe({
@@ -36,20 +36,33 @@ const LIBRARY = [
   }),
 ];
 
-const render = (props = {}) => renderWithProviders(<RecipeList recipes={LIBRARY} {...props} />);
+// The library opens on the shelves; these tests are about the list of recipes.
+const inList = { ...LIBRARY_START, view: 'all' };
+const Library = (props) => {
+  const [library, setLibrary] = React.useState(inList);
+  return <RecipeList recipes={LIBRARY} library={library} onLibrary={setLibrary} {...props} />;
+};
+const render = (props = {}) => renderWithProviders(<Library {...props} />);
 
 const cardNames = () =>
-  screen
-    .getAllByRole('button', { name: 'View' })
-    .map((button) => within(button.closest('.recipe-card')).getByTitle(/./).textContent);
+  [...document.querySelectorAll('.recipe-card__name')].map((name) => name.textContent);
+
+/** Opens the filter sheet and presses one of its choices. */
+const filterBy = async (user, group, choice) => {
+  await user.click(screen.getByRole('button', { name: /^Filters/ }));
+  const sheet = await screen.findByRole('dialog', { name: 'Filter recipes' });
+  await user.click(
+    within(within(sheet).getByRole('group', { name: group })).getByRole('button', { name: choice })
+  );
+  await user.click(within(sheet).getByRole('button', { name: /^Show \d/ }));
+};
 
 describe('RecipeList favorites', () => {
   const withFavorite = [{ ...LIBRARY[0] }, { ...LIBRARY[1], favorite: true }, LIBRARY[2]];
 
   it('narrows to favorites and back', async () => {
-    const { user } = renderWithProviders(<RecipeList recipes={withFavorite} />);
+    const { user } = render({ recipes: withFavorite });
     const toggle = screen.getByRole('button', { name: /Favorites/ });
-    expect(toggle).toHaveTextContent('1');
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText('Slow Stew')).toBeInTheDocument();
@@ -62,15 +75,6 @@ describe('RecipeList favorites', () => {
     const { user } = render();
     await user.click(screen.getByRole('button', { name: /Favorites/ }));
     expect(screen.getByText('No favorites yet')).toBeInTheDocument();
-  });
-
-  it('stars a one-recipe dish from its card', async () => {
-    const onToggleFavorite = jest.fn();
-    const groupDishes = (list) =>
-      list.map((r) => ({ id: r.id, name: r.name, recipes: [r], favorite: r }));
-    const { user } = render({ onToggleFavorite, groupDishes });
-    await user.click(screen.getByRole('button', { name: 'Favorite Slow Stew' }));
-    expect(onToggleFavorite).toHaveBeenCalledWith(LIBRARY[1]);
   });
 
   it('stars a recipe from its card', async () => {
@@ -90,10 +94,10 @@ describe('RecipeList', () => {
     expect(screen.getByText('Morning Toast')).toBeInTheDocument();
   });
 
-  it('counts the library in the header', () => {
+  it('counts the library in the search box', () => {
     render();
 
-    expect(screen.getByText(/3 recipes in your library/i)).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search 3 recipes')).toBeInTheDocument();
   });
 
   it('shows a spinner while loading rather than an empty library', () => {
@@ -128,7 +132,7 @@ describe('RecipeList', () => {
 
     it('finds a recipe by an ingredient it contains', async () => {
       const { user } = renderWithProviders(
-        <RecipeList
+        <Library
           recipes={[
             makeRecipe({
               id: 'r1',
@@ -148,7 +152,7 @@ describe('RecipeList', () => {
       const { user } = render();
 
       await user.type(screen.getByLabelText('Search recipes'), 'lasagne');
-      expect(screen.getByText(/no recipes match your filters/i)).toBeInTheDocument();
+      expect(screen.getByText(/no recipes match/i)).toBeInTheDocument();
 
       // Offered twice: once beside the filter summary, once in the empty state.
       await user.click(screen.getAllByRole('button', { name: /clear filters/i })[0]);
@@ -171,7 +175,7 @@ describe('RecipeList', () => {
     it('filters by difficulty', async () => {
       const { user } = render();
 
-      await user.selectOptions(screen.getByLabelText('Filter by difficulty'), 'hard');
+      await filterBy(user, 'Difficulty', 'Hard');
 
       expect(screen.getByText('Slow Stew')).toBeInTheDocument();
       expect(screen.queryByText('Quick Pasta')).not.toBeInTheDocument();
@@ -180,7 +184,8 @@ describe('RecipeList', () => {
     it('filters by where the recipe came from', async () => {
       const { user } = render();
 
-      await user.selectOptions(screen.getByLabelText('Filter by source'), 'legacy');
+      await user.click(screen.getByRole('button', { name: /^Filters/ }));
+      await user.selectOptions(await screen.findByLabelText('How it was added'), 'legacy');
 
       expect(screen.getByText('Slow Stew')).toBeInTheDocument();
       expect(screen.queryByText('Morning Toast')).not.toBeInTheDocument();
@@ -189,7 +194,7 @@ describe('RecipeList', () => {
     it('filters by how long the cook has got', async () => {
       const { user } = render();
 
-      await user.selectOptions(screen.getByLabelText('Filter by time'), '15');
+      await filterBy(user, 'Time', 'Under 15 min');
 
       expect(screen.getByText('Quick Pasta')).toBeInTheDocument();
       expect(screen.getByText('Morning Toast')).toBeInTheDocument();
@@ -231,7 +236,7 @@ describe('RecipeList', () => {
     it('reports how much of the library is showing', async () => {
       const { user } = render();
 
-      await user.selectOptions(screen.getByLabelText('Filter by difficulty'), 'hard');
+      await filterBy(user, 'Difficulty', 'Hard');
 
       expect(screen.getByText(/showing 1 of 3 recipes/i)).toBeInTheDocument();
     });
@@ -241,7 +246,8 @@ describe('RecipeList', () => {
     it('sorts A to Z', async () => {
       const { user } = render();
 
-      await user.selectOptions(screen.getByLabelText('Sort recipes'), 'name');
+      await user.click(screen.getByRole('button', { name: /^Filters/ }));
+      await user.selectOptions(await screen.findByLabelText('Order'), 'name');
 
       expect(cardNames()).toEqual(['Morning Toast', 'Quick Pasta', 'Slow Stew']);
     });
@@ -249,14 +255,15 @@ describe('RecipeList', () => {
     it('sorts quickest first', async () => {
       const { user } = render();
 
-      await user.selectOptions(screen.getByLabelText('Sort recipes'), 'time');
+      await user.click(screen.getByRole('button', { name: /^Filters/ }));
+      await user.selectOptions(await screen.findByLabelText('Order'), 'time');
 
       expect(cardNames()).toEqual(['Morning Toast', 'Quick Pasta', 'Slow Stew']);
     });
 
     it('sorts by most cooked', async () => {
       const { user } = renderWithProviders(
-        <RecipeList
+        <Library
           recipes={[
             makeRecipe({ id: 'a', name: 'Rarely', timesCooked: 1 }),
             makeRecipe({ id: 'b', name: 'Often', timesCooked: 12 }),
@@ -264,7 +271,8 @@ describe('RecipeList', () => {
         />
       );
 
-      await user.selectOptions(screen.getByLabelText('Sort recipes'), 'timesCooked');
+      await user.click(screen.getByRole('button', { name: /^Filters/ }));
+      await user.selectOptions(await screen.findByLabelText('Order'), 'timesCooked');
 
       expect(cardNames()).toEqual(['Often', 'Rarely']);
     });
@@ -284,9 +292,9 @@ describe('RecipeList', () => {
       const onView = jest.fn();
       const { user } = render({ onView });
 
-      await user.click(screen.getAllByRole('button', { name: 'View' })[0]);
+      await user.click(screen.getByRole('button', { name: 'Slow Stew' }));
 
-      expect(onView).toHaveBeenCalled();
+      expect(onView).toHaveBeenCalledWith(LIBRARY[1]);
     });
 
     it('opens the legacy sync dashboard when one is wired up', async () => {
@@ -303,5 +311,62 @@ describe('RecipeList', () => {
 
       expect(screen.queryByRole('button', { name: /legacy sync/i })).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('RecipeList shelves', () => {
+  const shelved = [
+    ...Array.from({ length: 9 }, (_, i) =>
+      makeRecipe({ id: `b${i}`, name: `Betty ${i}`, sourceName: 'Betty Crocker website' })
+    ),
+    makeRecipe({ id: 'card', name: 'Grandma Fudge', sourceName: 'Handwritten index card' }),
+    makeRecipe({ id: 'own', name: 'Our Chili', source: 'user-created' }),
+  ];
+  const show = (props = {}) =>
+    renderWithProviders(<RecipeList recipes={shelved} onView={jest.fn()} {...props} />);
+
+  it('opens on the books, with the handwritten cards in the tin', () => {
+    show();
+    expect(screen.getByRole('button', { name: /Betty Crocker/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Our own recipes/ })).toBeInTheDocument();
+    expect(screen.getAllByText('Grandma Fudge').length).toBeGreaterThan(0);
+    // The recipes themselves are inside the books.
+    expect(screen.queryByText('Betty 3')).not.toBeInTheDocument();
+  });
+
+  it('hands over the book that was pulled out', async () => {
+    const onOpenBook = jest.fn();
+    const { user } = show({ onOpenBook });
+    await user.click(screen.getByRole('button', { name: /Betty Crocker/ }));
+    expect(onOpenBook.mock.calls[0][0]).toMatchObject({ id: 'betty-crocker', count: 9 });
+    expect(onOpenBook.mock.calls[0][1]).toBeInstanceOf(HTMLElement);
+  });
+
+  it('finds a book by its title, along with recipes that match', async () => {
+    const onOpenBook = jest.fn();
+    const { user } = show({ onOpenBook });
+    await user.type(screen.getByLabelText('Search recipes'), 'betty');
+    expect(screen.getByText('Betty 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Betty Crocker/ }));
+    expect(onOpenBook.mock.calls[0][0].id).toBe('betty-crocker');
+  });
+
+  it('narrows to one book from the filters', async () => {
+    const { user } = show();
+    await user.click(screen.getByRole('button', { name: 'Filters' }));
+    await user.selectOptions(await screen.findByLabelText('Book'), 'ours');
+    expect(screen.getByText('Our Chili')).toBeInTheDocument();
+    expect(screen.queryByText('Betty 3')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Filters, 1 on' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear' }));
+    expect(screen.queryByText('Our Chili')).not.toBeInTheDocument();
+  });
+
+  it('shows a long list a page at a time', async () => {
+    const many = Array.from({ length: 70 }, (_, i) => makeRecipe({ id: `m${i}`, name: `R ${i}` }));
+    const { user } = render({ recipes: many });
+    expect(cardNames()).toHaveLength(60);
+    await user.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(cardNames()).toHaveLength(70);
   });
 });

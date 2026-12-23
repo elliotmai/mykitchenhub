@@ -430,7 +430,9 @@ describe('adding an item', () => {
     const { result } = await renderList();
 
     await act(async () => {
-      expect(await result.current.addItem({ name: 'Batteries' })).toEqual({ success: true });
+      expect(await result.current.addItem({ name: 'Batteries' })).toMatchObject({
+        success: true,
+      });
     });
 
     const { path, data } = lastAdd();

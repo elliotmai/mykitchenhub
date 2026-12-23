@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Analytics — shopping patterns
+   Spending
    Chart chrome kept recessive so the marks are the only loud thing on screen.
    ========================================================================== */
 
@@ -7,7 +7,8 @@
    Chart frame
    -------------------------------------------------------------------------- */
 .chart-frame__title {
-  margin-bottom: var(--mkh-spacing-xs);
+  margin-bottom: 4px;
+  font-size: 1.375rem;
   color: var(--mkh-text-primary);
 }
 
@@ -35,8 +36,12 @@
 }
 
 .chart-frame__table > summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mkh-primary);
+  font-weight: 600;
   cursor: pointer;
-  color: var(--mkh-text-secondary);
 }
 
 .chart-frame__table-scroll {
@@ -67,53 +72,81 @@
 }
 
 /* --------------------------------------------------------------------------
-   Hero figure — exactly one per view
+   Page
    -------------------------------------------------------------------------- */
-.shopping-patterns__hero-label {
-  margin-bottom: var(--mkh-spacing-xs);
-  font-size: var(--mkh-font-size-small);
-  color: var(--mkh-text-secondary);
-}
-
-.shopping-patterns__hero-value {
-  margin-bottom: var(--mkh-spacing-xs);
-  font-family: var(--mkh-font-family);
-  font-size: 3rem;
-  font-weight: var(--mkh-font-weight-semibold);
-  line-height: 1.1;
-  color: var(--mkh-text-primary);
-}
-
-.shopping-patterns__hero-hint {
-  margin-bottom: 0;
-  font-size: var(--mkh-font-size-small);
-  color: var(--mkh-text-muted);
-}
-
-/* --------------------------------------------------------------------------
-   Stat row
-   -------------------------------------------------------------------------- */
-.shopping-stat .card-body {
+.spend-wait {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--mkh-spacing-xs);
-  padding: var(--mkh-spacing-md);
-}
-
-.shopping-stat__icon {
+  gap: 10px;
+  align-items: center;
+  padding: 40px 0;
   color: var(--mkh-text-secondary);
 }
 
-.shopping-stat__value {
-  font-size: 1.5rem;
-  font-weight: var(--mkh-font-weight-semibold);
-  color: var(--mkh-text-primary);
+.spend-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 8px 0 28px;
+  padding: 18px 0;
+  border-block: 1px solid var(--mkh-border);
 }
 
-.shopping-stat__label {
-  font-size: var(--mkh-font-size-small);
+.spend-totals > .is-main {
+  grid-column: 1 / -1;
+}
+
+.spend-totals dt {
   color: var(--mkh-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.spend-totals dd {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.spend-totals .is-main dd {
+  font-size: 2rem;
+  line-height: 1.2;
+}
+
+.spend-totals .is-main .spend-totals__note {
+  color: var(--mkh-text-muted);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.spend-hint {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--mkh-accent-soft);
+}
+
+.spend-charts {
+  display: grid;
+  gap: 36px 52px;
+  padding-bottom: 32px;
+}
+
+.spend-charts > * {
+  min-width: 0;
+}
+
+@media (min-width: 992px) {
+  .spend-totals {
+    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+  }
+
+  .spend-totals > .is-main {
+    grid-column: auto;
+  }
+
+  .spend-charts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -146,7 +179,7 @@
 .frequent-items__table tbody th {
   font-weight: var(--mkh-font-weight-medium);
   color: var(--mkh-text-primary);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .frequent-items__table td {

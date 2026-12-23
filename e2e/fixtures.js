@@ -49,7 +49,7 @@ const LOGIN_ATTEMPTS = 3;
 /**
  * One pass at the login form. Throws with a *reason* rather than a timeout.
  *
- * The previous version waited only for the dashboard URL, which meant every
+ * The previous version waited only for the next URL, which meant every
  * way of not reaching it — a refused sign-in, a dropped click, a request that
  * never came back — looked identical: thirty seconds of nothing, then
  * "waitForURL timed out". A flake reported that way cannot be diagnosed from
@@ -80,13 +80,13 @@ const attemptLogin = async (page, account) => {
   // unhandled rejection long after the test that caused it has finished.
   await page.waitForFunction(
     () =>
-      window.location.pathname.startsWith('/dashboard') ||
+      window.location.pathname.startsWith('/meal-plan') ||
       document.querySelector('.alert-danger') !== null,
     null,
     { timeout: LOGIN_TIMEOUT_MS }
   );
 
-  if (new URL(page.url()).pathname.startsWith('/dashboard')) return;
+  if (new URL(page.url()).pathname.startsWith('/meal-plan')) return;
 
   const message = await page
     .locator('.alert-danger')
@@ -97,7 +97,7 @@ const attemptLogin = async (page, account) => {
 };
 
 /**
- * Signs in through the real login form and waits for the dashboard.
+ * Signs in through the real login form and waits for this week.
  *
  * Called by e2e/auth.spec.js, which is about signing in, and once per worker by
  * the storageState fixture below. Every other spec starts from the captured
@@ -137,26 +137,22 @@ const login = async (page, account = TEST_USER) => {
  * Adds an item through the real add-item modal, the way a person would.
  *
  * Shared because three specs need it and every one of them needs it to be the
- * *shipped* writer: the dashboard, the analytics page and the waste alerts all
+ * *shipped* writer: this week, the spending page and the waste alerts all
  * read a collection the inventory page owns, and a fixture written straight to
  * the database proves nothing about whether those two halves agree.
  *
- * Fields are addressed by placeholder. The modal has two <select> elements
- * (unit, then storage location) and its Form.Label elements are not associated
- * with their inputs via htmlFor, so getByLabel finds nothing.
- *
  * @param {import('@playwright/test').Page} page - already on a page with the
- *   "Add Item" button, or anywhere if `navigate` is left true
+ *   "Add food" button, or anywhere if `navigate` is left true
  * @param {object} item - name (required), quantity, price, store
  */
 const addInventoryItem = async (page, { name, quantity = '1', price, store, navigate = true }) => {
   if (navigate) {
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Food at home' })).toBeVisible();
   }
 
   await page
-    .getByRole('button', { name: /add item/i })
+    .getByRole('button', { name: /^Add (food|your first food)$/ })
     .first()
     .click();
 
@@ -172,13 +168,11 @@ const addInventoryItem = async (page, { name, quantity = '1', price, store, navi
       .last()
       .fill(store);
 
-  // Storage location is required; its <select> is the one containing the
-  // "Select a location…" prompt.
-  const locationSelect = modal.locator('select').filter({ hasText: 'Select a location' });
-  const firstLocation = await locationSelect.locator('option').nth(1).getAttribute('value');
-  await locationSelect.selectOption(firstLocation);
+  // Where it is kept is required; the first real choice will do.
+  const place = modal.getByLabel(/^Kept in/);
+  await place.selectOption(await place.locator('option').nth(1).getAttribute('value'));
 
-  await modal.getByRole('button', { name: 'Add Item' }).click();
+  await modal.getByRole('button', { name: 'Add it' }).click();
   await expect(modal).not.toBeVisible();
 };
 
@@ -247,7 +241,7 @@ const test = withWhatsNewOption(base).extend({
       try {
         await login(page, workerAccount);
         // Confirm the app really considers us signed in before capturing.
-        await expect(page.getByText(/good (morning|afternoon|evening)/i)).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Plan my week' })).toBeVisible();
 
         await saveSignedInState(page, file);
       } finally {
@@ -310,14 +304,14 @@ const test = withWhatsNewOption(base).extend({
   /**
    * A signed-in page, already showing the app.
    *
-   * This still navigates to the dashboard so the fixture hands back a *loaded*
+   * This still navigates to this week so the fixture hands back a *loaded*
    * page: specs reasonably expect that, and a fixture that silently yields
    * about:blank fails in a very confusing way.
    *
    * Specs that want a different route just navigate again.
    */
   authedPage: async ({ page, workerAccount }, use) => {
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
 
     // Wait for the app to finish deciding whether it is signed in. Until then
     // ProtectedRoute is showing its loader, so returning here would hand the
@@ -390,20 +384,36 @@ const fillUntilEnabled = async (field, button, value) => {
 /** The header row every CSV fixture starts with. */
 const CSV_HEADER = 'name,quantity,unit,location';
 
+/**
+ * Opens the spreadsheet importer from the food page: it is offered in the
+ * "Add food" form, beside typing things in one at a time.
+ */
+const openImporter = async (page) => {
+  const modal = page.locator('.modal.show');
+  const file = modal.getByLabel('Choose a CSV file');
+
+  // Under a loaded machine a click occasionally lands on the button before
+  // React has wired it up: nothing opens, and the spec fails somewhere far
+  // from the cause. Retry the clicks rather than the whole test — the importer
+  // still has to open, this only stops a dropped click reading as a bug.
+  await expect(async () => {
+    if (!(await file.count())) {
+      if (!(await modal.isVisible())) {
+        await page.getByRole('button', { name: 'Add food' }).first().click({ timeout: 2_000 });
+      }
+      await modal
+        .getByRole('button', { name: 'Import a spreadsheet instead' })
+        .click({ timeout: 2_000 });
+    }
+    await expect(file).toBeAttached({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+
+  return modal;
+};
+
 /** Attaches a CSV to the importer's file input, without touching the disk. */
 const chooseCSV = async (page, text, name = 'kitchen.csv') => {
-  const modal = page.locator('.modal.show');
-
-  // Under a loaded machine this click occasionally lands on the button before
-  // React has wired it up: nothing opens, and the spec fails somewhere far
-  // from the cause. Retry the click itself rather than the whole test — the
-  // modal still has to open, this only stops a dropped click reading as a bug.
-  await expect(async () => {
-    if (!(await modal.isVisible())) {
-      await page.getByRole('button', { name: /import csv/i }).click();
-    }
-    await expect(modal).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
+  const modal = await openImporter(page);
 
   await modal.getByLabel('Choose a CSV file').setInputFiles({
     name,

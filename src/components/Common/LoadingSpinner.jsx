@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Button } from 'react-bootstrap';
 import { Loader2 } from 'lucide-react';
 import './LoadingSpinner.css';
 
@@ -57,16 +58,35 @@ const LoadingSpinner = ({
   );
 };
 
+/** How long a page may load before the loader says so and offers a way out. */
+export const SLOW_PAGE_MS = 12_000;
+
 /**
  * PageLoader Component
  *
- * A centered full-page loading state for initial page loads.
+ * A centered full-page loading state for initial page loads. A load that
+ * never finishes (a stalled connection) must not leave anyone stuck on a
+ * spinner, so after a while it offers to try again.
  */
-export const PageLoader = ({ text = 'Loading...' }) => (
-  <div className="page-loader">
-    <LoadingSpinner size="xl" variant="primary" text={text} />
-  </div>
-);
+export const PageLoader = ({ text = 'Loading...' }) => {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_PAGE_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <div className="page-loader">
+      <LoadingSpinner size="xl" variant="primary" text={text} />
+      {slow && (
+        <div className="page-loader__slow" role="alert">
+          <p>This is taking longer than usual. Check your connection, then try again.</p>
+          <Button onClick={() => window.location.reload()}>Try again</Button>
+        </div>
+      )}
+    </div>
+  );
+};
 
 /**
  * ButtonLoader Component

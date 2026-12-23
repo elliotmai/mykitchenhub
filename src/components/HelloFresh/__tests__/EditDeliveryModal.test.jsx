@@ -133,7 +133,7 @@ it('never offers the counts the import produced', () => {
 
   expect(screen.queryByLabelText(/meals/i)).not.toBeInTheDocument();
   expect(screen.queryByLabelText(/items/i)).not.toBeInTheDocument();
-  expect(screen.getByText(/not editable/i)).toBeInTheDocument();
+  expect(screen.getByText(/can’t be changed/i)).toBeInTheDocument();
 });
 
 it('closes once the save lands', async () => {

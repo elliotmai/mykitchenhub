@@ -4,7 +4,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { Modal, Form, Button, Row, Col, Alert } from 'react-bootstrap';
-import { Package, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { resolveShelfLifeDays, isCustomShelfLife, cleanAlsoCovers } from '../../hooks/useInventory';
 import { parseAmount } from '../../utils/recipeImport';
 import { asDate, itemBatches } from '../../utils/stockBatches';
@@ -34,20 +34,30 @@ const UNIT_OPTIONS = [
   '',
   'lbs',
   'oz',
-  'kg',
-  'g',
   'cups',
-  'fl oz',
-  'L',
-  'ml',
+  'pints',
+  'quarts',
   'gallons',
-  'bushels',
+  'fl oz',
+  'bags',
+  'bottles',
+  'boxes',
+  'bunches',
+  'cans',
+  'cartons',
+  'heads',
+  'jars',
+  'loaves',
+  'packs',
   'pieces',
   'slices',
-  'cans',
-  'bags',
-  'boxes',
-  'jars',
+  'sticks',
+  'tubs',
+  'bushels',
+  'kg',
+  'g',
+  'L',
+  'ml',
 ];
 
 /**
@@ -109,8 +119,20 @@ const EMPTY_FORM = {
  * @param {function} onSave        - async (data) => { success, error }
  * @param {array}    locations     - Array of storageLocation objects from useStorageLocations
  * @param {object}   editItem      - If provided, pre-fills form for editing
+ * @param {object}   start         - What a new item starts with, like { alwaysHave: true }
+ * @param {function} onRemove      - async (item) => result, offered while editing
+ * @param {function} onImport      - () => void, offered while adding
  */
-const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null }) => {
+const AddItemModal = ({
+  show,
+  onHide,
+  onSave,
+  onRemove,
+  onImport,
+  locations = [],
+  editItem = null,
+  start = null,
+}) => {
   const isEditing = Boolean(editItem);
 
   const [form, setForm] = useState(EMPTY_FORM);
@@ -166,12 +188,12 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
           : []
       );
     } else {
-      setForm(EMPTY_FORM);
+      setForm({ ...EMPTY_FORM, ...start });
       setShelfLifeTouched(false);
       setPurchases([]);
     }
     setError('');
-  }, [show, editItem]);
+  }, [show, editItem, start]);
 
   // When the selected location changes, update locationType + default shelfLifeDays
   const handleLocationChange = (locationId) => {
@@ -244,7 +266,7 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
 
     // Validation
     if (!form.name.trim()) {
-      setError('Item name is required.');
+      setError('Give it a name.');
       return;
     }
     // A staple's amount is not tracked, so a blank quantity is fine: it is
@@ -278,11 +300,11 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
         ? 1
         : parseNumberField(form.quantity);
     if (isNaN(qty) || qty <= 0) {
-      setError('Quantity must be a number greater than 0.');
+      setError('Enter how much there is, like 2 or ½.');
       return;
     }
     if (!form.locationId) {
-      setError('Please select a storage location.');
+      setError('Pick where it is kept.');
       return;
     }
     const shelfLife =
@@ -290,7 +312,7 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
         ? Number(String(form.shelfLifeDays).trim())
         : undefined;
     if (shelfLife !== undefined && !(Number.isInteger(shelfLife) && shelfLife > 0)) {
-      setError('Shelf life must be a whole number of days.');
+      setError('Enter how long it keeps as a whole number of days.');
       return;
     }
     const price = String(form.price).trim() ? parseNumberField(form.price) : null;
@@ -337,21 +359,24 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
         ? resolveShelfLifeDays(form.name, form.locationType)
         : null;
 
-  const previewDate = previewDays
-    ? (() => {
-        const d = new Date();
-        d.setDate(d.getDate() + previewDays);
-        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-      })()
-    : null;
+  // Saving an edit that leaves the name, place and days alone keeps the date
+  // the item already has, so that is the date to show.
+  const keepsItsDate =
+    editItem?.expiresAt &&
+    !shelfLifeTouched &&
+    form.name.trim() === editItem.name &&
+    form.locationId === editItem.locationId;
+  const previewDate = (() => {
+    if (!previewDays) return null;
+    const date = keepsItsDate ? asDate(editItem.expiresAt) : new Date();
+    if (!keepsItsDate) date.setDate(date.getDate() + previewDays);
+    return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  })();
 
   return (
     <Modal show={show} onHide={onHide} centered size="md" scrollable>
       <Modal.Header closeButton className="border-0 pb-0">
-        <Modal.Title className="d-flex align-items-center gap-2">
-          <Package size={20} className="text-primary" />
-          {isEditing ? 'Edit Item' : 'Add Inventory Item'}
-        </Modal.Title>
+        <Modal.Title>{isEditing ? `Edit ${editItem.name}` : 'Add food'}</Modal.Title>
       </Modal.Header>
 
       <Form onSubmit={handleSubmit} onKeyDown={handleKeyDown} noValidate autoComplete="off">
@@ -365,7 +390,7 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
           {/* Name */}
           <Form.Group className="mb-3" controlId="item-name">
             <Form.Label className="fw-semibold">
-              Item Name <span className="text-danger">*</span>
+              Name <span className="text-danger">*</span>
             </Form.Label>
             <Form.Control
               type="text"
@@ -419,7 +444,7 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
             <Col xs={5}>
               <Form.Group controlId="item-quantity">
                 <Form.Label className="fw-semibold">
-                  Quantity {!form.alwaysHave && <span className="text-danger">*</span>}
+                  Amount {!form.alwaysHave && <span className="text-danger">*</span>}
                 </Form.Label>
                 <Form.Control
                   type="text"
@@ -443,11 +468,14 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
             </Col>
             <Col xs={7}>
               <Form.Group controlId="item-unit">
-                <Form.Label className="fw-semibold">Unit</Form.Label>
+                <Form.Label className="fw-semibold">Counted in</Form.Label>
                 <Form.Select value={form.unit} onChange={handleChange('unit')}>
-                  {UNIT_OPTIONS.map((u) => (
+                  {(UNIT_OPTIONS.includes(form.unit)
+                    ? UNIT_OPTIONS
+                    : [form.unit, ...UNIT_OPTIONS]
+                  ).map((u) => (
                     <option key={u} value={u}>
-                      {u || '— none —'}
+                      {u || 'each'}
                     </option>
                   ))}
                 </Form.Select>
@@ -459,7 +487,7 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
             <fieldset className="mb-3" data-testid="purchase-editor">
               <legend className="fw-semibold fs-6 mb-1">Purchases</legend>
               <Form.Text className="d-block mb-2">
-                Each one keeps its own use-by date. The quantity above adds them up.
+                Each one keeps its own use-by date. The amount above adds them up.
               </Form.Text>
               {purchases.map((purchase, index) => (
                 <div
@@ -504,22 +532,21 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
           {/* Storage Location */}
           <Form.Group className="mb-3" controlId="item-location">
             <Form.Label className="fw-semibold">
-              Storage Location <span className="text-danger">*</span>
+              Kept in <span className="text-danger">*</span>
             </Form.Label>
             {locations.length === 0 ? (
               <Alert variant="warning" className="py-2 mb-0">
-                No storage locations found. Add one in Settings first.
+                You have no place to keep food yet. Add one in Settings first.
               </Alert>
             ) : (
               <Form.Select
                 value={form.locationId}
                 onChange={(e) => handleLocationChange(e.target.value)}
               >
-                <option value="">Select a location…</option>
+                <option value="">Pick a place</option>
                 {locations.map((loc) => (
                   <option key={loc.id} value={loc.id}>
-                    {loc.icon ? `${loc.icon} ` : ''}
-                    {loc.label} ({loc.type})
+                    {loc.label}
                   </option>
                 ))}
               </Form.Select>
@@ -529,7 +556,7 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
           {/* Shelf Life Override — a staple has no expiry date */}
           {!form.alwaysHave && (
             <Form.Group className="mb-1" controlId="item-shelf-life">
-              <Form.Label className="fw-semibold">Shelf Life (days)</Form.Label>
+              <Form.Label className="fw-semibold">Keeps for, in days</Form.Label>
               <Form.Control
                 type="text"
                 inputMode="numeric"
@@ -538,7 +565,7 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
                 placeholder={
                   form.locationType
                     ? `Default: ${resolveShelfLifeDays(form.name, form.locationType)}`
-                    : 'Select a location first'
+                    : 'Pick a place first'
                 }
                 value={form.shelfLifeDays}
                 onChange={handleShelfLifeChange}
@@ -552,10 +579,10 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
               <Form.Text className="text-muted d-block" style={{ minHeight: '1.5em' }}>
                 {previewDate ? (
                   <>
-                    📅 Estimated expiry: <strong>{previewDate}</strong>
+                    Use by <strong>{previewDate}</strong>
                   </>
                 ) : (
-                  'Pick a location to estimate the expiry date.'
+                  'Pick a place and the use-by date is worked out for you.'
                 )}
               </Form.Text>
             </Form.Group>
@@ -620,14 +647,32 @@ const AddItemModal = ({ show, onHide, onSave, locations = [], editItem = null })
               </Col>
             </Row>
           )}
+          {!isEditing && onImport && (
+            <Button variant="link" className="px-0 mt-2" onClick={onImport} disabled={saving}>
+              Import a spreadsheet instead
+            </Button>
+          )}
         </Modal.Body>
 
         <Modal.Footer className="border-0 pt-0">
+          {isEditing && onRemove && (
+            <Button
+              variant="link"
+              className="me-auto text-danger px-0"
+              onClick={async () => {
+                const result = await onRemove(editItem);
+                if (result?.success === false) setError(result.error);
+              }}
+              disabled={saving}
+            >
+              Take it off
+            </Button>
+          )}
           <Button variant="light" onClick={onHide} disabled={saving}>
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={saving || locations.length === 0}>
-            {saving ? 'Saving…' : isEditing ? 'Save Changes' : 'Add Item'}
+            {saving ? 'Saving…' : isEditing ? 'Save' : 'Add it'}
           </Button>
         </Modal.Footer>
       </Form>

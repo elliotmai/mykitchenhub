@@ -34,39 +34,46 @@ const storedItem = async (name) => {
   return shoppingItem(name);
 };
 
+/** A named line on the list. */
+const lineFor = (page, name) => page.locator('.shop-line').filter({ hasText: name });
+
+const tickFor = (page, name) => page.getByRole('button', { name: `Got ${name}` });
+
+/** Opens the sheet that changes a typed line. */
+const changeLine = async (page, name) => {
+  await lineFor(page, name).locator('.shop-line__more').click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByLabel('Name', { exact: true })).toBeVisible();
+  return sheet;
+};
+
 /**
- * Type an item into the panel and wait for it to land in the database.
+ * Type an item into the list and wait for it to land in the database. `typed`
+ * is what goes in the box, amount and all; `name` is what it should be called.
  *
  * Returns only once the write has settled, which is also what makes a reload
  * safe afterwards: a navigation issued while a write is still in flight is
  * the case that hangs rather than fails (see TESTING.md).
  */
-const addItem = async (page, { name, quantity, unit }) => {
+const addItem = async (page, { name, typed = name }) => {
   const field = page.getByLabel('Add something to the shopping list');
   const addButton = page.getByRole('button', { name: /^Add$/ });
 
-  // This is what "clears the trolley" was actually failing on: 112 retries
-  // across sixty seconds against `<button disabled>`, surfacing as a timeout on
-  // the *next* click, which is why it read as a flake in a different part of
-  // the test from the one that dropped the value.
-  await fillUntilEnabled(field, addButton, name);
-
-  if (quantity !== undefined) await page.getByLabel('How many').fill(String(quantity));
-  if (unit !== undefined) await page.getByLabel('Unit').fill(unit);
+  // The box is React-controlled: a value typed before the page has settled can
+  // be lost, and then the button never enables.
+  await fillUntilEnabled(field, addButton, typed);
   await addButton.click();
 
   // `.first()` because this helper is also used for the duplicate case, where
-  // the same name is deliberately on both halves of the list — a bare
-  // getByText would then resolve to two elements and fail strict mode for a
-  // reason that has nothing to do with whether the add worked.
-  await expect(page.getByText(name).first()).toBeVisible();
+  // the same name is deliberately on both halves of the list.
+  await expect(lineFor(page, name).first()).toBeVisible();
   return storedItem(name);
 };
 
 test.describe('manual shopping list items', () => {
   test.beforeEach(async ({ authedPage }) => {
-    await authedPage.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
-    await expect(authedPage.getByRole('heading', { name: 'Meal Plan' })).toBeVisible();
+    await authedPage.goto('/shopping-list', { waitUntil: 'domcontentloaded' });
+    await expect(authedPage.getByRole('heading', { level: 1, name: 'Shopping' })).toBeVisible();
   });
 
   test('adds an item no recipe asked for, in the documented shape', async ({
@@ -98,13 +105,13 @@ test.describe('manual shopping list items', () => {
     expect(stored).not.toHaveProperty('weekId');
   });
 
-  test('keeps the quantity and unit a cook typed', async ({ authedPage: page }) => {
-    const name = `E2E Milk ${Date.now()}`;
+  test('reads the amount out of what a cook typed', async ({ authedPage: page }) => {
+    const name = `E2E Carrots ${Date.now()}`;
 
-    const stored = await addItem(page, { name, quantity: 2, unit: 'l' });
+    const stored = await addItem(page, { name, typed: `2 lb ${name}` });
 
-    expect(stored).toMatchObject({ quantity: 2, unit: 'l' });
-    await expect(page.getByText('2 l')).toBeVisible();
+    expect(stored).toMatchObject({ quantity: 2, unit: 'lb' });
+    await expect(lineFor(page, name)).toContainText('2 lb');
   });
 
   test('survives a reload — the derived half of the list cannot', async ({ authedPage: page }) => {
@@ -112,7 +119,7 @@ test.describe('manual shopping list items', () => {
     await addItem(page, { name });
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Meal Plan' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Shopping' })).toBeVisible();
 
     // Rendered from the database this time, not from the state the form left
     // behind — which is the entire point of the collection.
@@ -126,12 +133,11 @@ test.describe('manual shopping list items', () => {
     await addItem(page, { name });
 
     await page.getByRole('button', { name: 'Next week' }).click();
-    await expect(page.getByText(name)).toBeVisible();
-
-    await page.getByRole('button', { name: 'Next week' }).click();
+    await expect(page).toHaveURL(/week=/);
     await expect(page.getByText(name)).toBeVisible();
 
     await page.getByRole('button', { name: 'This week' }).click();
+    await expect(page).not.toHaveURL(/week=/);
     await expect(page.getByText(name)).toBeVisible();
   });
 
@@ -139,7 +145,7 @@ test.describe('manual shopping list items', () => {
     const name = `E2E Birthday Cake ${Date.now()}`;
     await addItem(page, { name });
 
-    await page.getByRole('checkbox', { name: `Tick ${name} off` }).click();
+    await tickFor(page, name).click();
 
     await expect
       .poll(async () => (await shoppingItem(name))?.status, { timeout: 10_000 })
@@ -150,9 +156,9 @@ test.describe('manual shopping list items', () => {
     expect(bought).toBeTruthy();
     expect(bought.boughtAt).toBeTruthy();
     expect(bought.createdAt).toBeTruthy();
-    await expect(page.getByRole('heading', { name: /^Cart/ })).toBeVisible();
+    await expect(page.getByText(/^\d+ in the cart$/)).toBeVisible();
 
-    await page.getByRole('checkbox', { name: `Put ${name} back on the list` }).click();
+    await page.getByRole('button', { name: `Put ${name} back on the list` }).click();
 
     await expect
       .poll(async () => (await shoppingItem(name))?.status, { timeout: 10_000 })
@@ -170,7 +176,7 @@ test.describe('manual shopping list items', () => {
     const stored = await addItem(page, { name });
     const writtenDown = stored.createdAt;
 
-    await page.getByRole('checkbox', { name: `Tick ${name} off` }).click();
+    await tickFor(page, name).click();
 
     await expect
       .poll(async () => (await shoppingItem(name))?.status, { timeout: 10_000 })
@@ -178,7 +184,9 @@ test.describe('manual shopping list items', () => {
     expect((await shoppingItem(name)).createdAt.toMillis()).toBe(writtenDown.toMillis());
   });
 
-  test('clears the trolley, leaving what is still to buy', async ({ authedPage: page }) => {
+  test('clears what was typed and bought, leaving what is still to buy', async ({
+    authedPage: page,
+  }) => {
     const stamp = Date.now();
     const boughtName = `E2E Sponges ${stamp}`;
     const keptName = `E2E Washing Up Liquid ${stamp}`;
@@ -186,33 +194,42 @@ test.describe('manual shopping list items', () => {
     await addItem(page, { name: keptName });
     await addItem(page, { name: boughtName });
 
-    await page.getByRole('checkbox', { name: `Tick ${boughtName} off` }).click();
+    await tickFor(page, boughtName).click();
     await expect
       .poll(async () => (await shoppingItem(boughtName))?.status, { timeout: 10_000 })
       .toBe('bought');
 
-    await page.getByRole('button', { name: 'Clear' }).click();
+    await page.getByRole('button', { name: 'Put it away' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Clear what you typed in without putting it away' })
+      .click();
 
     await expect
       .poll(async () => Boolean(await shoppingItem(boughtName)), { timeout: 10_000 })
       .toBe(false);
-    // The one still to buy is untouched — "clear" means the trolley, not the list.
+    // The one still to buy is untouched — "clear" means the cart, not the list.
     expect(await shoppingItem(keptName)).toBeTruthy();
     await expect(page.getByText(keptName)).toBeVisible();
   });
 
-  test('adds a bought item to the kitchen from the cart, and takes it off the list', async ({
+  test('puts a bought item away in the kitchen, and takes it off the list', async ({
     authedPage: page,
   }) => {
     const name = `E2E Sponges ${Date.now()}`;
-    await addItem(page, { name, quantity: 3 });
+    await addItem(page, { name, typed: `3 ${name}` });
 
-    await page.getByRole('checkbox', { name: `Tick ${name} off` }).click();
+    await tickFor(page, name).click();
     await expect
       .poll(async () => (await shoppingItem(name))?.status, { timeout: 10_000 })
       .toBe('bought');
 
-    await page.getByRole('button', { name: `Add ${name} to kitchen` }).click();
+    await page.getByRole('button', { name: 'Put it away' }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByLabel(`How much ${name}`)).toHaveValue('3');
+    await sheet.getByLabel(`Where ${name} goes`).selectOption({ label: 'Pantry' });
+    await sheet.getByRole('button', { name: /^Put away/ }).click();
+    await expect(sheet).toHaveCount(0);
 
     await expect
       .poll(async () => Boolean(await inventoryItem(name)), { timeout: 10_000 })
@@ -227,7 +244,8 @@ test.describe('manual shopping list items', () => {
     const name = `E2E Cling Film ${Date.now()}`;
     await addItem(page, { name });
 
-    await page.getByRole('button', { name: `Remove ${name}` }).click();
+    const sheet = await changeLine(page, name);
+    await sheet.getByRole('button', { name: 'Take it off' }).click();
 
     await expect
       .poll(async () => Boolean(await shoppingItem(name)), { timeout: 10_000 })
@@ -253,14 +271,15 @@ test.describe('manual shopping list items', () => {
     });
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByText('200 g')).toBeVisible();
+    await expect(lineFor(page, ingredient)).toContainText('7 oz');
 
     await addItem(page, { name: ingredient });
 
-    await expect(page.getByText(ingredient)).toHaveCount(2);
-    await expect(page.getByText(/this week’s meals need it too/)).toBeVisible();
-    // The derived line keeps the quantity it was computed with.
-    await expect(page.getByText('200 g')).toBeVisible();
+    await expect(lineFor(page, ingredient)).toHaveCount(2);
+    await expect(lineFor(page, ingredient).getByText(/meals need it too/)).toBeVisible();
+    // The derived line keeps the amount it was computed with: 200 g, as a US
+    // kitchen reads it.
+    await expect(lineFor(page, ingredient).filter({ hasText: '7 oz' })).toHaveCount(1);
   });
 
   test('ticks off a line the week computed on the week, not as an item', async ({
@@ -284,11 +303,10 @@ test.describe('manual shopping list items', () => {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await expect(page.getByText(ingredient)).toBeVisible();
 
-    const derivedRow = page.locator('li').filter({ hasText: ingredient });
-    await derivedRow.getByRole('checkbox', { name: /^Tick .* off$/ }).click();
+    await tickFor(page, ingredient).click();
     await expect(
-      derivedRow.getByRole('checkbox', { name: /^Put .* back on the list$/ })
-    ).toBeChecked();
+      page.getByRole('button', { name: `Put ${ingredient} back on the list` })
+    ).toHaveAttribute('aria-pressed', 'true');
 
     const normalized = ingredient.toLowerCase();
     await expect
@@ -310,14 +328,15 @@ test.describe('manual shopping list items', () => {
     authedPage: page,
   }) => {
     const name = `E2E Mlik ${Date.now()}`;
-    const stored = await addItem(page, { name, quantity: 1, unit: '' });
+    const stored = await addItem(page, { name, typed: `1 ${name}` });
 
-    await page.getByRole('button', { name: `Edit ${name}` }).click();
+    const sheet = await changeLine(page, name);
     const corrected = name.replace('Mlik', 'Milk');
-    await page.getByLabel(`Name for ${name}`).fill(corrected);
-    await page.getByLabel(`How many ${name}`).fill('2');
-    await page.getByLabel(`Unit for ${name}`).fill('l');
-    await page.getByRole('button', { name: /^Save$/ }).click();
+    await sheet.getByLabel('Name', { exact: true }).fill(corrected);
+    await sheet.getByLabel('Amount').fill('2');
+    await sheet.getByLabel('Counted in').fill('gallon');
+    await sheet.getByRole('button', { name: /^Save$/ }).click();
+    await expect(sheet).toHaveCount(0);
 
     const after = await storedItem(corrected);
     expect(after).toMatchObject({
@@ -327,7 +346,7 @@ test.describe('manual shopping list items', () => {
       // stop matching it and the list would show two.
       normalized: corrected.toLowerCase(),
       quantity: 2,
-      unit: 'l',
+      unit: 'gallon',
       source: 'manual',
     });
     // The rules pin it, and an edit is exactly the write that would try.
@@ -341,10 +360,12 @@ test.describe('manual shopping list items', () => {
     const name = `E2E Cling Film ${Date.now()}`;
     await addItem(page, { name });
 
-    await page.getByRole('button', { name: `Edit ${name}` }).click();
-    await page.getByLabel(`Name for ${name}`).fill('   ');
+    const sheet = await changeLine(page, name);
+    await sheet.getByLabel('Name', { exact: true }).fill('   ');
+    await sheet.getByRole('button', { name: /^Save$/ }).click();
 
-    await expect(page.getByRole('button', { name: /^Save$/ })).toBeDisabled();
+    // It says what is wrong and stays open.
+    await expect(sheet.getByRole('alert')).toBeVisible();
     expect(await shoppingItem(name)).toMatchObject({ name });
   });
 
@@ -358,5 +379,53 @@ test.describe('manual shopping list items', () => {
     await expect(add).toBeDisabled();
 
     expect((await shoppingItems()).length).toBe(before);
+  });
+});
+
+test.describe('stores', () => {
+  test('groups the list by store, and remembers where a thing is bought', async ({
+    authedPage: page,
+  }) => {
+    const stamp = Date.now();
+    const store = `E2E Mart ${stamp}`;
+    const name = `E2E Olives ${stamp}`;
+
+    await page.goto('/shopping-list', { waitUntil: 'domcontentloaded' });
+    await addItem(page, { name });
+
+    await page.getByRole('button', { name: /^(Edit|Add your) stores$/ }).click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByLabel('Add a store').fill(store);
+    await sheet.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(sheet.getByRole('button', { name: `Remove ${store}` })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+
+    // Nothing says where it is bought yet.
+    await expect(
+      page.getByRole('region', { name: /^No store yet/ }).locator('.shop-line', { hasText: name })
+    ).toBeVisible();
+
+    await lineFor(page, name).locator('.shop-line__more').click();
+    await page.getByRole('dialog').getByRole('button', { name: store }).click();
+    const group = page.getByRole('region', { name: new RegExp(`^${store}`) });
+    await expect(group.locator('.shop-line', { hasText: name })).toBeVisible();
+
+    // Still there after a reload: it was stored, not just moved on screen.
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(group.locator('.shop-line', { hasText: name })).toBeVisible();
+
+    // One store at a time, for standing in it.
+    await page.getByRole('button', { name: new RegExp(`^${store}`) }).click();
+    await expect(page.locator('.shop-store')).toHaveCount(1);
+    await expect(lineFor(page, name)).toBeVisible();
+
+    // Leave the kitchen without stores, as the other specs expect it.
+    await page.getByRole('button', { name: 'Edit stores' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: `Remove ${store}` })
+      .click();
+    await expect(page.getByRole('dialog').getByText(store)).toHaveCount(0);
   });
 });

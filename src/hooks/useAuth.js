@@ -26,6 +26,7 @@ import {
   limit,
   serverTimestamp,
 } from '../backend/firestore';
+import { activeKitchen } from '../backend/supabase';
 import { auth, db } from '../services/firebase';
 import { authErrorMessage, friendlyError } from '../utils/firebaseErrors';
 
@@ -74,7 +75,7 @@ export const AuthProvider = ({ children }) => {
           const userDoc = await getDoc(doc(db, 'users', signedIn.uid));
           if (userDoc.exists()) {
             setUserProfile(userDoc.data());
-          } else if (signedIn.email) {
+          } else if (signedIn.email && !activeKitchen()) {
             // Someone from Hive opening KitchenHub for the first time: give
             // them a profile (and the household its shelves, if it has none).
             await provisionProfileLocally(signedIn.uid, signedIn.email, signedIn.displayName);
@@ -300,6 +301,13 @@ export const AuthProvider = ({ children }) => {
         // Update Firebase Auth profile if display name is included
         if (updates.displayName) {
           await updateProfile(user, { displayName: updates.displayName });
+        }
+
+        // In a kitchen shared with them they have no profile document (and may
+        // not write one): their name on the account is all there is.
+        if (activeKitchen()) {
+          setUserProfile((prev) => ({ ...prev, ...updates }));
+          return { success: true };
         }
 
         // Update Firestore profile

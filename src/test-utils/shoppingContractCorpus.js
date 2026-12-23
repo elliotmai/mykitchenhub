@@ -426,6 +426,8 @@ const SECTION_NAMES = [
 
 /** Raw names and units for the two ingredientMeasure copies. */
 const MEASURE_NAMES = [
+  'Spice Blend: ¼ tsp ground cardamom',
+  '1 1/2 cups all-purpose flour',
   'Boneless Skinless Chicken Breast, Cut Into Bite-Sized Pieces',
   'Steak, Such As Sirloin, Strip, Or Ribeye',
   'Fresh Or Dried Cranberries',

@@ -71,7 +71,7 @@ describe('CSVImporter', () => {
 
     await chooseFile(user, GOOD_CSV, 'january.csv');
 
-    expect(await screen.findByText(/january\.csv — 2 rows/)).toBeInTheDocument();
+    expect(await screen.findByText(/january\.csv, 2 rows/)).toBeInTheDocument();
   });
 
   it('lists every bad row with its line number and what is wrong', async () => {

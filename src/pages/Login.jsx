@@ -41,8 +41,8 @@ const Login = () => {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Get redirect path from location state or default to dashboard
-  const from = location.state?.from?.pathname || '/dashboard';
+  // Get redirect path from location state or default to the week
+  const from = location.state?.from?.pathname || '/meal-plan';
 
   /**
    * Handle form submission based on current mode

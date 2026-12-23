@@ -200,9 +200,7 @@ const GeneratePlanModal = ({ show, onHide, onGenerate, weekDays, entriesByDay, p
     >
       <Form onSubmit={submit}>
         <Modal.Header closeButton={!busy}>
-          <Modal.Title id="plan-modal-title" style={{ fontSize: 'var(--mkh-font-size-lg)' }}>
-            Plan my week
-          </Modal.Title>
+          <Modal.Title id="plan-modal-title">Plan my week</Modal.Title>
         </Modal.Header>
 
         <Modal.Body className="d-flex flex-column gap-4">
@@ -244,7 +242,7 @@ const GeneratePlanModal = ({ show, onHide, onGenerate, weekDays, entriesByDay, p
                         <span className="plan-day__label">
                           <strong>{day.label}</strong>{' '}
                           <span className="text-muted">
-                            {day.dayOfMonth} {day.monthLabel}
+                            {day.monthLabel} {day.dayOfMonth}
                           </span>
                         </span>
                       }
@@ -345,20 +343,23 @@ const GeneratePlanModal = ({ show, onHide, onGenerate, weekDays, entriesByDay, p
               }
             />
           </section>
+        </Modal.Body>
 
+        <Modal.Footer className="plan-modal__footer">
           {progress && (
-            <Alert variant="info" className="mb-0 d-flex align-items-center gap-2" role="status">
+            <Alert
+              variant="info"
+              className="mb-0 w-100 d-flex align-items-center gap-2"
+              role="status"
+            >
               <Spinner animation="border" size="sm" /> {progress}
             </Alert>
           )}
           {error && (
-            <Alert variant="danger" className="mb-0">
+            <Alert variant="danger" className="mb-0 w-100">
               {error}
             </Alert>
           )}
-        </Modal.Body>
-
-        <Modal.Footer className="plan-modal__footer">
           <Link
             to="/settings#meal-planning"
             className="plan-modal__defaults small"

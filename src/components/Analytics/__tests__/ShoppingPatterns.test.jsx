@@ -45,8 +45,8 @@ describe('ShoppingPatterns', () => {
   it('says it is working rather than claiming there is no data', () => {
     render(<ShoppingPatterns analytics={analytics({ loading: true })} />);
 
-    expect(screen.getByText('Working out your shopping patterns…')).toBeInTheDocument();
-    expect(screen.queryByText('No shopping history yet')).not.toBeInTheDocument();
+    expect(screen.getByText('Adding it up')).toBeInTheDocument();
+    expect(screen.queryByText('Nothing bought yet')).not.toBeInTheDocument();
   });
 
   it('explains how to get started when nothing has been bought', () => {
@@ -62,50 +62,50 @@ describe('ShoppingPatterns', () => {
       />
     );
 
-    expect(screen.getByText('No shopping history yet')).toBeInTheDocument();
-    expect(screen.getByText(/add a price and a store/i)).toBeInTheDocument();
+    expect(screen.getByText('Nothing bought yet')).toBeInTheDocument();
+    expect(screen.getByText(/put a price and a store on food/i)).toBeInTheDocument();
   });
 
   it('survives being handed nothing at all', () => {
     render(<ShoppingPatterns />);
 
-    expect(screen.getByText('No shopping history yet')).toBeInTheDocument();
+    expect(screen.getByText('Nothing bought yet')).toBeInTheDocument();
   });
 
   it('leads with the total spend as the one hero number', () => {
     const { container } = render(<ShoppingPatterns analytics={analytics()} />);
 
-    expect(container.querySelectorAll('.shopping-patterns__hero-value')).toHaveLength(1);
+    expect(container.querySelectorAll('.spend-totals .is-main')).toHaveLength(1);
     expect(screen.getByText('$48.25')).toBeInTheDocument();
-    expect(screen.getByText('across 4 priced purchases')).toBeInTheDocument();
+    expect(screen.getByText('from 4 purchases with a price')).toBeInTheDocument();
   });
 
   it('renders all four panels once there is data', () => {
     render(<ShoppingPatterns analytics={analytics()} />);
 
     expect(screen.getByRole('heading', { name: 'Bought most often' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Grocery spend by month' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Spend by store' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Groceries by month' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'By store' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your regulars' })).toBeInTheDocument();
   });
 
   it('shows the summary numbers', () => {
     render(<ShoppingPatterns analytics={analytics()} />);
 
-    expect(screen.getByText('Purchases logged')).toBeInTheDocument();
-    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(screen.getByText('Purchases', { selector: 'dt' })).toBeInTheDocument();
+    expect(screen.getByText('5', { selector: 'dd' })).toBeInTheDocument();
     expect(screen.getByText('$12.06')).toBeInTheDocument();
-    expect(screen.getByText('Stores shopped')).toBeInTheDocument();
+    expect(screen.getByText('Stores', { selector: 'dt' })).toBeInTheDocument();
   });
 
-  it('says "Store shopped" when there is only one', () => {
+  it('says "Store" when there is only one', () => {
     render(
       <ShoppingPatterns
         analytics={analytics({ totals: { ...analytics().totals, storesUsed: 1 } })}
       />
     );
 
-    expect(screen.getByText('Store shopped')).toBeInTheDocument();
+    expect(screen.getByText('Store', { selector: 'dt' })).toBeInTheDocument();
   });
 
   it('still ranks favorites when no price was ever recorded, and says why', () => {
@@ -118,17 +118,17 @@ describe('ShoppingPatterns', () => {
       />
     );
 
-    expect(screen.getByText(/add a price when you add an item/i)).toBeInTheDocument();
+    expect(screen.getByText(/none of it has a price yet/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Bought most often' })).toBeInTheDocument();
     // The money chart shows its own empty state rather than a flat zero line.
-    expect(screen.getByText(/record a price when you add an item/i)).toBeInTheDocument();
+    expect(screen.getByText(/write a price when you add food/i)).toBeInTheDocument();
   });
 
   it('warns about a partial read without hiding the numbers it does have', () => {
     render(<ShoppingPatterns analytics={analytics({ error: 'Failed to load inventory' })} />);
 
     expect(
-      screen.getByText(/failed to load inventory\. figures may be incomplete/i)
+      screen.getByText(/failed to load inventory\. some numbers may be missing/i)
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Bought most often' })).toBeInTheDocument();
   });

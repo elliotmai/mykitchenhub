@@ -66,6 +66,7 @@
   background: var(--mkh-primary);
   border-color: var(--mkh-primary-active);
   font-weight: var(--mkh-font-weight-medium);
+  color: #fff;
 }
 
 /* Stepper */

@@ -15,11 +15,12 @@
 
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Form, Modal, Spinner } from 'react-bootstrap';
-import { ChevronDown, ChevronRight, Clock, Search, Star, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, Search, Star, X } from 'lucide-react';
 import { collection, doc, getDocs, query, updateDoc, where } from '../../backend/firestore';
 import { db } from '../../services/firebase';
 import { MEAL_TYPES, fromDayKey, shiftDayKey, toDayKey } from '../../hooks/useMealPlan';
 import { groupDishes } from '../../dishes/dishLogic';
+import { minutesLabel } from '../../utils/minutes';
 import { tagLabel } from '../../utils/tags';
 import {
   FREE_FROM_TAGS,
@@ -83,7 +84,7 @@ export const ingredientsForServings = (entry, servings, recipe = null) => {
 /** "Saturday, 5 December" under the date field, so the weekday is never a guess. */
 const longDayLabel = (key) =>
   /^\d{4}-\d{2}-\d{2}$/.test(String(key ?? ''))
-    ? fromDayKey(key).toLocaleDateString(undefined, {
+    ? fromDayKey(key).toLocaleDateString('en-US', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -102,15 +103,9 @@ const shortDayLabel = (key) =>
 
 const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-/** "35 min", "1 h 10", or null. */
-const timeLabel = (recipe) => {
-  const total = (Number(recipe?.prepTime) || 0) + (Number(recipe?.cookTime) || 0);
-  if (!total) return null;
-  if (total < 60) return `${total} min`;
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return m ? `${h} h ${m}` : `${h} h`;
-};
+/** "35 min", "1 hr 10 min", or null. */
+const timeLabel = (recipe) =>
+  minutesLabel((Number(recipe?.prepTime) || 0) + (Number(recipe?.cookTime) || 0));
 
 /** The meat tags on a recipe, for the row's second line. */
 const meatOf = (recipe) =>
@@ -139,9 +134,10 @@ const EMPTY_FILTERS = { meats: [], freeFrom: [], tags: [], favorites: false };
 /**
  * @param {string} date - the day the cook tapped "Add meal" on (YYYY-MM-DD).
  *                        Any other day can be picked, in any week.
+ * @param {string} [sitting] - breakfast, lunch, dinner or snack, when a gap was tapped.
  * @param {string} [uid] - the signed-in cook, for "Recently planned".
  */
-const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
+const ScheduleMealModal = ({ show, onHide, onSave, date, sitting = 'dinner', uid }) => {
   // The whole library: a cook with 600 recipes has to be able to find number 601.
   const { recipes, dishDocs, loading: loadingRecipes } = useRecipeLibrary(show);
   const [recentEntries, setRecentEntries] = useState([]);
@@ -168,9 +164,9 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
     setShowMoreTags(false);
     setExpandedDish(null);
     setLimit(PAGE_SIZE);
-    setMealType('dinner');
+    setMealType(sitting);
     setServings(2);
-  }, [show, date]);
+  }, [show, date, sitting]);
 
   // ── Recently planned ────────────────────────────────────────────────────
   useEffect(() => {
@@ -391,12 +387,17 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
           aria-pressed={selected}
           onClick={() => pick(recipe.id)}
         >
-          <span className="meal-pick__name">{recipeLabel(recipe)}</span>
-          {meta.length > 0 && (
-            <span className="meal-pick__meta">
-              {time && <Clock size={12} aria-hidden="true" />} {meta.join(' · ')}
+          {recipe.imageUrl ? (
+            <img className="meal-pick__pic" src={recipe.imageUrl} alt="" loading="lazy" />
+          ) : (
+            <span className="meal-pick__pic" aria-hidden="true">
+              {recipeLabel(recipe).charAt(0)}
             </span>
           )}
+          <span className="meal-pick__text">
+            <span className="meal-pick__name">{recipeLabel(recipe)}</span>
+            {meta.length > 0 && <span className="meal-pick__meta">{meta.join(', ')}</span>}
+          </span>
         </button>
         <button
           type="button"
@@ -429,9 +430,23 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
             aria-pressed={selected}
             onClick={() => pick(key)}
           >
-            <span className="meal-pick__name">{dish.name}</span>
-            <span className="meal-pick__meta">
-              {dish.recipes.length} recipes · choose which when cooking
+            {dish.recipes.find((r) => r.imageUrl) ? (
+              <img
+                className="meal-pick__pic"
+                src={dish.recipes.find((r) => r.imageUrl).imageUrl}
+                alt=""
+                loading="lazy"
+              />
+            ) : (
+              <span className="meal-pick__pic" aria-hidden="true">
+                {dish.name.charAt(0)}
+              </span>
+            )}
+            <span className="meal-pick__text">
+              <span className="meal-pick__name">{dish.name}</span>
+              <span className="meal-pick__meta">
+                {dish.recipes.length} recipes, choose which when cooking
+              </span>
             </span>
           </button>
           <button
@@ -664,7 +679,7 @@ const ScheduleMealModal = ({ show, onHide, onSave, date, uid }) => {
                 <span className="text-muted">
                   {[shortDayLabel(day), capitalize(mealType), chosen.custom ? 'no recipe' : null]
                     .filter(Boolean)
-                    .join(' · ')}
+                    .join(', ')}
                 </span>
               </>
             ) : (

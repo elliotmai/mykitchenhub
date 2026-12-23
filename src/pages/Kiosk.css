@@ -1,477 +1,476 @@
-/* ==========================================================================
-   Kiosk board — a Fire HD 8 on a fridge door
+/* The fridge display: one dark green screen, read from a meter or two away.
 
-   1280x800, read from a meter or two away by someone with their hands full.
-   Type is sized for that distance rather than for a desk.
+   On a tablet lying down the board never scrolls as a page: the week runs
+   across the top and the two lists scroll inside their panels. Standing up, or
+   on a phone, the week becomes one row a day so all seven stay in view.
 
-   The board itself is still one screen — it never scrolls as a page, and the
-   week is always whole and always visible. What scrolls is the inside of the
-   two list panels, which is a different thing: the alternative was cutting the
-   list off at four items and naming a count, and a board that tells you there
-   are six more things to buy without telling you what they are has sent you to
-   another device to do the job it exists for.
-
-   Sizes are in vmin so the board fills whatever it is mounted on. On the Fire
-   HD 8 in landscape vmin is the 800px edge, which puts the item names around
-   34px — comfortably readable across a kitchen.
-   ========================================================================== */
+   --u grows with the screen, so the same board fills a small tablet and a big
+   one: 8px on a 600px tall Fire HD 8, 11px at most. */
 
 .kiosk {
+  --u: clamp(7px, 1.25vmin, 11px);
+
   position: fixed;
   inset: 0;
   display: flex;
   flex-direction: column;
-  background: var(--mkh-bg-primary);
-  color: var(--mkh-text-primary);
-  padding: 2.5vmin 3vmin;
-  gap: 2vmin;
-  /* The board owns the screen. Nothing here scrolls, and the app chrome is
-     hidden on this route, so there is no page behind it to reach. */
-  overflow: hidden;
+  gap: calc(1.4 * var(--u));
+  padding: calc(1.6 * var(--u) + var(--safe-top, 0px)) calc(2 * var(--u))
+    calc(1.4 * var(--u) + var(--safe-bottom, 0px));
+  overflow: auto;
+  background: var(--mkh-deep);
+  color: #fff;
+}
+
+.kiosk :focus-visible {
+  outline: 3px solid var(--mkh-accent);
+  outline-offset: 2px;
 }
 
 .kiosk__header {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex: 0 0 auto;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px calc(2 * var(--u));
+}
+
+.kiosk__exit {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 12%);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.kiosk__exit:hover {
+  background: rgb(255 255 255 / 20%);
+  color: #fff;
 }
 
 .kiosk__clock {
-  font-size: 9vmin;
+  margin-left: auto;
+  font-size: calc(4.4 * var(--u));
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   line-height: 1;
-  letter-spacing: -0.02em;
 }
 
 .kiosk__date {
-  font-size: 3vmin;
-  color: var(--mkh-text-secondary);
-  margin-top: 0.5vmin;
-}
-
-/* Small, cornered, and low contrast: the way out should be findable but not
-   inviting. It still clears the 44px tap floor the mobile suite enforces. */
-.kiosk__exit {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 1vmin;
-  border-radius: var(--mkh-radius-md, 0.5rem);
-  color: var(--mkh-text-secondary);
-  opacity: 0.45;
-}
-
-.kiosk__exit:hover,
-.kiosk__exit:focus-visible {
-  opacity: 1;
-  color: var(--mkh-text-primary);
+  color: var(--mkh-on-deep-soft);
+  font-size: calc(2.1 * var(--u));
 }
 
 .kiosk__body {
   display: grid;
-  /* The week gets the wider column. Standing at the fridge the first question
-     is usually what is being cooked, and seven days of meal names need more
-     room than a short list of things going off. */
-  grid-template-columns: 3fr 2fr;
-  /* The week spans both rows down the left; the right column carries the food
-     to use up above the shopping list. Rows rather than a third column: seven
-     meal names need width, and squeezing them to a third would start cutting
-     the names off.
-
-     The food going off takes the smaller share. It is a prompt rather than a
-     job — you read it, you cook something, you are done — whereas the list
-     below it is worked from, added to, and is the reason to walk over. */
-  grid-template-rows: 2fr 3fr;
-  gap: 3vmin;
   flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  grid-template-rows: minmax(0, 1.45fr) minmax(0, 1fr);
+  gap: calc(1.4 * var(--u));
+  min-height: 0;
+}
+
+.kiosk__panel {
+  display: flex;
+  flex-direction: column;
   min-height: 0;
 }
 
 .kiosk__panel--week {
-  grid-row: 1 / -1;
+  grid-column: 1 / -1;
 }
 
-.kiosk__panel {
-  background: var(--mkh-bg-card);
-  border: 1px solid var(--mkh-border);
-  border-radius: var(--mkh-radius-lg, 0.75rem);
-  padding: 2.5vmin;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
+.kiosk__panel--eat,
+.kiosk__panel--shopping {
+  padding: calc(1.5 * var(--u)) calc(2 * var(--u));
+  border-radius: 16px;
+  background: rgb(255 255 255 / 6%);
 }
 
 .kiosk__panel-title {
   display: flex;
-  align-items: center;
-  gap: 1.5vmin;
-  font-size: 3.4vmin;
-  font-weight: 600;
-  margin: 0 0 2vmin;
+  flex: none;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 calc(0.8 * var(--u));
+  color: #fff;
+  font-size: calc(2.6 * var(--u));
 }
 
-.kiosk__items,
-.kiosk__week {
-  list-style: none;
+.kiosk__count {
+  color: var(--mkh-on-deep-soft);
+  font-family: var(--mkh-font-family);
+  font-size: calc(2 * var(--u));
+  font-variant-numeric: tabular-nums;
+}
+
+.kiosk__quiet {
+  margin: 0;
+  color: var(--mkh-on-deep-soft);
+  font-size: calc(2.1 * var(--u));
+}
+
+/* ---------- the week ---------- */
+
+.kiosk__week,
+.kiosk__items {
   margin: 0;
   padding: 0;
+  list-style: none;
 }
 
-.kiosk__item {
-  display: flex;
-  align-items: center;
-  gap: 1.4vmin;
-  padding: 0.7vmin 0;
-  border-bottom: 1px solid var(--mkh-border-light, var(--mkh-border));
-  /* Small deliberately. Both panels that use this are the narrow column, and
-     the point of them is how many lines fit, not how big one line is. */
-  font-size: 2.4vmin;
-}
-
-.kiosk__item:last-child {
-  border-bottom: none;
-}
-
-.kiosk__item-dot {
-  flex: 0 0 auto;
-  width: 1.4vmin;
-  height: 1.4vmin;
-  border-radius: 50%;
-}
-
-.kiosk__item-name {
-  flex: 1 1 auto;
-  font-weight: 600;
-  /* One line each. A wrapped name costs a whole row and pushes the last item
-     off a board that is deliberately not scrollable. */
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kiosk__item-when {
-  flex: 0 0 auto;
-  font-size: 1.9vmin;
-  color: var(--mkh-text-secondary);
-}
-
-/* --------------------------------------------------------------------------
-   The two right-column panels
-
-   "Eat these first" and the shopping list are set to the same scale, smaller
-   than the week. The week is what you walked over to read; these two are the
-   column beside it, and two lists of short lines sitting one above the other
-   at different sizes reads as a rendering fault rather than as a hierarchy.
-
-   Only the heading needs scoping — .kiosk__item and .kiosk__all-clear belong
-   to exactly these two panels, so their base rules already are this rule. The
-   week's rows are .kiosk__day and keep their own, larger, size.
-   -------------------------------------------------------------------------- */
-.kiosk__panel--eat .kiosk__panel-title,
-.kiosk__panel--shopping .kiosk__panel-title {
-  font-size: 2.5vmin;
-}
-
-/* The count beside a panel's name.
-
-   Pushed to the far end of the heading row rather than sitting against the
-   title, so the eye finds it in the same place on both panels instead of
-   wherever that panel's name happens to end. Tabular figures so it does not
-   jitter sideways as the number changes under you — this board redraws itself
-   whenever the kitchen does, with nobody touching it.
-
-   Weight rather than color or a filled badge: both panels here were
-   deliberately quietened, and a pill would put the loudest thing on the board
-   in the corner meant to be the calmest. */
-.kiosk__count {
-  margin-left: auto;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  color: var(--mkh-text-secondary);
-}
-
-/* --------------------------------------------------------------------------
-   The week, Monday to Sunday
-
-   Seven rows sized to fill the panel rather than a fixed height, so the board
-   works on whatever it is mounted on without a scrollbar appearing on a shorter
-   screen.
-   -------------------------------------------------------------------------- */
 .kiosk__week {
-  display: flex;
-  flex-direction: column;
-  flex: 1 1 auto;
+  display: grid;
+  flex: 1;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: calc(1.2 * var(--u));
   min-height: 0;
 }
 
 .kiosk__day {
   display: flex;
-  align-items: baseline;
-  gap: 2vmin;
-  flex: 1 1 0;
+  flex-direction: column;
+  gap: calc(0.8 * var(--u));
   min-height: 0;
-  padding: 0.6vmin 0;
-  border-bottom: 1px solid var(--mkh-border-light, var(--mkh-border));
-  font-size: 3.2vmin;
+  padding: calc(1.3 * var(--u));
+  overflow: auto;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 6%);
+  scrollbar-width: none;
 }
 
-.kiosk__day:last-child {
-  border-bottom: none;
-}
-
-/* Today is what someone glancing over is looking for, so it is the one row
-   that is heavier than the rest rather than merely a different color —
-   weight survives a glance from across the room where a hue may not. */
-.kiosk__day--today {
-  font-weight: 700;
-}
-
-.kiosk__day--today .kiosk__day-number {
-  background: var(--mkh-primary, #2f6f4f);
-  color: #fff;
-}
-
-/* A day already gone is still shown — the week reads wrong with a hole in it —
-   but it should not compete with the days still to cook. */
 .kiosk__day--past {
-  opacity: 0.45;
+  color: var(--mkh-on-deep-soft);
+}
+
+.kiosk__day--past .kiosk__photo {
+  opacity: 0.55;
+}
+
+.kiosk__day--today {
+  background: var(--mkh-accent);
+  color: var(--mkh-deeper);
 }
 
 .kiosk__day-when {
   display: flex;
+  flex: none;
   align-items: baseline;
-  gap: 1vmin;
-  flex: 0 0 auto;
-  min-width: 13vmin;
-}
-
-.kiosk__day-name {
-  color: var(--mkh-text-secondary);
-  font-size: 2.6vmin;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  color: inherit;
+  font-size: min(calc(2.1 * var(--u)), 1.45vw);
 }
 
 .kiosk__day-number {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 4.6vmin;
-  padding: 0.3vmin 1vmin;
-  border-radius: var(--mkh-radius-full, 999px);
+  font-family: var(--mkh-font-family);
+  font-size: calc(1.9 * var(--u));
   font-variant-numeric: tabular-nums;
 }
 
-.kiosk__day-meal {
-  flex: 1 1 auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.kiosk__plate {
+  display: block;
+  flex: none;
+  color: inherit;
+  text-decoration: none;
 }
 
-/* --------------------------------------------------------------------------
-   Scrolling inside a panel
+.kiosk__meal-link:hover {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
 
-   Momentum scrolling, because Fire OS's WebView needs telling, and
-   `overscroll-behavior: contain` so a flick that runs out of list does not
-   start dragging the page behind it — on a wall-mounted tablet that shows as
-   the whole board sliding and slowly bouncing back, which reads as a fault.
+.kiosk__photo {
+  display: grid;
+  place-items: center;
+  width: min(100%, calc(14 * var(--u)));
+  aspect-ratio: 1;
+  margin: 0 auto calc(0.9 * var(--u));
+  overflow: hidden;
+  border: calc(0.6 * var(--u)) solid #fff;
+  border-radius: 50%;
+  background: var(--mkh-primary);
+  color: #fff;
+}
 
-   No scrollbar is drawn. From two meters it is invisible anyway, and it would
-   eat width from the names; the "scroll for N more" line in the panel is what
-   actually tells a reader there is more, because it is the only thing at this
-   distance that can.
-   -------------------------------------------------------------------------- */
+.kiosk__photo > * {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.kiosk__photo > svg {
+  width: 46%;
+  height: 46%;
+}
+
+.kiosk__day-meal {
+  display: block;
+  font-family: var(--mkh-font-display);
+  font-size: calc(2.1 * var(--u));
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.kiosk__none {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--mkh-on-deep-soft);
+  font-size: calc(1.8 * var(--u));
+}
+
+.kiosk__none svg {
+  flex: none;
+  width: calc(2 * var(--u));
+  height: calc(2 * var(--u));
+}
+
+.kiosk__day--today .kiosk__none {
+  color: inherit;
+}
+
+.kiosk__others {
+  display: grid;
+  flex: none;
+}
+
+.kiosk__other {
+  display: block;
+  min-height: 44px;
+  padding: calc(0.8 * var(--u)) 0;
+  border-top: 1px solid rgb(255 255 255 / 18%);
+  color: inherit;
+  font-size: calc(1.8 * var(--u));
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.kiosk__day--today .kiosk__other {
+  border-color: rgb(15 42 31 / 22%);
+}
+
+.kiosk__again,
+.kiosk__other small {
+  display: block;
+  font-size: max(13px, calc(1.6 * var(--u)));
+  opacity: 0.85;
+}
+
+/* ---------- the two lists ---------- */
+
 .kiosk__scroller {
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: auto;
+  overflow: auto;
   overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  scrollbar-color: rgb(255 255 255 / 30%) transparent;
 }
 
-.kiosk__scroller::-webkit-scrollbar {
-  display: none;
-}
-
-/* --------------------------------------------------------------------------
-   The shopping list
-
-   One column, not two. Two columns fitted more names into a corner that could
-   not scroll; a list you scroll is read top to bottom rather than left to
-   right then down.
-
-   No tick box and no remove button. Ticking a thing off and taking it away are
-   both done in the shop, on the phone in your hand, not on a tablet screwed to
-   a fridge — and on a wall display anyone walks past, a 44px box that deletes
-   a row is a thing an elbow can do. Adding is the one that belongs here: you
-   are at the fridge, you have just seen you are out of milk.
-   -------------------------------------------------------------------------- */
-.kiosk__shopping {
-  display: flex;
-  flex-direction: column;
-}
-
-.kiosk__item--buy {
-  /* Not `flex: 1 1 0`. The rows keep their own height and the panel scrolls;
-     sharing a fixed height out between them is what previously produced 22px
-     of box around 31px of text. */
-  flex: 0 0 auto;
-  gap: 1.5vmin;
-}
-
-/* --------------------------------------------------------------------------
-   Adding an item from the fridge
-   -------------------------------------------------------------------------- */
-.kiosk__add {
-  flex: 0 0 auto;
+.kiosk__item {
   display: flex;
   align-items: center;
-  gap: 1.5vmin;
-  margin-top: 1.5vmin;
-  padding-top: 1.5vmin;
-  border-top: 1px solid var(--mkh-border-light, var(--mkh-border));
+  gap: 12px;
+  min-height: calc(4.4 * var(--u));
+  font-size: calc(2 * var(--u));
+  line-height: 1.25;
 }
 
-.kiosk__add-input {
-  flex: 1 1 auto;
+.kiosk__item .food-pic {
+  flex: none;
+  width: calc(3.9 * var(--u));
+  height: calc(3.9 * var(--u));
+  border-radius: 10px;
+  background: #fff;
+}
+
+.kiosk__item-name {
+  flex: 1;
   min-width: 0;
-  min-height: 48px;
-  padding: 0.8vmin 1.5vmin;
-  border: 1px solid var(--mkh-border);
-  border-radius: var(--mkh-radius-md, 0.5rem);
-  background: var(--mkh-bg-primary);
-  color: var(--mkh-text-primary);
-  /* 16px is the floor below which mobile WebKit zooms the page on focus. The
-     board pins the viewport at 1x so it cannot zoom, but a field this size is
-     also simply what is typeable on a tablet at arm's length. */
-  /* Never below 16px, whatever the board's size works out to. */
-  font-size: max(16px, 2.8vmin);
+  font-weight: 600;
+  overflow-wrap: break-word;
 }
 
-.kiosk__add-input:focus {
-  outline: 2px solid var(--mkh-primary, #2f6f4f);
-  outline-offset: 1px;
+.kiosk__item-name::first-letter {
+  text-transform: uppercase;
 }
 
-.kiosk__add-button {
-  flex: 0 0 auto;
-  display: flex;
+.kiosk__item-when {
+  flex: none;
+  color: var(--mkh-on-deep-soft);
+}
+
+.kiosk__shopping {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(27 * var(--u))), 1fr));
+  grid-auto-rows: min-content;
+  align-content: start;
+  column-gap: calc(3 * var(--u));
+}
+
+.kiosk__more {
+  display: inline-flex;
+  flex: none;
   align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  padding: 0;
-  border: none;
-  border-radius: var(--mkh-radius-md, 0.5rem);
-  background: var(--mkh-primary, #2f6f4f);
-  color: #fff;
-  cursor: pointer;
-}
-
-.kiosk__add-button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-/* --------------------------------------------------------------------------
-   Opening a recipe from the week
-
-   Underlined rather than only colored: at two meters, and on a tablet whose
-   color rendering is nobody's idea of accurate, a hue difference is not a
-   reliable signal that something can be tapped.
-   -------------------------------------------------------------------------- */
-.kiosk__meal-link {
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-color: var(--mkh-primary, #2f6f4f);
-  text-decoration-thickness: 0.3vmin;
-  text-underline-offset: 0.5vmin;
-}
-
-.kiosk__meal-link:hover,
-.kiosk__meal-link:focus-visible {
-  color: var(--mkh-primary, #2f6f4f);
-}
-
-/* Holds the list's space when there is no list, so the add field below it
-   stays put at the foot of the panel instead of jumping up under the title the
-   moment the last item is ticked off. */
-.kiosk__all-clear--list {
-  flex: 1 1 auto;
-  align-items: flex-start;
+  align-self: flex-start;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px 0 0;
+  border: 0;
+  background: none;
+  color: var(--mkh-accent);
+  font-weight: 600;
 }
 
 .kiosk__all-clear {
   display: flex;
   align-items: center;
-  gap: 2vmin;
-  font-size: 2.4vmin;
-  color: var(--mkh-success, var(--mkh-text-secondary));
+  gap: 10px;
   margin: 0;
+  padding: calc(1 * var(--u)) 0;
+  font-size: calc(2.1 * var(--u));
 }
 
-.kiosk__quiet {
-  color: var(--mkh-text-secondary);
-  font-size: 2.6vmin;
-  margin: 1vmin 0 0;
+.kiosk__all-clear svg {
+  flex: none;
+  color: var(--mkh-accent);
+}
+
+.kiosk__add {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin-bottom: calc(0.8 * var(--u));
+}
+
+.kiosk__add-input {
+  flex: 1;
+  min-width: 0;
+  height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--mkh-text-primary);
+  font-size: 17px;
+}
+
+.kiosk__add-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 16px 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--mkh-accent);
+  color: var(--mkh-deeper);
+  font-weight: 700;
+}
+
+.kiosk__add-button:disabled {
+  background: rgb(255 255 255 / 14%);
+  color: var(--mkh-on-deep-soft);
 }
 
 .kiosk__footer {
-  flex: 0 0 auto;
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 2vmin;
-  font-size: 2.2vmin;
-  color: var(--mkh-text-secondary);
+  gap: 4px 20px;
+  color: var(--mkh-on-deep-soft);
+  font-size: max(13px, calc(1.6 * var(--u)));
 }
 
-.kiosk__warn {
-  color: var(--mkh-warning-text, var(--mkh-text-secondary));
-}
-
-/* A phone held in portrait is not the target, but somebody will open this on
-   one to see what it looks like. Stack rather than squeeze. */
-@media (max-aspect-ratio: 1/1) {
+/* Too short to hold it all (a phone on its side): the page scrolls instead. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
   .kiosk__body {
-    grid-template-columns: 1fr;
+    flex: none;
+    grid-template-rows: auto auto;
+  }
+
+  .kiosk__scroller {
+    max-height: 240px;
+  }
+}
+
+/* Standing up: a row for each day, then the lists. */
+@media (max-aspect-ratio: 1/1) {
+  .kiosk {
+    --u: clamp(8px, 1.3vmin, 12px);
+  }
+
+  .kiosk__body {
+    flex: none;
     grid-template-rows: none;
-    overflow-y: auto;
   }
 
-  .kiosk__clock {
-    font-size: 14vmin;
-  }
-
-  .kiosk__panel--week {
-    grid-row: auto;
-  }
-
-  .kiosk__item {
-    font-size: 4.5vmin;
+  .kiosk__week {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
 
   .kiosk__day {
-    font-size: 4vmin;
+    display: grid;
+    grid-template-columns: calc(12 * var(--u)) minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 12px;
+    overflow: visible;
   }
 
-  /* Stacked and scrollable down here, so the rows do not have to share a fixed
-     height — let them size to their text like every other list. */
-  .kiosk__shopping .kiosk__item {
-    flex: 0 0 auto;
-    font-size: 4.5vmin;
+  .kiosk__day-when {
+    flex-direction: column;
+    justify-content: flex-start;
+    grid-row: 1 / span 2;
+    gap: 2px;
+    font-size: calc(2.1 * var(--u));
   }
 
-  /* The page itself scrolls in this layout, so the panels must not. A scroll
-     area inside a scroll area means a flick that lands on a list moves the list
-     and a flick two pixels away moves the page — on a phone, holding it, that
-     is not a distinction anyone can aim for. Let the panels grow instead. */
+  .kiosk__plate {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .kiosk__photo {
+    flex: none;
+    width: calc(7.4 * var(--u));
+    margin: 0;
+    border-width: 3px;
+  }
+
+  .kiosk__none {
+    min-height: 44px;
+  }
+
+  .kiosk__others {
+    grid-column: 2;
+  }
+
   .kiosk__scroller {
-    overflow-y: visible;
-    flex: 0 0 auto;
+    max-height: calc(48 * var(--u));
+  }
+}
+
+@media (max-width: 700px) and (max-aspect-ratio: 1/1) {
+  .kiosk__panel {
+    grid-column: 1 / -1;
+  }
+
+  .kiosk__item {
+    min-height: 44px;
   }
 }

@@ -14,6 +14,26 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.23',
+    date: 'December 2026',
+    items: [
+      'There is an Ask button now. Ask what you can make with what is expiring, plan a dinner, or send a photo of a receipt, and Hive drafts the change for you to confirm. It can remember things like “we are out of eggs on Sundays”.',
+      'KitchenHub has a whole new look. It opens on your week: every meal is a plate on the board, and you drag a plate to move it to another day. Lines show which dinner feeds which leftovers.',
+      'Your recipes are books on a shelf now. Tap one to pull it out and turn the pages, or flip through the handwritten cards in the recipe tin. Dishes and All recipes are still there.',
+      'Food at home shows how full things are. Tap a food to use, refill, replace, toss or freeze it, and every one can be undone.',
+      'The shopping list is grouped by store. Add your stores, send each item to one, and it remembers. When you are home, Put it away fills the kitchen.',
+      'Events, spending, HelloFresh and the fridge display each have a clear way in and a clear way out. Printed cards and menus say when a dish contains alcohol.',
+      'No more endless “Loading...”. If your sign-in has run out you go straight to the sign-in page, and a slow connection gives you a Try again button.',
+    ],
+  },
+  {
+    version: '2026.12.22.3',
+    date: 'December 2026',
+    items: [
+      'Print tent cards and a menu for any event day: open the event on the Events page and tap Print tents and menu. Describe a theme and AI makes the look and fun dish names, or start from Halloween, Harvest, Game day or Christmas. Cards print three to a page, ready to cut, fold and stand up.',
+    ],
+  },
+  {
     version: '2026.12.22.2',
     date: 'December 2026',
     items: [

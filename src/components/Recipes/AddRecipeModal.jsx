@@ -3,7 +3,7 @@
 
 import { matchExistingTag, normalizeTags, suggestTags, tagLabel } from '../../utils/tags';
 import React, { useState, useEffect } from 'react';
-import { Modal, Form, Button, Row, Col, Alert, Badge, Image, Spinner } from 'react-bootstrap';
+import { Modal, Form, Button, Row, Col, Alert, Image, Spinner } from 'react-bootstrap';
 import { BookOpen, X, Upload } from 'lucide-react';
 
 import IngredientInput, { emptyIngredient } from './IngredientInput';
@@ -39,6 +39,8 @@ const formFromRecipe = (recipe) => ({
           name: i.name ?? '',
           quantity: i.quantity ?? '',
           unit: i.unit ?? '',
+          // The recipe's own wording, kept until the line is changed.
+          ...(i.text ? { text: i.text } : {}),
         }))
       : [emptyIngredient()],
   instructions: instructionSteps(recipe.instructions).length
@@ -152,7 +154,7 @@ const AddRecipeModal = ({
       <Modal.Header closeButton className="border-0 pb-0">
         <Modal.Title className="d-flex align-items-center gap-2">
           <BookOpen size={20} className="text-primary" />
-          {isEditing ? 'Edit Recipe' : 'Add Recipe'}
+          {isEditing ? 'Edit recipe' : 'Add recipe'}
         </Modal.Title>
       </Modal.Header>
 
@@ -165,9 +167,9 @@ const AddRecipeModal = ({
           )}
 
           {/* Name */}
-          <Form.Group className="mb-3">
+          <Form.Group controlId="recipe-form-name" className="mb-3">
             <Form.Label className="fw-semibold">
-              Recipe Name <span className="text-danger">*</span>
+              Recipe name <span className="text-danger">*</span>
             </Form.Label>
             <Form.Control
               type="text"
@@ -203,7 +205,7 @@ const AddRecipeModal = ({
               >
                 {DIFFICULTIES.map((d) => (
                   <option key={d} value={d}>
-                    {d}
+                    {d[0].toUpperCase() + d.slice(1)}
                   </option>
                 ))}
               </Form.Select>
@@ -251,26 +253,16 @@ const AddRecipeModal = ({
             {form.tags.length > 0 && (
               <div className="d-flex gap-2 flex-wrap mt-2">
                 {form.tags.map((tag) => (
-                  <Badge
-                    key={tag}
-                    bg="light"
-                    text="dark"
-                    className="d-flex align-items-center gap-1 px-2 py-1"
-                    style={{
-                      borderRadius: 'var(--mkh-radius-full)',
-                      border: '1px solid var(--mkh-border)',
-                    }}
-                  >
+                  <span key={tag} className="tag-chip">
                     {tagLabel(tag)}
-                    <Button
-                      variant="link"
-                      className="p-0 border-0 d-flex align-items-center"
+                    <button
+                      type="button"
                       aria-label={`Remove tag ${tag}`}
                       onClick={() => removeTag(tag)}
                     >
-                      <X size={10} />
-                    </Button>
-                  </Badge>
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  </span>
                 ))}
               </div>
             )}
@@ -345,7 +337,7 @@ const AddRecipeModal = ({
             Cancel
           </Button>
           <Button variant="primary" type="submit" disabled={saving || uploading}>
-            {saving ? 'Saving…' : isEditing ? 'Save Changes' : 'Add Recipe'}
+            {saving ? 'Saving…' : isEditing ? 'Save changes' : 'Add recipe'}
           </Button>
         </Modal.Footer>
       </Form>

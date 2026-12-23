@@ -1,0 +1,140 @@
+/* HelloFresh: recipes in from a card, and the boxes that have come. */
+
+.hellofresh {
+  width: 100%;
+  padding-bottom: 32px;
+}
+
+.hellofresh section {
+  max-width: 640px;
+  margin-bottom: 36px;
+}
+
+.hellofresh h2 {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+}
+
+.hellofresh .seg button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.hellofresh .seg {
+  min-width: 0;
+}
+
+.hellofresh__way {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+  margin-top: 18px;
+}
+
+.hellofresh__way > form,
+.hellofresh__way > .alert {
+  width: 100%;
+}
+
+.hellofresh__way p,
+.hellofresh__none,
+.hellofresh__count {
+  max-width: 58ch;
+  margin: 0;
+  color: var(--mkh-text-secondary);
+}
+
+.hellofresh__count {
+  margin-top: 18px;
+}
+
+.hellofresh .btn,
+.hellofresh .form-control {
+  min-height: 46px;
+}
+
+.hellofresh .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.hellofresh__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hellofresh__preview {
+  max-width: 100%;
+  max-height: 220px;
+  border-radius: 14px;
+}
+
+.deliveries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deliveries > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--mkh-border-light);
+}
+
+.deliveries > li > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.deliveries h3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0;
+  font-family: var(--mkh-font-family);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.deliveries small,
+.deliveries p {
+  margin: 0;
+  color: var(--mkh-text-secondary);
+  font-size: var(--mkh-font-size-small);
+  font-weight: 400;
+}
+
+.deliveries ul {
+  margin: 6px 0 0;
+  padding-left: 1.1em;
+}
+
+.deliveries button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--mkh-text-secondary);
+}
+
+.deliveries button:hover {
+  background: var(--mkh-bg-hover);
+}
+
+.hellofresh__bin.btn {
+  width: 44px;
+  padding: 0;
+  color: var(--mkh-text-secondary);
+}

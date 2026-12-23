@@ -40,6 +40,8 @@ import {
   stepNeeds,
 } from './cookPlan';
 import ScaleControl from './ScaleControl';
+import { fractionText, recipeAmount, stepText } from '../../utils/amounts';
+import { minutesLabel } from '../../utils/minutes';
 import './CookMode.css';
 
 /** "Brown the beef: Cook it for 8 minutes" → a title and the rest, when the prefix is a short heading. */
@@ -51,8 +53,12 @@ export const splitStep = (text) => {
   return { title: null, body: String(text).trim() };
 };
 
-/** The smallest the text shrinks to before the card is allowed to scroll. */
-const MIN_FIT = 0.6;
+/**
+ * The smallest the text shrinks to before the card is allowed to scroll. A
+ * propped-up tablet should never need touching; a phone is in the hand, where
+ * a scroll beats tiny print.
+ */
+const minFit = () => (window.innerWidth < 576 ? 0.85 : 0.6);
 
 /**
  * Shrinks a card's text (the --cook-fit scale its CSS multiplies every size
@@ -73,17 +79,21 @@ const useFitToCard = (ref, key) => {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const least = minFit();
     let fit = 1;
     el.style.setProperty('--cook-fit', String(fit));
     el.classList.remove('cook-mode-card--overflow');
-    while (el.scrollHeight > el.clientHeight + 1 && fit > MIN_FIT) {
-      fit = Math.max(MIN_FIT, Math.round((fit - 0.05) * 100) / 100);
+    while (el.scrollHeight > el.clientHeight + 1 && fit > least) {
+      fit = Math.max(least, Math.round((fit - 0.05) * 100) / 100);
       el.style.setProperty('--cook-fit', String(fit));
     }
     // Still too much even small: let it scroll rather than cut words off.
     if (el.scrollHeight > el.clientHeight + 1) el.classList.add('cook-mode-card--overflow');
   }, [ref, key, tick]);
 };
+
+/** "units tomato" → "tomato": the amount already says how many. */
+const bareName = (name) => fractionText(String(name ?? '').replace(/^units? /i, ''));
 
 /** The ingredients one step needs, amounts first. */
 const StepIngredients = ({ items, compact = false }) => {
@@ -92,7 +102,7 @@ const StepIngredients = ({ items, compact = false }) => {
     <ul className={`cook-mode-needs${compact ? ' cook-mode-needs--compact' : ''}`}>
       {items.map(({ amount, name }, n) => (
         <li key={`${name}-${n}`}>
-          {amount && <strong>{amount}</strong>} {name}
+          {amount && <strong>{recipeAmount(amount)}</strong>} {bareName(name)}
         </li>
       ))}
     </ul>
@@ -245,7 +255,7 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
   if (page === 0) {
     const facts = [
       recipe.prepTime || recipe.cookTime
-        ? `${(Number(recipe.prepTime) || 0) + (Number(recipe.cookTime) || 0)} min`
+        ? minutesLabel((Number(recipe.prepTime) || 0) + (Number(recipe.cookTime) || 0))
         : null,
       asWritten
         ? recipe.servingsText || (recipe.servings ? `Serves ${recipe.servings}` : null)
@@ -254,7 +264,7 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
     card = (
       <div className="cook-mode-body cook-mode-body--gather">
         <div className="cook-mode-main">
-          <span className="cook-mode-stepno">{facts.join(' · ') || 'Ingredients'}</span>
+          <span className="cook-mode-stepno">{facts.join(', ') || 'Ingredients'}</span>
           <h2 className="cook-mode-title">{recipe.name}</h2>
           <p className="cook-mode-text">
             {steps.length
@@ -278,21 +288,26 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
               : 'No ingredients recorded'}
           </h3>
           <ul className="cook-mode-gather">
-            {ingredients.map((line, n) => (
-              <li key={`${line}-${n}`}>
-                <button
-                  type="button"
-                  className={gathered.includes(n) ? 'done' : ''}
-                  aria-pressed={gathered.includes(n)}
-                  onClick={() => toggleGathered(n)}
-                >
-                  <span className="cook-mode-check" aria-hidden="true">
-                    {gathered.includes(n) && <Check size={16} />}
-                  </span>
-                  {line}
-                </button>
-              </li>
-            ))}
+            {ingredients.map((line, n) => {
+              const { amount, name } = partsOf(n);
+              return (
+                <li key={`${line}-${n}`}>
+                  <button
+                    type="button"
+                    className={gathered.includes(n) ? 'done' : ''}
+                    aria-pressed={gathered.includes(n)}
+                    onClick={() => toggleGathered(n)}
+                  >
+                    <span className="cook-mode-check" aria-hidden="true">
+                      {gathered.includes(n) && <Check size={16} />}
+                    </span>
+                    <span>
+                      {amount && <strong>{recipeAmount(amount)}</strong>} {bareName(name || line)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </aside>
       </div>
@@ -311,7 +326,7 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
               Step {first + 1} of {steps.length}
             </span>
             {title && <h2 className="cook-mode-title">{title}</h2>}
-            <p className="cook-mode-text cook-mode-step">{body}</p>
+            <p className="cook-mode-text cook-mode-step">{stepText(body)}</p>
             <div className="cook-mode-timer">{timer(first)}</div>
           </div>
           {firstNeeds.length > 0 && (
@@ -327,11 +342,11 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
         <div className="cook-mode-body cook-mode-body--parallel">
           <section className="cook-mode-wait" aria-label={`Step ${first + 1}`}>
             <span className="cook-mode-stepno">
-              <Hourglass size={16} aria-hidden="true" /> Step {first + 1} of {steps.length} · Start
+              <Hourglass size={16} aria-hidden="true" /> Step {first + 1} of {steps.length}. Start
               this, then keep going
             </span>
             {title && <h2 className="cook-mode-title">{title}</h2>}
-            <p className="cook-mode-text cook-mode-step">{body}</p>
+            <p className="cook-mode-text cook-mode-step">{stepText(body)}</p>
             <StepIngredients items={firstNeeds} compact />
             <div className="cook-mode-timer">{timer(first)}</div>
           </section>
@@ -410,10 +425,10 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
         {card}
         {upNext && (
           <div className="cook-mode-next" aria-label="Up next">
-            <span className="cook-mode-next-label">Up next · {upNext.label}</span>
+            <span className="cook-mode-next-label">Up next, {upNext.label.toLowerCase()}</span>
             <span className="cook-mode-next-text">
               {upNext.title && <strong>{upNext.title}. </strong>}
-              {upNext.body}
+              {stepText(upNext.body)}
             </span>
           </div>
         )}
@@ -425,7 +440,8 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
         </Button>
         {page < last ? (
           <Button variant="primary" onClick={() => go(page + 1)}>
-            {page === 0 ? 'Start step 1' : 'Next step'} <ArrowRight size={18} />
+            {page === 0 ? 'Start step 1' : 'Next step'}
+            <ArrowRight size={18} aria-hidden="true" />
           </Button>
         ) : onCooked && !logged ? (
           <Button variant="primary" disabled={logging} onClick={logCook}>

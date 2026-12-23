@@ -2,8 +2,7 @@
 // Paste the link from the HelloFresh app or email and we read the page.
 
 import React, { useState } from 'react';
-import { Alert, Button, Card, Form, InputGroup, Spinner } from 'react-bootstrap';
-import { Link2 } from 'lucide-react';
+import { Alert, Button, Form, InputGroup, Spinner } from 'react-bootstrap';
 
 import { looksLikeHelloFreshUrl } from '../../services/helloFreshApi';
 
@@ -23,72 +22,59 @@ const UrlImport = ({ onImport, onManualEntry, importing = false, error = null })
   };
 
   return (
-    <Card>
-      <Card.Body className="py-4">
-        <div className="text-center mb-3">
-          <Link2 size={48} className="text-primary mb-3" aria-hidden="true" />
-          <h5>Paste the recipe link</h5>
-          <p className="text-muted mb-0">
-            Copy the link from your HelloFresh app or delivery email. We&rsquo;ll pull the
-            ingredients and steps straight off the page.
-          </p>
-        </div>
+    <div className="hellofresh__way">
+      <p>
+        Copy the link from your HelloFresh app or delivery email. The ingredients and steps come
+        straight off the page.
+      </p>
 
-        <Form onSubmit={handleSubmit} noValidate>
-          <Form.Group controlId="hellofresh-url">
-            <Form.Label>HelloFresh recipe link</Form.Label>
-            <InputGroup hasValidation>
-              <Form.Control
-                type="url"
-                inputMode="url"
-                placeholder="https://www.hellofresh.com/recipes/…"
-                value={url}
-                onChange={(event) => setUrl(event.target.value)}
-                onBlur={() => setTouched(true)}
-                isInvalid={invalid}
-                disabled={importing}
-              />
-              <Button
-                type="submit"
-                variant="primary"
-                disabled={importing || trimmed.length === 0}
-                className="d-flex align-items-center gap-2"
-              >
-                {importing ? (
-                  <>
-                    <Spinner animation="border" size="sm" role="status" aria-hidden="true" />
-                    Reading…
-                  </>
-                ) : (
-                  'Import'
-                )}
-              </Button>
-              <Form.Control.Feedback type="invalid">
-                That needs to be a hellofresh.com recipe link.
-              </Form.Control.Feedback>
-            </InputGroup>
-          </Form.Group>
-        </Form>
+      <Form onSubmit={handleSubmit} noValidate>
+        <Form.Group controlId="hellofresh-url">
+          <Form.Label>HelloFresh recipe link</Form.Label>
+          <InputGroup hasValidation>
+            <Form.Control
+              type="url"
+              inputMode="url"
+              placeholder="https://www.hellofresh.com/recipes/…"
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+              onBlur={() => setTouched(true)}
+              isInvalid={invalid}
+              disabled={importing}
+            />
+            <Button type="submit" disabled={importing || trimmed.length === 0}>
+              {importing ? (
+                <>
+                  <Spinner animation="border" size="sm" role="status" aria-hidden="true" />
+                  Reading…
+                </>
+              ) : (
+                'Import'
+              )}
+            </Button>
+            <Form.Control.Feedback type="invalid">
+              That needs to be a hellofresh.com recipe link.
+            </Form.Control.Feedback>
+          </InputGroup>
+        </Form.Group>
+      </Form>
 
-        {error && (
-          <Alert variant="warning" className="mt-3 mb-0">
-            {error.message}
-            {error.code === 'recipe-not-found' && (
-              <div className="small mt-1">
-                Some pages load their recipe after the fact. Photographing the card works better for
-                those.
-              </div>
-            )}
-          </Alert>
-        )}
+      {error && (
+        <Alert variant="warning" className="mb-0">
+          {error.message}
+          {error.code === 'recipe-not-found' && (
+            <div className="small mt-1">
+              Some pages load their recipe after the fact. Photographing the card works better for
+              those.
+            </div>
+          )}
+        </Alert>
+      )}
 
-        <div className="text-center mt-3">
-          <Button variant="link" onClick={onManualEntry} disabled={importing}>
-            No link? Enter it by hand
-          </Button>
-        </div>
-      </Card.Body>
-    </Card>
+      <Button variant="outline-secondary" onClick={onManualEntry} disabled={importing}>
+        Enter it by hand
+      </Button>
+    </div>
   );
 };
 

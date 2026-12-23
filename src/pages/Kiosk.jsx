@@ -1,64 +1,54 @@
 // src/pages/Kiosk.jsx
 // The fridge-door board.
 //
-// Read from across the kitchen, by someone holding a pan. That is the whole
-// brief, and it is what every choice here answers to: very large type, and the
-// thing you came to the fridge to find already on screen.
+// Read from across the kitchen, by someone holding a pan: the week as plates,
+// what needs eating, and the shopping list, all on one screen, with nothing to
+// press to see them. The two lists scroll inside their panels, because a list
+// cut short sends you to another device to read the rest, and the shopping
+// list takes new lines, because noticing you are out of milk happens here.
 //
-// It used to be strictly read-only and strictly one screen. Both have given a
-// little, deliberately. The two list panels scroll, because a list truncated at
-// four with "and 6 more" sends you to another device to read the rest — which
-// is the failure the board exists to prevent. And the shopping list can be
-// edited here, because noticing you are out of milk happens at the fridge, not
-// at a desk. Everything else still holds: the week is glanceable without
-// touching anything, and no gesture here can destroy a record — ticking off is
-// reversible and the only removal is of a line you typed yourself.
+// Nothing here can lose anything: adding is the only change it makes. Ticking
+// off and removing happen in the shop, on the phone in your hand; on a display
+// anyone walks past, a delete button is a thing an elbow can press.
 //
-// It reuses the same hooks as the rest of the app, so it is live for free —
-// Firestore pushes a change and the board redraws. There is deliberately no
-// polling and no second copy of the expiry arithmetic; `getExpirationLabel`
-// and the level colors are the ones the inventory cards already use, so the
-// board can never disagree with the page it is summarizing.
+// It reuses the same hooks as the rest of the app, so it is live for free and
+// can never disagree with the pages it sums up.
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  Settings2,
-  AlertTriangle,
-  UtensilsCrossed,
-  Snowflake,
-  ShoppingCart,
-  Check,
-  Plus,
-} from 'lucide-react';
+import { ArrowDown, ArrowLeft, Check, PartyPopper, Plus, Timer, Utensils } from 'lucide-react';
 
 import useWasteAlerts from '../hooks/useWasteAlerts';
 import useMealPlan from '../hooks/useMealPlan';
 import useShoppingList, { combineShoppingList } from '../hooks/useShoppingList';
 import { useShoppingListActions } from '../components/MealPlan/useShoppingListActions';
+import { useRecipeLibrary } from '../components/MealPlan/recipeLibrary';
+import { mealTypeLabel } from '../components/MealPlan/mealDisplay';
+import CoverPlaceholder from '../components/Common/CoverPlaceholder';
+import { recipePhoto } from '../cookbook/RecipePages';
+import { sortedDays } from '../events/eventLogic';
+import useEvents from '../events/useEvents';
+import FoodPicture from '../food/FoodPicture';
+import { eatBy } from '../food/foodWords';
+import { leftoverTrails, weekdayOf } from '../utils/leftovers';
 import useWakeLock from '../hooks/useWakeLock';
-import { getExpirationLabel, getExpirationLevel, EXPIRATION_LEVELS } from '../hooks/useInventory';
+import { useOptionalTimers } from '../timers/TimersProvider';
 
 import './Kiosk.css';
 
-/**
- * How many rows are visible in a list panel before it needs scrolling.
- *
- * Nothing is cut off at this number any more — both list panels scroll, so the
- * whole list is always reachable. It is used only to decide whether to say so:
- * a scrollbar on a wall-mounted tablet, viewed from two meters, is not a
- * visible affordance, so a panel with more than this says "scroll for N more"
- * in words. Roughly what fits a Fire HD 8 panel at these type sizes.
- */
-export const KIOSK_VISIBLE_ROWS = 5;
+const MEAL_ORDER = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+/** From across a kitchen "Pork bulgogi bowls" is enough, without its "with carrots, …". */
+const shortDish = (name) => {
+  const text = String(name || '');
+  return text.length > 30 ? text.replace(/\s+with\s.*$/i, '') : text;
+};
 
 /**
  * Type something onto the list without leaving the fridge.
  *
  * One field and no quantity box. Standing at the fridge the thought is "milk",
- * not "2 liters of milk", and a second field to tab through on a tablet
- * keyboard would cost more than it collects — `addItem` defaults the quantity,
- * and the amount can be corrected later on a device with a real keyboard.
+ * not "a gallon of milk"; the amount can be set later on a phone.
  */
 const KioskAddItem = ({ onAdd }) => {
   const [name, setName] = useState('');
@@ -76,9 +66,8 @@ const KioskAddItem = ({ onAdd }) => {
 
     if (result?.success) {
       setName('');
-      // Focus is kept so a second item can be typed straight away — at a fridge
-      // things are remembered in threes, and re-aiming at a small field between
-      // each one is the slow part.
+      // Focus is kept so a second item can be typed straight away: at a fridge
+      // things are remembered in threes.
       inputRef.current?.focus();
     }
   };
@@ -91,7 +80,7 @@ const KioskAddItem = ({ onAdd }) => {
         className="kiosk__add-input"
         value={name}
         onChange={(event) => setName(event.target.value)}
-        placeholder="Add to the list…"
+        placeholder="We need…"
         aria-label="Add an item to the shopping list"
         enterKeyHint="done"
         autoComplete="off"
@@ -102,7 +91,8 @@ const KioskAddItem = ({ onAdd }) => {
         disabled={!name.trim() || saving}
         aria-label="Add to the shopping list"
       >
-        <Plus size={28} aria-hidden="true" />
+        <Plus size={22} aria-hidden="true" />
+        Add
       </button>
     </form>
   );
@@ -112,131 +102,216 @@ const KioskAddItem = ({ onAdd }) => {
 const useClock = () => {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    // Ticks on the minute rather than every second: the board shows no seconds,
-    // so a per-second render would be 59 repaints an hour for nothing.
-    const id = setInterval(() => setNow(new Date()), 30_000);
+    // No seconds are shown, so there is no need to redraw for each one.
+    const id = setInterval(() => setNow(new Date()), 10_000);
     return () => clearInterval(id);
   }, []);
   return now;
 };
 
+/**
+ * A list that scrolls inside its panel and says how many lines are out of
+ * sight: a scrollbar on a wall, seen from two meters, tells nobody anything.
+ */
+const ScrollList = ({ count, testId, className = '', children }) => {
+  const ref = useRef(null);
+  const [below, setBelow] = useState(0);
+
+  const measure = useCallback(() => {
+    const list = ref.current;
+    if (!list) return;
+    const edge = list.getBoundingClientRect().bottom + 2;
+    setBelow([...list.children].filter((li) => li.getBoundingClientRect().bottom > edge).length);
+  }, []);
+
+  useLayoutEffect(() => {
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [measure, count]);
+
+  return (
+    <>
+      <ul
+        ref={ref}
+        className={`kiosk__items kiosk__scroller ${className}`}
+        data-testid={testId}
+        onScroll={measure}
+      >
+        {children}
+      </ul>
+      {below > 0 && (
+        <button
+          type="button"
+          className="kiosk__more"
+          onClick={() =>
+            ref.current.scrollBy({ top: ref.current.clientHeight * 0.8, behavior: 'smooth' })
+          }
+        >
+          <ArrowDown size={18} aria-hidden="true" />
+          {below} more
+        </button>
+      )}
+    </>
+  );
+};
+
+/** A meal with a recipe opens it; one typed straight onto the plan has nothing to open. */
+const MealLink = ({ meal, className, children }) =>
+  meal.to ? (
+    <Link to={meal.to} className={`${className} kiosk__meal-link`}>
+      {children}
+    </Link>
+  ) : (
+    <div className={className}>{children}</div>
+  );
+
+const DayColumn = ({ day, main, others }) => (
+  <li
+    className={[
+      'kiosk__day',
+      day.isToday ? 'kiosk__day--today' : '',
+      day.isPast ? 'kiosk__day--past' : '',
+    ]
+      .filter(Boolean)
+      .join(' ')}
+    aria-current={day.isToday ? 'date' : undefined}
+  >
+    <h3 className="kiosk__day-when">
+      <span className="kiosk__day-name">{weekdayOf(day.key)}</span>
+      <span className="kiosk__day-number">{day.dayOfMonth}</span>
+    </h3>
+    {main ? (
+      <MealLink meal={main} className="kiosk__plate">
+        <span className="kiosk__photo">
+          {main.photo ? (
+            <img src={main.photo} alt="" />
+          ) : main.event ? (
+            <PartyPopper aria-hidden="true" />
+          ) : (
+            <CoverPlaceholder name={main.name} />
+          )}
+        </span>
+        <span className="kiosk__day-meal">{main.name}</span>
+        {main.leftovers && <small className="kiosk__again">Leftovers</small>}
+      </MealLink>
+    ) : (
+      <p className="kiosk__none">
+        <Utensils aria-hidden="true" />
+        {others.length ? 'No dinner planned' : 'Nothing planned'}
+      </p>
+    )}
+    {others.length > 0 && (
+      <div className="kiosk__others">
+        {others.map((meal) => (
+          <MealLink key={meal.id} meal={meal} className="kiosk__other">
+            <small>
+              {mealTypeLabel(meal.type)}
+              {meal.leftovers && ', leftovers'}
+            </small>
+            {meal.name}
+          </MealLink>
+        ))}
+      </div>
+    )}
+  </li>
+);
+
 export const Kiosk = () => {
   const { items, expiringItems, loading: alertsLoading } = useWasteAlerts();
   const { weekDays, entriesByDay, shoppingList, loading: planLoading } = useMealPlan();
   const { items: manualItems, loading: shoppingLoading } = useShoppingList();
+  const { events = [] } = useEvents();
+  const { byId } = useRecipeLibrary(true);
   const { onAddItem } = useShoppingListActions();
   const { active: screenHeld, supported: wakeLockSupported } = useWakeLock(true);
+  const timers = useOptionalTimers();
   const now = useClock();
 
-  // Nothing is sliced off any more; the panel scrolls. The count is only used
-  // to say "scroll for N more" out loud, because a scrollbar two meters away
-  // is not an affordance anyone can see.
-  const eatOverflow = expiringItems.length - KIOSK_VISIBLE_ROWS;
   const loading = alertsLoading || planLoading;
 
-  // Both halves of the list, as one errand list. The board answers a single
-  // question on the way out of the door — what do I need to buy — and has no
-  // room to explain that one line was computed from Thursday's dinner and
-  // another was typed in on Sunday. Anything already ticked off is gone from
-  // here, because it is no longer something to pick up.
+  /** Each day's dinner (a plate) and whatever else is planned on it (lines). */
+  const days = useMemo(() => {
+    const eventOn = new Map(
+      events.flatMap((event) => sortedDays(event).map((d) => [d.date, { event, day: d }]))
+    );
+    const planned = weekDays.flatMap((day) => entriesByDay[day.key] ?? []);
+    const secondTime = new Set(leftoverTrails(planned).map((trail) => trail.to));
+    return weekDays.map((day) => {
+      const meals = (entriesByDay[day.key] ?? [])
+        .filter((entry) => entry.status !== 'skipped')
+        .map((entry) => ({
+          id: entry.id,
+          type: entry.mealType || 'dinner',
+          name: shortDish(entry.recipeName),
+          leftovers: secondTime.has(entry.id),
+          photo: recipePhoto(byId.get(entry.recipeId)),
+          to: entry.recipeId ? `/recipes?recipe=${entry.recipeId}&from=board` : null,
+        }))
+        .sort((a, b) => MEAL_ORDER.indexOf(a.type) - MEAL_ORDER.indexOf(b.type));
+      let main = meals.find((meal) => meal.type === 'dinner');
+      const special = eventOn.get(day.key);
+      if (!main && special) {
+        const dish = (special.day.menu || [])
+          .flatMap((line) => [line.recipeId, ...(line.recipeIds || [])])
+          .map((id) => byId.get(id))
+          .find(recipePhoto);
+        main = {
+          id: special.event.id,
+          type: 'dinner',
+          name: special.event.name,
+          photo: recipePhoto(dish),
+          to: `/events?event=${special.event.id}`,
+          event: true,
+        };
+      }
+      return { day, main, others: meals.filter((meal) => meal !== main) };
+    });
+  }, [weekDays, entriesByDay, events, byId]);
+
+  // Both halves of the list, as one errand list: what the week's meals still
+  // need, and what was typed in. Anything ticked off is no longer to buy.
   const toBuy = combineShoppingList(manualItems, shoppingList);
-  const toBuyOverflow = toBuy.length - KIOSK_VISIBLE_ROWS;
 
   return (
     <div className="kiosk">
       <header className="kiosk__header">
-        <div>
-          <div className="kiosk__clock">
-            {now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}
-          </div>
-          <div className="kiosk__date">
-            {now.toLocaleDateString(undefined, {
-              weekday: 'long',
-              day: 'numeric',
-              month: 'long',
-            })}
-          </div>
-        </div>
-
-        {/* The way back into the full app. Deliberately small and in a corner:
-            it is not what the board is for, and it should not invite a poke. */}
-        <Link
-          to="/dashboard"
-          className="kiosk__exit"
-          aria-label="Open the full app"
-          title="Open the full app"
-        >
-          <Settings2 size={28} aria-hidden="true" />
+        <Link to="/meal-plan" className="kiosk__exit">
+          <ArrowLeft size={20} aria-hidden="true" />
+          Leave the display
         </Link>
+        {timers?.available && (
+          <button type="button" className="kiosk__exit" onClick={() => timers.setAdding(true)}>
+            <Timer size={20} aria-hidden="true" />
+            Timer
+          </button>
+        )}
+        <div className="kiosk__clock">
+          {now.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+        </div>
+        <div className="kiosk__date">
+          {now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+        </div>
       </header>
 
       <main className="kiosk__body">
-        {/* The week leads, and takes the wider column. Standing at the fridge
-            the question is usually "what am I cooking", and the answer is worth
-            more space than the list of what is going off. */}
         <section
           className="kiosk__panel kiosk__panel--week"
           aria-labelledby="kiosk-meals"
           data-testid="kiosk-week-panel"
         >
-          <h2 id="kiosk-meals" className="kiosk__panel-title">
-            <UtensilsCrossed size={32} aria-hidden="true" />
+          <h2 id="kiosk-meals" className="visually-hidden">
             This week
           </h2>
-
           {loading ? (
             <p className="kiosk__quiet">Checking the plan…</p>
           ) : (
             <ul className="kiosk__week">
-              {weekDays.map((day) => {
-                const entries = entriesByDay[day.key] ?? [];
-                const className = [
-                  'kiosk__day',
-                  day.isToday ? 'kiosk__day--today' : '',
-                  day.isPast ? 'kiosk__day--past' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ');
-
-                return (
-                  <li
-                    key={day.key}
-                    className={className}
-                    aria-current={day.isToday ? 'date' : undefined}
-                  >
-                    <span className="kiosk__day-when">
-                      <span className="kiosk__day-name">{day.label}</span>
-                      <span className="kiosk__day-number">{day.dayOfMonth}</span>
-                    </span>
-                    <span className="kiosk__day-meal">
-                      {entries.length > 0
-                        ? entries.map((entry, index) => (
-                            <span key={entry.id}>
-                              {index > 0 && ', '}
-                              {/* Only a meal with a recipe behind it is a link.
-                                  A meal typed straight onto the plan, or one
-                                  scheduled from a delivery before its card was
-                                  imported, has nothing to open — and a link
-                                  that goes nowhere is worse on a wall display
-                                  than no link, because the tap is the only way
-                                  to find out. */}
-                              {entry.recipeId ? (
-                                <Link
-                                  to={`/recipes?recipe=${entry.recipeId}`}
-                                  className="kiosk__meal-link"
-                                >
-                                  {entry.recipeName}
-                                </Link>
-                              ) : (
-                                entry.recipeName
-                              )}
-                            </span>
-                          ))
-                        : '—'}
-                    </span>
-                  </li>
-                );
-              })}
+              {days.map(({ day, main, others }) => (
+                <DayColumn key={day.key} day={day} main={main} others={others} />
+              ))}
             </ul>
           )}
         </section>
@@ -247,12 +322,7 @@ export const Kiosk = () => {
           data-testid="kiosk-eat-panel"
         >
           <h2 id="kiosk-eat" className="kiosk__panel-title">
-            <AlertTriangle size={24} aria-hidden="true" />
             Eat these first
-            {/* Only once there is something to count. A panel whose own body
-                already says "nothing about to go off" does not also need a
-                nought beside its name, and on a board read from across a
-                kitchen a zero is a thing you have to focus on to dismiss. */}
             {!loading && expiringItems.length > 0 && (
               <span className="kiosk__count" data-testid="kiosk-eat-count">
                 {expiringItems.length}
@@ -264,54 +334,29 @@ export const Kiosk = () => {
             <p className="kiosk__quiet">Checking the kitchen…</p>
           ) : expiringItems.length === 0 ? (
             <p className="kiosk__all-clear">
-              <Snowflake size={28} aria-hidden="true" />
-              Nothing about to go off. Nice.
+              <Check size={22} aria-hidden="true" />
+              Nothing is about to go off.
             </p>
           ) : (
-            <>
-              <ul className="kiosk__items kiosk__scroller" data-testid="kiosk-eat-list">
-                {expiringItems.map((item) => {
-                  const level = getExpirationLevel(item.expiresAt);
-                  return (
-                    <li key={item.id} className="kiosk__item">
-                      <span
-                        className="kiosk__item-dot"
-                        style={{ background: EXPIRATION_LEVELS[level]?.background }}
-                        aria-hidden="true"
-                      />
-                      <span className="kiosk__item-name">{item.name}</span>
-                      <span className="kiosk__item-when">{getExpirationLabel(item.expiresAt)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-              {eatOverflow > 0 && <p className="kiosk__quiet">scroll for {eatOverflow} more</p>}
-            </>
+            <ScrollList count={expiringItems.length} testId="kiosk-eat-list">
+              {expiringItems.map((item) => (
+                <li key={item.id} className="kiosk__item">
+                  <FoodPicture item={item} />
+                  <span className="kiosk__item-name">{item.name}</span>
+                  <span className="kiosk__item-when">{eatBy(item)}</span>
+                </li>
+              ))}
+            </ScrollList>
           )}
         </section>
 
-        {/* The grocery list: what the week's meals still need, and whatever the
-            cook typed in themselves, as one list of errands. Both halves,
-            because a corner showing only the ad-hoc items would be actively
-            misleading about what needs buying.
-
-            This is the panel that gained hands. A typed row can be ticked off
-            or taken away; a derived row can only be read, because there is no
-            document behind it — it is a fact about this week's meals minus the
-            kitchen, and it goes away by itself when the ingredient is in the
-            fridge. Giving it a tick box would mean writing a document to record
-            that a computed line had been dealt with, and then the same list
-            would be true in two places. */}
         <section
           className="kiosk__panel kiosk__panel--shopping"
           aria-labelledby="kiosk-shopping"
           data-testid="kiosk-shopping"
         >
           <h2 id="kiosk-shopping" className="kiosk__panel-title">
-            <ShoppingCart size={24} aria-hidden="true" />
             Shopping list
-            {/* Both halves of the errand list, which is what the panel below
-                shows — not just the rows that were typed in. */}
             {!loading && !shoppingLoading && toBuy.length > 0 && (
               <span className="kiosk__count" data-testid="kiosk-shopping-count">
                 {toBuy.length}
@@ -323,15 +368,19 @@ export const Kiosk = () => {
             <p className="kiosk__quiet">Checking the list…</p>
           ) : (
             <>
+              {/* Always here, empty list or not: putting something on the list
+                  is the commonest reason to touch this panel. */}
+              <KioskAddItem onAdd={onAddItem} />
               {toBuy.length === 0 ? (
-                <p className="kiosk__all-clear kiosk__all-clear--list">
-                  <Check size={28} aria-hidden="true" />
+                <p className="kiosk__all-clear">
+                  <Check size={22} aria-hidden="true" />
                   Nothing to pick up.
                 </p>
               ) : (
-                <ul
-                  className="kiosk__items kiosk__shopping kiosk__scroller"
-                  data-testid="kiosk-shopping-list"
+                <ScrollList
+                  count={toBuy.length}
+                  testId="kiosk-shopping-list"
+                  className="kiosk__shopping"
                 >
                   {toBuy.map((row) => (
                     <li key={row.key} className="kiosk__item kiosk__item--buy">
@@ -339,30 +388,22 @@ export const Kiosk = () => {
                       {row.amount && <span className="kiosk__item-when">{row.amount}</span>}
                     </li>
                   ))}
-                </ul>
+                </ScrollList>
               )}
-
-              {toBuyOverflow > 0 && <p className="kiosk__quiet">scroll for {toBuyOverflow} more</p>}
-
-              {/* Always on screen, empty list or not — the commonest reason to
-                  touch this panel is to put something on it. */}
-              <KioskAddItem onAdd={onAddItem} />
             </>
           )}
         </section>
       </main>
 
       <footer className="kiosk__footer">
-        <span>
-          {items.length} item{items.length === 1 ? '' : 's'} in the kitchen
-        </span>
+        <span>{items.length === 1 ? 'One item' : `${items.length} items`} in the kitchen</span>
         {/* Only worth saying when the screen is NOT being held: a board that
             goes dark and does not explain why looks like a broken tablet. */}
         {!screenHeld && (
           <span className="kiosk__warn">
             {wakeLockSupported
-              ? 'Screen may sleep — set the display timeout to Never'
-              : 'This browser cannot hold the screen on — set the display timeout to Never'}
+              ? 'The screen may sleep. Set this device’s display timeout to Never.'
+              : 'This browser cannot keep the screen on. Set the display timeout to Never.'}
           </span>
         )}
       </footer>

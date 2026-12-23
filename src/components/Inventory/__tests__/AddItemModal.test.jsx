@@ -25,9 +25,9 @@ const renderModal = (props = {}) =>
     />
   );
 
-const shelfLifeField = () => screen.getByLabelText('Shelf Life (days)');
+const shelfLifeField = () => screen.getByLabelText('Keeps for, in days');
 const nameField = () => screen.getByPlaceholderText(/Chicken Breast/);
-const locationSelect = () => screen.getByLabelText(/Storage Location/);
+const locationSelect = () => screen.getByLabelText(/Kept in/);
 
 describe('AddItemModal shelf life', () => {
   it('fills in the ingredient-and-location default once a location is picked', async () => {
@@ -79,7 +79,7 @@ describe('AddItemModal shelf life', () => {
     await userEvent.type(nameField(), 'Milk');
     await userEvent.selectOptions(locationSelect(), 'loc-fridge');
 
-    expect(screen.getByText(/Estimated expiry/)).toBeInTheDocument();
+    expect(screen.getByText(/Use by/)).toBeInTheDocument();
   });
 });
 
@@ -97,7 +97,7 @@ describe('AddItemModal saving', () => {
     renderModal({ onSave });
 
     await fillValidItem();
-    await userEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add it' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].shelfLifeDays).toBeUndefined();
@@ -116,7 +116,7 @@ describe('AddItemModal saving', () => {
     await fillValidItem();
     await userEvent.clear(shelfLifeField());
     await userEvent.type(shelfLifeField(), '21');
-    await userEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add it' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].shelfLifeDays).toBe(21);
@@ -126,9 +126,9 @@ describe('AddItemModal saving', () => {
     const onSave = jest.fn();
     renderModal({ onSave });
 
-    await userEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add it' }));
 
-    expect(await screen.findByText(/Item name is required/)).toBeInTheDocument();
+    expect(await screen.findByText(/Give it a name/)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -137,9 +137,9 @@ describe('AddItemModal saving', () => {
     renderModal({ onSave });
 
     await userEvent.type(nameField(), 'Milk');
-    await userEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add it' }));
 
-    expect(await screen.findByText(/Quantity must be a number/)).toBeInTheDocument();
+    expect(await screen.findByText(/Enter how much there is/)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
 
@@ -149,17 +149,17 @@ describe('AddItemModal saving', () => {
 
     await userEvent.type(nameField(), 'Milk');
     await userEvent.type(screen.getByPlaceholderText('e.g. 2'), '2');
-    await userEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add it' }));
 
-    expect(await screen.findByText(/select a storage location/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Pick where it is kept/)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
 
   it('warns when there is nowhere to put anything', () => {
     renderModal({ locations: [] });
 
-    expect(screen.getByText(/No storage locations found/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add Item' })).toBeDisabled();
+    expect(screen.getByText(/no place to keep food yet/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add it' })).toBeDisabled();
   });
 });
 
@@ -183,7 +183,7 @@ describe('AddItemModal editing', () => {
     await userEvent.selectOptions(locationSelect(), 'loc-freezer');
     expect(shelfLifeField()).toHaveValue('3');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].shelfLifeDays).toBe(3);
   });
@@ -205,7 +205,7 @@ describe('AddItemModal editing', () => {
     await userEvent.selectOptions(locationSelect(), 'loc-freezer');
     expect(shelfLifeField()).toHaveValue('90');
 
-    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     // Untouched, so the hook recalculates rather than being told.
     expect(onSave.mock.calls[0][0].shelfLifeDays).toBeUndefined();
@@ -220,10 +220,10 @@ describe('AddItemModal staples', () => {
 
     await userEvent.type(nameField(), 'Chicken bouillon');
     await userEvent.click(screen.getByLabelText('I always have this'));
-    expect(screen.queryByLabelText('Shelf Life (days)')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Keeps for, in days')).not.toBeInTheDocument();
     await userEvent.type(screen.getByLabelText('Also counts as'), 'chicken broth, Chicken Stock');
     await userEvent.selectOptions(locationSelect(), 'loc-fridge');
-    await userEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add it' }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0]).toMatchObject({
@@ -256,7 +256,7 @@ describe('AddItemModal on a phone', () => {
 
   it('asks for a number pad, not a full keyboard, and never autofills', () => {
     renderModal();
-    const quantity = screen.getByLabelText(/Quantity/);
+    const quantity = screen.getByLabelText(/^Amount/);
     expect(quantity).toHaveAttribute('inputmode', 'decimal');
     expect(shelfLifeField()).toHaveAttribute('inputmode', 'numeric');
     expect(screen.getByLabelText('Price ($)')).toHaveAttribute('inputmode', 'decimal');
@@ -271,7 +271,7 @@ describe('AddItemModal on a phone', () => {
 
     await userEvent.type(nameField(), 'Apples{enter}');
 
-    expect(screen.getByLabelText(/Quantity/)).toHaveFocus();
+    expect(screen.getByLabelText(/^Amount/)).toHaveFocus();
     expect(onSave).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -281,11 +281,11 @@ describe('AddItemModal on a phone', () => {
     renderModal({ onSave });
 
     await userEvent.type(nameField(), 'Apples');
-    await userEvent.type(screen.getByLabelText(/Quantity/), '1 1/2');
-    await userEvent.selectOptions(screen.getByLabelText('Unit'), 'bushels');
+    await userEvent.type(screen.getByLabelText(/^Amount/), '1 1/2');
+    await userEvent.selectOptions(screen.getByLabelText('Counted in'), 'bushels');
     await userEvent.selectOptions(locationSelect(), 'loc-fridge');
     await userEvent.type(screen.getByLabelText('Price ($)'), '24,50');
-    await userEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add it' }));
 
     await waitFor(() =>
       expect(onSave).toHaveBeenCalledWith(
@@ -299,11 +299,11 @@ describe('AddItemModal on a phone', () => {
     renderModal({ onSave });
 
     await userEvent.type(nameField(), 'Milk');
-    await userEvent.type(screen.getByLabelText(/Quantity/), '1');
+    await userEvent.type(screen.getByLabelText(/^Amount/), '1');
     await userEvent.selectOptions(locationSelect(), 'loc-fridge');
     await userEvent.clear(shelfLifeField());
     await userEvent.type(shelfLifeField(), '3.5');
-    await userEvent.click(screen.getByRole('button', { name: 'Add Item' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Add it' }));
 
     expect(await screen.findByText(/whole number of days/)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();

@@ -26,6 +26,7 @@ export const normalizeTags = (tags) => {
 /** "main course" → "Main course" (display only; the stored value stays lower case). */
 export const tagLabel = (tag) => {
   const t = String(tag ?? '');
+  if (/^hello ?fresh$/i.test(t)) return 'HelloFresh';
   return t ? t[0].toUpperCase() + t.slice(1) : t;
 };
 

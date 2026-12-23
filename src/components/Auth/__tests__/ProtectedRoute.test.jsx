@@ -62,7 +62,7 @@ describe('PublicOnlyRoute', () => {
             </PublicOnlyRoute>
           }
         />
-        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/meal-plan" element={<h1>This week</h1>} />
       </Routes>,
       options
     );
@@ -73,9 +73,9 @@ describe('PublicOnlyRoute', () => {
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeInTheDocument();
   });
 
-  it('bounces an already signed-in user to the dashboard', async () => {
+  it('bounces an already signed-in user to this week', async () => {
     renderPublicApp({ route: '/login', user: authMock.__user() });
 
-    expect(await screen.findByRole('heading', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'This week' })).toBeInTheDocument();
   });
 });

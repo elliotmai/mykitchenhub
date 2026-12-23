@@ -80,22 +80,26 @@ describe('RecipeDetail scaling', () => {
     const recipe = stew();
     const saved = JSON.stringify(recipe);
     render(<RecipeDetail recipe={recipe} onBack={jest.fn()} />);
-    const list = screen.getByTestId('recipe-ingredients');
+    const lines = () =>
+      within(screen.getByTestId('recipe-ingredients'))
+        .getAllByRole('listitem')
+        .map((li) => [...li.querySelectorAll('b, .cb-ing__name')].map((x) => x.textContent));
 
-    expect(within(list).getByText('2 lb beef chuck, cubed')).toBeInTheDocument();
-    expect(screen.getByText('Amounts as written, for 4.')).toBeInTheDocument();
+    expect(lines()[0]).toEqual(['2 lb', 'beef chuck, cubed']);
+    expect(screen.getByText('Serves 4')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Make 3×' }));
-    expect(within(list).getByText('6 lb beef chuck, cubed')).toBeInTheDocument();
-    expect(within(list).getByText('6 tbsp olive oil')).toBeInTheDocument();
+    expect(lines()[0]).toEqual(['6 lb', 'beef chuck, cubed']);
+    expect(lines()[1]).toEqual(['6 tbsp', 'olive oil']);
     // 6 tsp linear; salt is scaled back past 2× and says so.
-    expect(within(list).getByText('1 tbsp + 2 tsp kosher salt')).toBeInTheDocument();
-    expect(within(list).getAllByText('Scaled back. Taste and add more.').length).toBeGreaterThan(0);
-    expect(within(list).getByText('2 bay leaves')).toBeInTheDocument();
+    expect(lines()[2][0]).toBe('1 tbsp + 2 tsp');
+    expect(lines()[2][1]).toMatch(/^kosher salt.*Taste and add more\.$/);
+    expect(lines()[3]).toEqual(['2', expect.stringMatching(/^bay leaves/)]);
+    expect(screen.getByText('Serves 12')).toBeInTheDocument();
     expect(screen.getByText(/Taste near the end/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'As written' }));
-    expect(within(list).getByText('2 tsp kosher salt')).toBeInTheDocument();
+    expect(lines()[2]).toEqual(['2 tsp', 'kosher salt']);
     expect(JSON.stringify(recipe)).toBe(saved);
   });
 

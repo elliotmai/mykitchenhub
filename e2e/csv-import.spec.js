@@ -20,7 +20,7 @@ const storedItems = async (prefix, expectedCount) => {
 test.describe('CSV import', () => {
   test.beforeEach(async ({ authedPage }) => {
     await authedPage.goto('/inventory', { waitUntil: 'domcontentloaded' });
-    await expect(authedPage.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+    await expect(authedPage.getByRole('heading', { name: 'Food at home' })).toBeVisible();
   });
 
   test('previews a file, then imports the rows that are usable', async ({ authedPage: page }) => {

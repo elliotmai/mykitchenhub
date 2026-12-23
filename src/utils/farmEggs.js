@@ -57,12 +57,12 @@ const shortDay = (day) =>
     day: 'numeric',
   });
 
-/** "From Galaxy Farm · 6 collected today", or null for an item not from the farm. */
+/** "From Galaxy Farm, 6 collected today", or null for an item not from the farm. */
 export const farmLine = (item, today = localDay()) => {
   if (!isFromFarm(item)) return null;
   const name = item.farm.name || 'Galaxy Farm';
   const todayCount = collectedOn(item.farm, today);
-  if (todayCount > 0) return `From ${name} · ${todayCount} collected today`;
+  if (todayCount > 0) return `From ${name}, ${todayCount} collected today`;
   const last = lastCollection(item.farm);
-  return last ? `From ${name} · last collected ${shortDay(last)}` : `From ${name}`;
+  return last ? `From ${name}, last collected ${shortDay(last)}` : `From ${name}`;
 };

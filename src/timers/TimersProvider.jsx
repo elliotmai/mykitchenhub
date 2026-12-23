@@ -55,6 +55,7 @@ export function TimersProvider({ children, now: fixedNow }) {
   const { user } = useAuth();
   const [timers, setTimers] = useState([]);
   const [error, setError] = useState(null);
+  const [adding, setAdding] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
   const now = fixedNow ?? clock;
   // Timers are the household's own: not offered while working in a shared kitchen.
@@ -175,8 +176,21 @@ export function TimersProvider({ children, now: fixedNow }) {
   );
 
   const value = useMemo(
-    () => ({ timers: sorted, ringing: done, now, error, start, stop, stopAll, toggle, reload }),
-    [sorted, done, now, error, start, stop, stopAll, toggle, reload]
+    () => ({
+      timers: sorted,
+      ringing: done,
+      now,
+      error,
+      start,
+      stop,
+      stopAll,
+      toggle,
+      reload,
+      available: signedIn,
+      adding,
+      setAdding,
+    }),
+    [sorted, done, now, error, start, stop, stopAll, toggle, reload, signedIn, adding]
   );
 
   return (

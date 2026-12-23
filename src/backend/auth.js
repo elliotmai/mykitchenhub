@@ -58,6 +58,7 @@ const must = ({ data, error }) => {
 
 export function onAuthStateChanged(_auth, next) {
   let last;
+  let listening = true;
   const report = (session) => {
     const user = toUser(session?.user);
     AUTH.currentUser = user;
@@ -71,7 +72,17 @@ export function onAuthStateChanged(_auth, next) {
     // Out of the auth lock before the screens call back into Supabase.
     setTimeout(() => report(session), 0);
   });
-  return () => data.subscription.unsubscribe();
+  // A saved session that has run out and has no refresh token (the copy dev
+  // Hive hands its framed apps has none) makes supabase-js throw instead of
+  // sending its first event, and the app would sit on "Loading..." for good.
+  // Nobody is signed in then: say so, unless Supabase already said otherwise.
+  supabase.auth.getSession().catch(() => {
+    if (listening && last === undefined) report(null);
+  });
+  return () => {
+    listening = false;
+    data.subscription.unsubscribe();
+  };
 }
 
 async function carryOver(email, password) {

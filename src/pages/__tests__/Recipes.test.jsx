@@ -5,7 +5,7 @@
 // route, so it is deep-linkable without touching the shared route table.
 
 import React from 'react';
-import { renderWithProviders, screen, act, waitFor, within } from '../../test-utils';
+import { cleanup, renderWithProviders, screen, act, waitFor, within } from '../../test-utils';
 import * as fs from '../../test-utils/mocks/firestore';
 import { makeRecipe, makeItem, asDocs } from '../../test-utils/factories';
 import Recipes from '../Recipes';
@@ -34,6 +34,12 @@ const LIBRARY = [
   }),
 ];
 
+/** Everything but the star sits behind a card's dots, or the recipe's own. */
+const fromMenu = async (user, name, action) => {
+  await user.click(await screen.findByRole('button', { name: `More for ${name}` }));
+  await user.click(await screen.findByRole('button', { name: action }));
+};
+
 /** Render the page with a library and an inventory already delivered. */
 const renderRecipes = async ({
   recipes = LIBRARY,
@@ -51,9 +57,11 @@ const renderRecipes = async ({
     fs.__emit('dishes', asDocs(dishes));
   });
 
-  // The library opens on dishes; most of these tests are about recipe cards.
+  // The library opens on the shelves; most of these tests are about recipe cards.
   const allRecipes = screen.queryByRole('button', { name: 'All recipes' });
   if (show === 'recipes' && allRecipes) await view.user.click(allRecipes);
+  const plates = screen.queryByRole('button', { name: 'Dishes' });
+  if (show === 'dishes' && plates) await view.user.click(plates);
 
   return view;
 };
@@ -67,9 +75,8 @@ describe('Recipes page — dishes', () => {
 
   it('groups recipes for the same food into one dish', async () => {
     await renderRecipes({ recipes: LASAGNAS, view: 'dishes' });
-    expect(screen.getByText(/as 2 dishes/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Lasagna' })).toBeInTheDocument();
-    expect(screen.getByText('2 recipes')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Lasagna\s*2 recipes$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Chili\s*1 recipe$/ })).toBeInTheDocument();
   });
 
   it('opens a dish to all its recipes, favorite first', async () => {
@@ -78,7 +85,7 @@ describe('Recipes page — dishes', () => {
       view: 'dishes',
       dishes: [{ id: 'lasagna', favoriteRecipeId: 'l1' }],
     });
-    await user.click(screen.getByRole('button', { name: 'Lasagna' }));
+    await user.click(screen.getByRole('button', { name: /^Lasagna/ }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Lasagna');
     expect(screen.getByText("Grandma's Lasagna")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Favorite' })).toHaveAttribute(
@@ -101,32 +108,44 @@ describe('Recipes page — dishes', () => {
       { merge: true }
     );
 
-    await user.click(screen.getByRole('button', { name: 'Rename Lasagna' }));
-    const nameBox = screen.getByLabelText('Dish name');
+    await user.click(screen.getByRole('button', { name: 'Change this dish' }));
+    const nameBox = screen.getByLabelText('Name');
     await user.clear(nameBox);
     await user.type(nameBox, 'Lasagne');
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await user.click(screen.getByRole('button', { name: 'Save name' }));
     expect(fs.setDoc).toHaveBeenCalledWith(
       expect.objectContaining({ path: 'dishes/lasagna' }),
       { name: 'Lasagne' },
       { merge: true }
     );
 
+    await user.click(screen.getByRole('button', { name: "More for Grandma's Lasagna" }));
     await user.selectOptions(
       screen.getByLabelText("Move Grandma's Lasagna to another dish"),
       'chili'
     );
-    await user.click(screen.getAllByRole('button', { name: 'Move' })[0]);
+    await user.click(screen.getByRole('button', { name: 'Move' }));
     expect(fs.updateDoc).toHaveBeenCalledWith(expect.objectContaining({ path: 'recipes/l2' }), {
       dishId: 'chili',
     });
 
-    await user.selectOptions(screen.getByLabelText('Merge Lasagna into another dish'), 'chili');
+    await user.click(screen.getByRole('button', { name: 'Change this dish' }));
+    await user.selectOptions(screen.getByLabelText(/Put them together/), 'chili');
     await user.click(screen.getByRole('button', { name: 'Merge' }));
     expect(fs.setDoc).toHaveBeenCalledWith(
       expect.objectContaining({ path: 'dishes/lasagna' }),
       { mergedInto: 'chili' },
       { merge: true }
+    );
+
+    // Two plates put together by mistake come apart again.
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() =>
+      expect(fs.setDoc).toHaveBeenCalledWith(
+        expect.objectContaining({ path: 'dishes/lasagna' }),
+        { mergedInto: null },
+        { merge: true }
+      )
     );
   });
 
@@ -136,6 +155,7 @@ describe('Recipes page — dishes', () => {
       route: '/recipes?dish=lasagna',
       view: 'dishes',
     });
+    await user.click(screen.getByRole('button', { name: 'More for Lasagna' }));
     const picker = screen.getByLabelText('Move Lasagna to another dish');
     await user.selectOptions(picker, '__new__');
     await user.type(screen.getByLabelText('New dish name'), 'Lasagna Soup');
@@ -152,13 +172,13 @@ describe('Recipes page — dishes', () => {
 
   it('opens a one-recipe dish straight into its recipe, and links a recipe back to its dish', async () => {
     const { user } = await renderRecipes({ recipes: LASAGNAS, view: 'dishes' });
-    await user.click(screen.getByRole('button', { name: 'Chili' }));
+    await user.click(screen.getByRole('button', { name: /^Chili/ }));
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Chili');
 
+    cleanup();
     await renderRecipes({ recipes: LASAGNAS, route: '/recipes?recipe=l1', view: 'dishes' });
-    expect(
-      screen.getAllByRole('button', { name: /One of 2 Lasagna recipes/ }).length
-    ).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'More for Lasagna' }));
+    expect(screen.getByRole('button', { name: /One of 2 Lasagna recipes/ })).toBeInTheDocument();
   });
 
   it('says so when a linked dish is gone', async () => {
@@ -178,28 +198,28 @@ describe('Recipes page — browsing', () => {
   it('opens a recipe into the full view, and puts it in the URL', async () => {
     const { user } = await renderRecipes();
 
-    await user.click(
-      within(screen.getByText('Sheet Pan Salmon').closest('.recipe-card')).getByRole('button', {
-        name: 'View',
-      })
-    );
+    await user.click(screen.getByRole('button', { name: 'Sheet Pan Salmon' }));
 
-    expect(await screen.findByRole('heading', { name: 'Sheet Pan Salmon' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Sheet Pan Salmon' })
+    ).toBeInTheDocument();
     expect(screen.getByText('Heat the oven to 220C.')).toBeInTheDocument();
   });
 
   it('opens straight into a recipe from a shared link', async () => {
     await renderRecipes({ route: '/recipes?recipe=r2' });
 
-    expect(await screen.findByRole('heading', { name: 'Grandma Chili' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Grandma Chili' })
+    ).toBeInTheDocument();
   });
 
   it('goes back to the library', async () => {
     const { user } = await renderRecipes({ route: '/recipes?recipe=r1' });
 
-    await user.click(await screen.findByRole('button', { name: /back to recipes/i }));
+    await user.click(await screen.findByRole('button', { name: 'Back to the shelf' }));
 
-    expect(screen.getByText('Grandma Chili')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Cookbook' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Sheet Pan Salmon' })).not.toBeInTheDocument();
   });
 
@@ -215,7 +235,7 @@ describe('Recipes page — browsing', () => {
       items: [makeItem({ name: 'Salmon', normalized: 'salmon' })],
     });
 
-    const row = (await screen.findByText('2 fillet salmon')).closest('.list-group-item');
+    const row = (await screen.findByText('2 fillets')).closest('li');
     expect(within(row).getByText(/in your kitchen/i)).toBeInTheDocument();
   });
 
@@ -225,7 +245,7 @@ describe('Recipes page — browsing', () => {
       items: [makeItem({ name: 'Salmon', normalized: 'salmon' })],
     });
 
-    const row = (await screen.findByText('1 tbsp capers')).closest('.list-group-item');
+    const row = (await screen.findByText('1 tbsp')).closest('li');
     expect(within(row).queryByText(/in your kitchen/i)).not.toBeInTheDocument();
   });
 
@@ -240,7 +260,7 @@ describe('Recipes page — cooking', () => {
   it('records a cook from the detail view', async () => {
     const { user } = await renderRecipes({ route: '/recipes?recipe=r1' });
 
-    await user.click(await screen.findByRole('button', { name: /i cooked this/i }));
+    await fromMenu(user, 'Sheet Pan Salmon', /i cooked this/i);
 
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
     const [ref, patch] = fs.updateDoc.mock.calls[0];
@@ -251,7 +271,7 @@ describe('Recipes page — cooking', () => {
   it('records a cook straight from the grid', async () => {
     const { user } = await renderRecipes();
 
-    await user.click(screen.getByRole('button', { name: /I cooked Sheet Pan Salmon/i }));
+    await fromMenu(user, 'Sheet Pan Salmon', /i cooked this/i);
 
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
   });
@@ -261,7 +281,7 @@ describe('Recipes page — cooking', () => {
     fs.updateDoc.mockRejectedValueOnce(new Error('offline'));
     const { user } = await renderRecipes();
 
-    await user.click(screen.getByRole('button', { name: /I cooked Sheet Pan Salmon/i }));
+    await fromMenu(user, 'Sheet Pan Salmon', /i cooked this/i);
 
     expect(await screen.findByText(/couldn.t record that cook/i)).toBeInTheDocument();
   });
@@ -278,7 +298,7 @@ describe('Recipes page — creating', () => {
     await user.type(within(modal).getByPlaceholderText(/Sheet Pan Salmon/), 'Weeknight Pasta');
     await user.type(within(modal).getByLabelText('Ingredient 1 name'), 'pasta');
     await user.type(within(modal).getByLabelText('Step 1'), 'Boil the pasta.');
-    await user.click(within(modal).getByRole('button', { name: 'Add Recipe' }));
+    await user.click(within(modal).getByRole('button', { name: 'Add recipe' }));
 
     await waitFor(() => expect(fs.addDoc).toHaveBeenCalled());
     const [ref, payload] = fs.addDoc.mock.calls[0];
@@ -295,7 +315,7 @@ describe('Recipes page — editing', () => {
   it('edits a recipe the user created', async () => {
     const { user } = await renderRecipes();
 
-    await user.click(screen.getByRole('button', { name: /Edit Sheet Pan Salmon/i }));
+    await fromMenu(user, 'Sheet Pan Salmon', /^edit/i);
 
     const modal = await screen.findByRole('dialog');
     const servings = within(modal).getByLabelText('Servings');
@@ -311,9 +331,10 @@ describe('Recipes page — editing', () => {
   });
 
   it('offers no edit control for a recipe the user did not create', async () => {
-    await renderRecipes();
+    const { user } = await renderRecipes();
 
-    expect(screen.queryByRole('button', { name: /Edit Grandma Chili/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More for Grandma Chili' }));
+    expect(screen.queryByRole('button', { name: /^edit/i })).not.toBeInTheDocument();
   });
 });
 
@@ -326,7 +347,7 @@ describe('Recipes page — deleting', () => {
   it('asks before deleting', async () => {
     const { user } = await renderRecipes();
 
-    await user.click(screen.getByRole('button', { name: /Delete Sheet Pan Salmon/i }));
+    await fromMenu(user, 'Sheet Pan Salmon', 'Delete');
 
     expect(await screen.findByText(/Delete "Sheet Pan Salmon"\?/)).toBeInTheDocument();
     expect(fs.deleteDoc).not.toHaveBeenCalled();
@@ -335,7 +356,7 @@ describe('Recipes page — deleting', () => {
   it('deletes once confirmed', async () => {
     const { user } = await renderRecipes();
 
-    await user.click(screen.getByRole('button', { name: /Delete Sheet Pan Salmon/i }));
+    await fromMenu(user, 'Sheet Pan Salmon', 'Delete');
     await confirmDelete(user);
 
     await waitFor(() => expect(fs.deleteDoc).toHaveBeenCalled());
@@ -345,11 +366,11 @@ describe('Recipes page — deleting', () => {
   it('returns to the library after deleting from the detail view', async () => {
     const { user } = await renderRecipes({ route: '/recipes?recipe=r1' });
 
-    await user.click(await screen.findByRole('button', { name: /delete/i }));
+    await fromMenu(user, 'Sheet Pan Salmon', 'Delete');
     await confirmDelete(user);
 
     await waitFor(() => expect(fs.deleteDoc).toHaveBeenCalled());
-    expect(await screen.findByText('Grandma Chili')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Cookbook' })).toBeInTheDocument();
   });
 
   it('explains a refused delete instead of failing quietly', async () => {
@@ -357,7 +378,7 @@ describe('Recipes page — deleting', () => {
     fs.deleteDoc.mockRejectedValueOnce(new Error('permission-denied'));
     const { user } = await renderRecipes();
 
-    await user.click(screen.getByRole('button', { name: /Delete Sheet Pan Salmon/i }));
+    await fromMenu(user, 'Sheet Pan Salmon', 'Delete');
     await confirmDelete(user);
 
     expect(await screen.findByText(/couldn.t delete that recipe/i)).toBeInTheDocument();

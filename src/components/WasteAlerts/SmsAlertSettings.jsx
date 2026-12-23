@@ -9,8 +9,7 @@
 // a provider key.
 
 import React, { useEffect, useState } from 'react';
-import { Alert, Button, Form, Spinner } from 'react-bootstrap';
-import { MessageSquare } from 'lucide-react';
+import { Alert, Button, Form } from 'react-bootstrap';
 
 /** Anything that looks like a dialable number, once punctuation is stripped. */
 export const isPlausiblePhoneNumber = (value) => {
@@ -64,7 +63,7 @@ const SmsAlertSettings = ({ preferences, onSave }) => {
     });
     setSaving(false);
 
-    if (result?.success) setSuccess('Alert preferences saved.');
+    if (result?.success) setSuccess('Saved.');
     else setError(result?.error || 'Could not save your preferences. Please try again.');
   };
 
@@ -119,14 +118,8 @@ const SmsAlertSettings = ({ preferences, onSave }) => {
         </Form.Text>
       </Form.Group>
 
-      <Button
-        type="submit"
-        variant="primary"
-        disabled={saving}
-        className="d-flex align-items-center gap-2"
-      >
-        {saving ? <Spinner size="sm" /> : <MessageSquare size={16} />}
-        {saving ? 'Saving…' : 'Save Alert Preferences'}
+      <Button type="submit" variant="primary" disabled={saving}>
+        {saving ? 'Saving…' : 'Save alerts'}
       </Button>
     </Form>
   );

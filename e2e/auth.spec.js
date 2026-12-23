@@ -16,17 +16,17 @@ test.use({ storageState: SIGNED_OUT_STATE });
 
 test.describe('authentication', () => {
   test('sends a signed-out visitor to the login page', async ({ page }) => {
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
 
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
   });
 
-  test('signs in with valid credentials and lands on the dashboard', async ({ page }) => {
+  test('signs in with valid credentials and lands on this week', async ({ page }) => {
     await login(page);
 
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByText(/good (morning|afternoon|evening)/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/meal-plan/);
+    await expect(page.getByRole('button', { name: 'Plan my week' })).toBeVisible();
   });
 
   test('rejects a wrong password with a readable message, not an error code', async ({ page }) => {
@@ -47,8 +47,8 @@ test.describe('authentication', () => {
 
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByText(/good (morning|afternoon|evening)/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/meal-plan/);
+    await expect(page.getByRole('button', { name: 'Plan my week' })).toBeVisible();
   });
 
   test('redirects an already signed-in user away from the login page', async ({ page }) => {
@@ -56,6 +56,38 @@ test.describe('authentication', () => {
 
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
 
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(/\/meal-plan/);
+  });
+
+  // Such a session once left the app on "Loading..." for good, with no request
+  // made and nothing to tap.
+  test('asks to sign in when the saved session has run out and cannot renew', async ({ page }) => {
+    await login(page);
+    const jar = await page.context().cookies();
+    const parts = jar.filter((c) => /^hive-auth(\.\d+)?$/.test(c.name));
+    const value = parts
+      .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
+      .map((c) => decodeURIComponent(c.value))
+      .join('');
+    const session = JSON.parse(
+      Buffer.from(value.replace('base64-', ''), 'base64url').toString('utf8')
+    );
+    const stale = Buffer.from(
+      JSON.stringify({ ...session, refresh_token: '', expires_at: 1_700_000_000 })
+    ).toString('base64url');
+    await page.context().clearCookies();
+    const { origin } = new URL(page.url());
+    await page
+      .context()
+      .addCookies(
+        `base64-${stale}`
+          .match(/.{1,3000}/g)
+          .map((chunk, n) => ({ name: `hive-auth.${n}`, value: chunk, url: origin }))
+      );
+
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
+
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
   });
 });

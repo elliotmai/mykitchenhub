@@ -145,3 +145,12 @@
   margin: 0;
   padding-left: 1.25rem;
 }
+
+.cook-timeline__more {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mkh-primary);
+  font-weight: 600;
+}

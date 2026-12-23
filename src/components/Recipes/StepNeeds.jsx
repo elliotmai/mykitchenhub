@@ -4,6 +4,7 @@
 // recipe gets them, old or new.
 
 import React from 'react';
+import { fractionText, recipeAmount } from '../../utils/amounts';
 import { ingredientParts, scaleAmountText, shortName, stepNeeds } from './cookPlan';
 import './StepNeeds.css';
 
@@ -33,7 +34,8 @@ const StepNeeds = ({ step, recipe, index, factor = 1, lines = [] }) => {
           : whole.amount;
         return (
           <li key={n}>
-            {shown && <strong>{shown}</strong>} {shortName(whole.name)}
+            {shown && <strong>{recipeAmount(shown)}</strong>}{' '}
+            {fractionText(shortName(whole.name).replace(/^units? /i, ''))}
           </li>
         );
       })}

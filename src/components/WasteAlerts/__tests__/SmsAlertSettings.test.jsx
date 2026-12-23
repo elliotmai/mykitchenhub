@@ -47,7 +47,7 @@ describe('SmsAlertSettings', () => {
 
     await userEvent.click(screen.getByLabelText(/Text me when food is about to go off/));
     await userEvent.type(screen.getByLabelText('Mobile number'), '5551234567');
-    await userEvent.click(screen.getByRole('button', { name: /Save Alert Preferences/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Save alerts/ }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].preferences.smsAlerts).toEqual({
@@ -64,7 +64,7 @@ describe('SmsAlertSettings', () => {
     render(<SmsAlertSettings preferences={preferences()} onSave={onSave} />);
 
     await userEvent.click(screen.getByLabelText(/Text me when food is about to go off/));
-    await userEvent.click(screen.getByRole('button', { name: /Save Alert Preferences/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Save alerts/ }));
 
     expect(await screen.findByText(/Enter a mobile number we can text/)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
@@ -82,7 +82,7 @@ describe('SmsAlertSettings', () => {
     );
 
     await userEvent.click(screen.getByLabelText(/Text me when food is about to go off/));
-    await userEvent.click(screen.getByRole('button', { name: /Save Alert Preferences/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Save alerts/ }));
 
     await waitFor(() => expect(onSave).toHaveBeenCalled());
     expect(onSave.mock.calls[0][0].preferences.smsAlerts.enabled).toBe(false);
@@ -120,7 +120,7 @@ describe('SmsAlertSettings', () => {
     const onSave = jest.fn().mockResolvedValue({ success: false, error: 'Could not save.' });
     render(<SmsAlertSettings preferences={preferences()} onSave={onSave} />);
 
-    await userEvent.click(screen.getByRole('button', { name: /Save Alert Preferences/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Save alerts/ }));
 
     expect(await screen.findByText('Could not save.')).toBeInTheDocument();
   });
@@ -129,8 +129,8 @@ describe('SmsAlertSettings', () => {
     const onSave = jest.fn().mockResolvedValue({ success: true });
     render(<SmsAlertSettings preferences={preferences()} onSave={onSave} />);
 
-    await userEvent.click(screen.getByRole('button', { name: /Save Alert Preferences/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Save alerts/ }));
 
-    expect(await screen.findByText('Alert preferences saved.')).toBeInTheDocument();
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
   });
 });

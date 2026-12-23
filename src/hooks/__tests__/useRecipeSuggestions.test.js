@@ -2,15 +2,13 @@
 // meal plan. The ranking is the point: a recipe that rescues three things
 // should beat one that rescues two.
 
-import { renderHook, act, waitFor } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import useRecipeSuggestions, {
-  MEAL_PLAN_SOURCE,
   ingredientMatchesItem,
   matchRecipesToItems,
   recipeTitle,
-  todayIsoDate,
 } from '../useRecipeSuggestions';
 import { AuthProvider } from '../useAuth';
 import * as fs from '../../test-utils/mocks/firestore';
@@ -222,14 +220,6 @@ describe('recipeTitle', () => {
   });
 });
 
-describe('todayIsoDate', () => {
-  it('uses the local calendar day, not UTC', () => {
-    // 11pm on the 14th in a UTC-5 zone is still the 14th to the person cooking.
-    const lateEvening = new Date(2026, 7, 14, 23, 30);
-    expect(todayIsoDate(lateEvening)).toBe('2026-08-14');
-  });
-});
-
 // ---------------------------------------------------------------------------
 // Hook behavior
 // ---------------------------------------------------------------------------
@@ -270,120 +260,5 @@ describe('useRecipeSuggestions', () => {
 
     await waitFor(() => expect(result.current.loading).toBe(false));
     expectHumanError(result.current.error, /recipe ideas/i);
-  });
-});
-
-describe('useRecipeSuggestions.addToMealPlan', () => {
-  const spinach = makeItem({ id: 'item-1', name: 'Spinach', expiresAt: daysFromNow(1) });
-
-  it("writes a mealPlanEntries document in Phase 7's shape", async () => {
-    const { result } = await renderSuggestions([recipe('Creamed Spinach', ['spinach'])], [spinach]);
-
-    let response;
-    await act(async () => {
-      response = await result.current.addToMealPlan(result.current.suggestions[0]);
-    });
-
-    expect(response).toEqual({ success: true });
-
-    const [ref, payload] = fs.addDoc.mock.calls[0];
-    // The collection Phase 7 owns and reads — not one of our own invention.
-    expect(fs.pathOf(ref)).toBe(`users/${UID}/mealPlanEntries`);
-    expect(payload).toMatchObject({
-      recipeId: result.current.suggestions[0].recipe.id,
-      recipeName: 'Creamed Spinach',
-      mealType: 'dinner',
-      servings: 2,
-      status: 'planned',
-      source: MEAL_PLAN_SOURCE,
-      cookedAt: null,
-      batchGroup: null,
-      notes: '',
-      planId: null,
-    });
-    expect(payload.createdAt).toEqual({ __sentinel: 'serverTimestamp' });
-  });
-
-  it('dates the entry as a YYYY-MM-DD string, never a Timestamp', async () => {
-    // Phase 7's rules reject anything else, and its day cards key on the string.
-    const { result } = await renderSuggestions([recipe('Creamed Spinach', ['spinach'])], [spinach]);
-
-    await act(async () => {
-      await result.current.addToMealPlan(result.current.suggestions[0]);
-    });
-
-    const payload = fs.addDoc.mock.calls[0][1];
-    expect(typeof payload.date).toBe('string');
-    expect(payload.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  });
-
-  it('tags the entry as waste prevention, so the meal plan can say why it is there', async () => {
-    const { result } = await renderSuggestions([recipe('Creamed Spinach', ['spinach'])], [spinach]);
-
-    await act(async () => {
-      await result.current.addToMealPlan(result.current.suggestions[0]);
-    });
-
-    expect(fs.addDoc.mock.calls[0][1].source).toBe('waste-prevention');
-  });
-
-  it('records the expiring food the meal is meant to use up', async () => {
-    // Phase 7's "Mark as Cooked" decrements inventory from this list, so it
-    // carries the normalized name and a quantity, not just a label.
-    const { result } = await renderSuggestions([recipe('Creamed Spinach', ['spinach'])], [spinach]);
-
-    await act(async () => {
-      await result.current.addToMealPlan(result.current.suggestions[0]);
-    });
-
-    expect(fs.addDoc.mock.calls[0][1].usesIngredients).toEqual([
-      { name: 'Spinach', normalized: 'spinach', quantity: 1, unit: 'gal' },
-    ]);
-  });
-
-  it('accepts a chosen day and meal', async () => {
-    const { result } = await renderSuggestions([recipe('Creamed Spinach', ['spinach'])], [spinach]);
-
-    await act(async () => {
-      await result.current.addToMealPlan(result.current.suggestions[0], {
-        date: '2026-08-20',
-        mealType: 'lunch',
-        servings: 4,
-      });
-    });
-
-    expect(fs.addDoc.mock.calls[0][1]).toMatchObject({
-      date: '2026-08-20',
-      mealType: 'lunch',
-      servings: 4,
-    });
-  });
-
-  it('refuses to write when signed out', async () => {
-    authMock.__setUser(null);
-    const { result } = renderHook(() => useRecipeSuggestions([spinach]), { wrapper });
-    await waitFor(() => expect(result.current.loading).toBe(false));
-
-    let response;
-    await act(async () => {
-      response = await result.current.addToMealPlan({ recipe: { id: 'r1' } });
-    });
-
-    expect(response).toEqual({ success: false, error: 'Not authenticated' });
-    expect(fs.addDoc).not.toHaveBeenCalled();
-  });
-
-  it('reports the failure rather than throwing when Firestore rejects', async () => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
-    const { result } = await renderSuggestions([recipe('Creamed Spinach', ['spinach'])], [spinach]);
-    fs.addDoc.mockRejectedValueOnce(new Error('quota exceeded'));
-
-    let response;
-    await act(async () => {
-      response = await result.current.addToMealPlan(result.current.suggestions[0]);
-    });
-
-    expect(response.success).toBe(false);
-    expectHumanError(response.error, /add that recipe to your plan/i);
   });
 });

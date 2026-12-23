@@ -95,7 +95,12 @@ export const useLeftovers = () => {
     [user?.uid]
   );
 
-  return { saveLeftovers, finishLeftovers };
+  const freezer =
+    locations.find((l) => l.type === 'freezer' && l.isDefault) ||
+    locations.find((l) => l.type === 'freezer') ||
+    null;
+
+  return { saveLeftovers, finishLeftovers, freezer };
 };
 
 export default useLeftovers;

@@ -23,11 +23,11 @@ export const lastUsedLabel = (iso, now = new Date()) => {
   return `Last used ${formatDistanceToNowStrict(safe, { addSuffix: true })}`;
 };
 
-/** "Connected 17 Nov 2026". */
+/** "Connected Nov 17, 2026". */
 export const createdLabel = (iso) => {
   const date = iso ? new Date(iso) : null;
   if (!date || Number.isNaN(date.getTime())) return '';
-  return `Connected ${format(date, 'd MMM yyyy')}`;
+  return `Connected ${format(date, 'MMM d, yyyy')}`;
 };
 
 /** Clipboard write with a fallback for browsers that refuse the async API. */
@@ -170,7 +170,7 @@ const TokenRow = ({ token, onRevoke }) => {
           <small className="text-muted">
             {[createdLabel(token.createdAt), lastUsedLabel(token.lastUsedAt)]
               .filter(Boolean)
-              .join(' · ')}
+              .join('. ')}
           </small>
         </div>
         {!confirming && (
@@ -237,8 +237,8 @@ const ConnectedApps = () => {
   return (
     <div data-testid="connected-apps">
       <p className="text-muted">
-        A connected app can read this kitchen — the week’s meals and their recipes, what is about to
-        go off and the shopping list — and add to or tick off the shopping list.
+        A connected app can read the week’s meals and their recipes, what is about to go off and the
+        shopping list. It can also add to the shopping list and tick things off.
       </p>
 
       {error && (

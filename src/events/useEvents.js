@@ -44,7 +44,7 @@ const useEvents = () => {
   }, [user?.uid]);
 
   const create = useCallback(async (input) => {
-    const event = newEvent(input);
+    const event = input?.days ? input : newEvent(input);
     if (!event) return { success: false, error: 'Give the event a name.' };
     try {
       const ref = await addDoc(collection(db, 'events'), {

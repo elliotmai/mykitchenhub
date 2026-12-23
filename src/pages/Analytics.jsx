@@ -1,28 +1,28 @@
 // src/pages/Analytics.jsx
-// Analytics page - shopping insights built from inventory purchase history.
+// Spending: what gets bought most, what it costs, how the months compare, and
+// which store costs the least. Built from purchases of food at home.
 
 import React from 'react';
+import { ArrowLeft } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import useShoppingAnalytics from '../hooks/useShoppingAnalytics';
 import { ShoppingPatterns } from '../components/Analytics';
 import '../components/Analytics/Analytics.css';
 
-/**
- * Analytics Page
- *
- * Shows shopping patterns: what gets bought most often, what it costs, how
- * spending moves month to month, and which store is cheapest.
- */
 const Analytics = () => {
   const analytics = useShoppingAnalytics();
 
   return (
-    <div className="analytics-page">
-      <div className="mb-4">
-        <h1 className="h3 mb-1">Analytics</h1>
-        <p className="text-muted mb-0">What you buy, what it costs, and where you buy it.</p>
+    <div className="app-bleed">
+      <div className="page-wrap">
+        <Link to="/shopping-list" className="page-back">
+          <ArrowLeft size={18} aria-hidden="true" /> Shopping
+        </Link>
+        <div className="page-top">
+          <h1>Spending</h1>
+        </div>
+        <ShoppingPatterns analytics={analytics} />
       </div>
-
-      <ShoppingPatterns analytics={analytics} />
     </div>
   );
 };

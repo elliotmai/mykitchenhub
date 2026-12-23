@@ -85,17 +85,32 @@ const useDishes = (recipes = []) => {
     [dishes, docs, run]
   );
 
-  /** Everything in `fromId` joins `intoId`, now and for recipes that would have gone there later. */
+  /**
+   * Everything in `fromId` joins `intoId`, now and for recipes that would have
+   * gone there later. The result's `undo` puts both back as they were.
+   */
   const mergeDish = useCallback(
-    (fromId, intoId) => {
-      if (!intoId || fromId === intoId) return Promise.resolve({ success: true, unchanged: true });
-      const from = dishes.find((d) => d.id === fromId);
-      return run('merge those dishes', async () => {
-        for (const recipe of from?.recipes || []) {
+    async (fromId, intoId) => {
+      if (!intoId || fromId === intoId) return { success: true, unchanged: true };
+      const moved = (dishes.find((d) => d.id === fromId)?.recipes || []).map((r) => ({
+        id: r.id,
+        dishId: r.dishId || null,
+      }));
+      const result = await run('merge those dishes', async () => {
+        for (const recipe of moved) {
           await updateDoc(doc(db, 'recipes', recipe.id), { dishId: intoId });
         }
         await setDoc(doc(db, 'dishes', fromId), { mergedInto: intoId }, { merge: true });
       });
+      if (!result.success) return result;
+      const undo = () =>
+        run('take those dishes apart', async () => {
+          await setDoc(doc(db, 'dishes', fromId), { mergedInto: null }, { merge: true });
+          for (const recipe of moved) {
+            await updateDoc(doc(db, 'recipes', recipe.id), { dishId: recipe.dishId });
+          }
+        });
+      return { ...result, undo };
     },
     [dishes, run]
   );

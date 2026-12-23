@@ -130,7 +130,6 @@ const AddDeliveryModal = ({
               {storageOptions.length === 0 && <option value="">No storage locations yet</option>}
               {storageOptions.map((location) => (
                 <option key={location.id} value={location.id}>
-                  {location.icon ? `${location.icon} ` : ''}
                   {location.label}
                 </option>
               ))}
@@ -147,7 +146,7 @@ const AddDeliveryModal = ({
 
           {!recipesLoading && recipes.length === 0 && (
             <Alert variant="info">
-              Import a recipe first — photograph a card or paste a link — and it will show up here.
+              Add a recipe first, from a photo or a link, and it shows up here.
             </Alert>
           )}
 

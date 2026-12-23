@@ -45,7 +45,7 @@ const InstructionBuilder = ({ steps = [], onChange }) => {
           <Form.Control
             as="textarea"
             rows={2}
-            placeholder={index === 0 ? 'e.g. Heat the oven to 200°C.' : 'Next step…'}
+            placeholder={index === 0 ? 'e.g. Heat the oven to 400°F.' : 'Next step…'}
             aria-label={`Step ${index + 1}`}
             value={step}
             onChange={(e) => patchStep(index, e.target.value)}
