@@ -202,7 +202,7 @@ const RecipeImportModal = ({
 
   const summary = plan && !preparing && (
     <>
-      <Alert variant={readyCount > 0 ? 'info' : 'secondary'} className="mb-3">
+      <Alert variant={readyCount > 0 ? 'success' : 'secondary'} className="mb-3">
         <strong>{plural(readyCount, 'recipe')}</strong> ready to add.
         {plan.duplicates.length > 0 && (
           <>
@@ -315,13 +315,15 @@ const RecipeImportModal = ({
                 {files.map((f, i) => (
                   <span
                     key={`${f.name}-${i}`}
-                    className="badge text-bg-light border d-inline-flex align-items-center gap-1 py-2"
+                    className="border rounded-3 d-inline-flex align-items-center ps-3 small fw-semibold mw-100"
                   >
-                    {f.name}
+                    <span className="text-truncate" title={f.name}>
+                      {f.name}
+                    </span>
                     <button
                       type="button"
-                      className="btn-close ms-1"
-                      style={{ fontSize: '0.6rem' }}
+                      className="btn-close flex-shrink-0 p-0"
+                      style={{ width: 44, height: 44, backgroundSize: '0.75rem' }}
                       aria-label={`Remove ${f.name}`}
                       disabled={busy}
                       onClick={() => {
@@ -363,7 +365,7 @@ const RecipeImportModal = ({
                 </Button>
               )}
               <Button
-                variant="primary"
+                variant={readyCount > 0 ? 'outline-primary' : 'primary'}
                 className="d-flex align-items-center gap-2 ms-auto"
                 onClick={readIt}
                 disabled={!canRead}

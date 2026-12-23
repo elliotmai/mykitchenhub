@@ -29,6 +29,8 @@ import {
 import CookMode from '../components/Recipes/CookMode';
 import OpenBook from '../cookbook/OpenBook';
 import RecipeMenuSheet from '../cookbook/RecipeMenuSheet';
+import { openAsk } from '../components/Ask/AskKitchen';
+import { isKioskDevice } from '../utils/kioskMode';
 import { ContentsPage, IngredientsPage, MethodPage, TitlePage } from '../cookbook/RecipePages';
 import TinCard from '../cookbook/TinCard';
 import { cardImage } from '../cookbook/RecipeTin';
@@ -331,6 +333,7 @@ const RecipeDetail = ({
           onMoveDish={onMoveDish}
           onMoveNewDish={onMoveNewDish}
           onUseAsCover={onUseAsCover}
+          onAsk={kitchen && !isKioskDevice() ? openAsk : undefined}
         />
       )}
 

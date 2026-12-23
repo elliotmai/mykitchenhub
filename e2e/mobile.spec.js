@@ -247,6 +247,11 @@ test.describe('on a phone', () => {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('.app-footer__version')).toBeVisible();
 
+      // This link comes with the settings, a moment after the page.
+      if (path === '/waste-alerts') {
+        await expect(page.getByRole('link', { name: 'Change' })).toBeVisible();
+      }
+
       // The array is the message: a failure prints every control that is too
       // small, with its size and accessible name.
       expect(await undersizedTargets(page, MIN_TOUCH_TARGET)).toEqual([]);

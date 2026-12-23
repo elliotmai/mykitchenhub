@@ -167,7 +167,7 @@ const AddRecipeModal = ({
           )}
 
           {/* Name */}
-          <Form.Group className="mb-3">
+          <Form.Group controlId="recipe-form-name" className="mb-3">
             <Form.Label className="fw-semibold">
               Recipe name <span className="text-danger">*</span>
             </Form.Label>

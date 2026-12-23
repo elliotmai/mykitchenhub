@@ -29,21 +29,21 @@ export const WHATS_NEW = [
     version: '2026.12.22.3',
     date: 'December 2026',
     items: [
-      '\u{2795} Add recipe is now one button. Paste a link or the recipe text, describe a dish, or attach photos, PDFs and files, and Claude reads it into a recipe for you to check. Prefer to type it yourself? That is a button too.',
+      'Print tent cards and a menu for any event day: open the event on the Events page and tap Print tents and menu. Describe a theme and AI makes the look and fun dish names, or start from Halloween, Harvest, Game day or Christmas. Cards print three to a page, ready to cut, fold and stand up.',
     ],
   },
   {
     version: '2026.12.22.2',
     date: 'December 2026',
     items: [
-      'Print tent cards and a menu for any event day: open the event on the Events page and tap Print tents and menu. Describe a theme and AI makes the look and fun dish names, or start from Halloween, Harvest, Game day or Christmas. Cards print three to a page, ready to cut, fold and stand up.',
+      '\u{2795} Add recipe is now one button. Paste a link or the recipe text, describe a dish, or attach photos, PDFs and files, and Claude reads it into a recipe for you to check. Prefer to type it yourself? That is a button too.',
     ],
   },
   {
-    version: '2026.12.22',
+    version: '2026.12.22.1',
     date: 'December 2026',
     items: [
-      'Events are one tap from Plan on your phone: switch between This week and Events at the top. The new event form folds away until you tap New event.',
+      "If you plan events in someone else's kitchen, you now see only Events, Recipes and Shopping, with no waste-alerts bell.",
     ],
   },
   {
