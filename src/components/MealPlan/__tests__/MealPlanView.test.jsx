@@ -1,10 +1,10 @@
-// The board as a cook sees it: seven days, a plan button, a shopping list, and
-// what happens to the kitchen when dinner gets ticked off.
+// This week as a cook sees it: a plate for every meal, the chosen day in full
+// under the board, and what happens to the kitchen when dinner is ticked off.
 
 import React from 'react';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 
-import MealPlanView, { weekRangeLabel, relativeWeekLabel } from '../MealPlanView';
+import MealPlanView, { weekRangeLabel } from '../MealPlanView';
 import {
   renderWithProviders,
   screen,
@@ -33,52 +33,95 @@ const OTHER_DAY = (() => {
 })();
 
 /** Render the board and deliver the first snapshots. */
-const renderBoard = async ({ entries = [], inventory = [] } = {}) => {
+const renderBoard = async ({ entries = [], inventory = [], events = [] } = {}) => {
   const view = renderWithProviders(<MealPlanView />, { route: '/meal-plan' });
 
   await waitFor(() => expect(fs.onSnapshot).toHaveBeenCalled());
   await act(async () => {
     fs.__emit(ENTRIES_PATH, asDocs(entries));
     fs.__emit(INVENTORY_PATH, asDocs(inventory));
+    fs.__emit('events', asDocs(events));
   });
-  await screen.findByText('Meal Plan');
+  await screen.findByRole('button', { name: 'Plan my week' });
   return view;
 };
 
+/** The chosen day, in full under the board. */
+const detail = () => screen.getByTestId('day-detail');
+const plate = (id) => screen.getByTestId(`meal-entry-${id}`);
+const fullDay = (key) =>
+  new Date(`${key}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
+/** In the open Change sheet: the button for a day and sitting. */
+const moveTo = (key, row) =>
+  within(screen.getByRole('dialog')).getByRole('button', {
+    name: new RegExp(`^${fullDay(key)} ${row}`),
+  });
+
 describe('weekRangeLabel', () => {
   it('collapses a week inside one month', () => {
-    expect(weekRangeLabel('2026-08-10')).toBe('10 – 16 Aug');
+    expect(weekRangeLabel('2026-08-10')).toBe('Aug 10 – 16');
   });
 
   it('names both months when the week straddles them', () => {
-    expect(weekRangeLabel('2026-08-31')).toMatch(/31 Aug – 6 Sep/);
+    expect(weekRangeLabel('2026-08-31')).toBe('Aug 31 – Sep 6');
   });
 });
 
 describe('MealPlanView', () => {
-  it('shows a week of days', async () => {
+  it('lays a table for seven days and opens on today', async () => {
     await renderBoard();
 
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    days.forEach((label) => expect(screen.getAllByText(label).length).toBeGreaterThan(0));
-    expect(document.querySelectorAll('[data-testid^="day-card-"]')).toHaveLength(7);
+    const days = within(screen.getByTestId('week-board')).getAllByRole('button', { pressed: true });
+    expect(days).toHaveLength(1);
+    expect(days[0]).toHaveAccessibleName(/, today$/);
+    expect(document.querySelectorAll('.week-board__day')).toHaveLength(7);
+    expect(within(detail()).getByRole('heading', { name: /^Today/ })).toBeInTheDocument();
   });
 
-  it('puts a scheduled meal on its day', async () => {
+  it('puts a planned meal on its day, as a plate and in full', async () => {
     await renderBoard({
-      entries: [makeMealPlanEntry({ date: TODAY, recipeName: 'Sheet Pan Salmon' })],
+      entries: [makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Sheet Pan Salmon' })],
     });
 
-    const dayCard = screen.getByTestId(`day-card-${TODAY}`);
-    expect(dayCard).toHaveTextContent('Sheet Pan Salmon');
+    expect(plate('e1')).toHaveAccessibleName(`${fullDay(TODAY)} dinner: Sheet Pan Salmon`);
+    expect(within(detail()).getByRole('heading', { name: 'Sheet Pan Salmon' })).toBeInTheDocument();
+  });
+
+  it('opens another day from the board, and steps from day to day', async () => {
+    const { user } = await renderBoard({
+      entries: [makeMealPlanEntry({ id: 'e1', date: OTHER_DAY, recipeName: 'Chili' })],
+    });
+    await user.click(plate('e1'));
+    expect(within(detail()).getByRole('heading', { name: 'Chili' })).toBeInTheDocument();
+
+    await user.click(
+      within(detail()).getByRole('button', {
+        name: OTHER_DAY > TODAY ? 'Day before' : 'Day after',
+      })
+    );
+    expect(within(detail()).getByRole('heading', { name: /^Today/ })).toBeInTheDocument();
+  });
+
+  it('steps past the end of the week into the next one', async () => {
+    const { user } = await renderBoard();
+    const last = shiftDayKey(WEEK_START, 6);
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(`^Sunday ${Number(last.slice(8))} `) })
+    );
+    await user.click(within(detail()).getByRole('button', { name: 'Day after' }));
+    expect(await screen.findByText(weekRangeLabel(shiftDayKey(WEEK_START, 7)))).toBeInTheDocument();
+    expect(within(detail()).getByRole('heading', { name: /^Monday/ })).toBeInTheDocument();
   });
 
   it('invites the cook to start when the week is empty', async () => {
     await renderBoard();
-    expect(screen.getByText(/Add a meal to any day, or tap Plan my week/)).toBeInTheDocument();
+    expect(screen.getByText(/Tap a \+ to add a meal, or let Plan my week/)).toBeInTheDocument();
+    expect(within(detail()).getByText('Nothing planned yet.')).toBeInTheDocument();
+    expect(screen.getByText('You have everything for this week.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Plan my week' })).toBeEnabled();
   });
 
-  it('builds the shopping list from the week’s meals', async () => {
+  it('says what is still to buy, with the way to the list', async () => {
     await renderBoard({
       entries: [
         makeMealPlanEntry({
@@ -88,12 +131,16 @@ describe('MealPlanView', () => {
       ],
     });
 
-    expect(screen.getByText('Shopping list')).toBeInTheDocument();
-    expect(screen.getByText('Salmon')).toBeInTheDocument();
-    expect(screen.getByText('2 fillets')).toBeInTheDocument();
+    const box = screen.getByRole('heading', { name: 'Still to buy' }).closest('section');
+    expect(within(box).getByText('Salmon')).toBeInTheDocument();
+    expect(within(box).getByText('2 fillets')).toBeInTheDocument();
+    expect(within(box).getByRole('link', { name: 'Open the list' })).toHaveAttribute(
+      'href',
+      '/shopping-list'
+    );
   });
 
-  it('separates out what the kitchen already has', async () => {
+  it('does not ask for what the kitchen already has', async () => {
     await renderBoard({
       entries: [
         makeMealPlanEntry({
@@ -104,7 +151,28 @@ describe('MealPlanView', () => {
       inventory: [makeItem({ name: 'Salmon', normalized: 'salmon', quantity: 4, unit: 'fillet' })],
     });
 
-    expect(screen.getByText('Already in your kitchen')).toBeInTheDocument();
+    expect(screen.getByText('You have everything for this week.')).toBeInTheDocument();
+  });
+
+  it('says what to eat first', async () => {
+    await renderBoard({
+      inventory: Array.from({ length: 5 }, (_, i) =>
+        makeItem({ id: `i${i}`, name: `Spinach ${i}`, expiresAt: new Date() })
+      ),
+    });
+    const box = screen.getByRole('heading', { name: 'Eat these first' }).closest('section');
+    expect(within(box).getAllByRole('listitem')).toHaveLength(4);
+    expect(within(box).getByRole('link', { name: 'See all 5' })).toHaveAttribute(
+      'href',
+      '/waste-alerts'
+    );
+  });
+
+  it('keeps a line of your own about the day', async () => {
+    const { user } = await renderBoard();
+    await user.type(within(detail()).getByLabelText('Note for today'), 'Late soccer{Enter}');
+    await waitFor(() => expect(fs.setDoc).toHaveBeenCalled());
+    expect(JSON.stringify(fs.setDoc.mock.calls.at(-1)[1])).toContain('Late soccer');
   });
 
   it('surfaces a listener failure', async () => {
@@ -118,22 +186,23 @@ describe('MealPlanView', () => {
   });
 });
 
-describe('scheduling a meal', () => {
-  it('adds a meal to the day the cook clicked', async () => {
+describe('adding a meal', () => {
+  it('adds it to the day and sitting the cook tapped', async () => {
     const { user } = await renderBoard();
 
-    // One "Add meal" button per day; the first is Monday.
-    await user.click(screen.getAllByRole('button', { name: /Add a meal on/ })[0]);
+    await user.click(within(detail()).getByRole('button', { name: 'Add dinner' }));
     await screen.findByRole('dialog');
 
-    await user.type(screen.getByLabelText('What are you cooking?'), 'Leftover chilli');
+    await user.type(screen.getByLabelText('What are you cooking?'), 'Leftover chili');
     await user.click(screen.getByRole('button', { name: 'Add to plan' }));
 
     await waitFor(() => expect(fs.addDoc).toHaveBeenCalled());
     expect(fs.addDoc.mock.calls[0][1]).toMatchObject({
-      recipeName: 'Leftover chilli',
+      recipeName: 'Leftover chili',
       status: 'planned',
       source: 'manual',
+      date: TODAY,
+      mealType: 'dinner',
     });
   });
 });
@@ -161,7 +230,9 @@ describe('marking a meal cooked', () => {
       );
       expect(call?.[1].quantity).toBe(3);
     });
-    expect(await screen.findByText(/took Salmon out of your kitchen/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Sheet Pan Salmon cooked\. Salmon taken out of your kitchen/)
+    ).toBeInTheDocument();
   });
 
   it('tells the cook when it could not be logged', async () => {
@@ -215,7 +286,43 @@ describe('generating a plan', () => {
         expect.objectContaining({ weekStart: WEEK_START, days: 7 })
       )
     );
-    expect(await screen.findByText('Your week is planned.')).toBeInTheDocument();
+
+    // The new meals arrive on the board, to keep or not.
+    await act(async () => {
+      fs.__emit(
+        ENTRIES_PATH,
+        asDocs([
+          makeMealPlanEntry({
+            id: 'ai-1',
+            date: TODAY,
+            recipeName: 'Spinach Frittata',
+            source: 'ai',
+          }),
+        ])
+      );
+    });
+    expect(await screen.findByTestId('new-plan')).toHaveTextContent('1 new meal on the board');
+    await user.click(screen.getByRole('button', { name: 'Keep them' }));
+    expect(screen.queryByTestId('new-plan')).not.toBeInTheDocument();
+  });
+
+  it('takes the whole new plan back in one tap', async () => {
+    fns.__callable('generateMealPlan').mockResolvedValue({ data: generated });
+    const { user } = await renderBoard();
+    await user.click(screen.getByRole('button', { name: /Plan my week/ }));
+    await user.click(await screen.findByRole('button', { name: /^Plan \d+ dinners?$/ }));
+    await act(async () => {
+      fs.__emit(
+        ENTRIES_PATH,
+        asDocs([makeMealPlanEntry({ id: 'ai-1', date: TODAY, source: 'ai' })])
+      );
+    });
+    await user.click(
+      within(await screen.findByTestId('new-plan')).getByRole('button', { name: 'Undo' })
+    );
+    await waitFor(() => expect(fs.deleteDoc).toHaveBeenCalled());
+    expect(fs.pathOf(fs.deleteDoc.mock.calls.at(-1)[0])).toBe(`${ENTRIES_PATH}/ai-1`);
+    expect(await screen.findByText('Your week is back as it was.')).toBeInTheDocument();
   });
 
   it('warns when the plan was built without the AI', async () => {
@@ -276,27 +383,27 @@ describe('week navigation', () => {
     expect(await screen.findByText(weekRangeLabel(WEEK_START))).toBeInTheDocument();
   });
 
-  it('says which week it is, and only offers "This week" when away from it', async () => {
+  it('only offers "This week" when away from it', async () => {
     const { user } = await renderBoard();
 
     expect(screen.queryByRole('button', { name: 'This week' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next week' }));
-    expect(await screen.findByText('Next week')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'This week' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'This week' })).toBeInTheDocument();
   });
 
   it('jumps to the week of any date picked from the calendar', async () => {
     await renderBoard();
 
     const target = shiftDayKey(WEEK_START, 7 * 5 + 3);
-    fireEvent.change(screen.getByLabelText('Jump to the week of a date'), {
+    fireEvent.change(screen.getByLabelText('Go to the week of a date'), {
       target: { value: target },
     });
 
     expect(
       await screen.findByText(weekRangeLabel(shiftDayKey(WEEK_START, 7 * 5)))
     ).toBeInTheDocument();
-    expect(screen.getByText('In 5 weeks')).toBeInTheDocument();
+    // The day that was asked for, not just its week.
+    expect(within(detail()).getByRole('heading', { name: /^Thursday/ })).toBeInTheDocument();
   });
 
   it('steps back a week', async () => {
@@ -309,81 +416,100 @@ describe('week navigation', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Regressions
-// ---------------------------------------------------------------------------
-
-/** A DataTransfer-alike, since jsdom does not implement one. */
-const dataTransfer = (entryId) => {
-  const store = { 'text/plain': entryId };
-  return { data: store, setData: () => {}, getData: (type) => store[type] ?? '' };
+/** jsdom has no PointerEvent, so the coordinates are put on a plain event. */
+const pointer = (el, type, x, y, pointerType = 'mouse') => {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  Object.assign(event, { button: 0, pointerId: 1, pointerType, clientX: x, clientY: y });
+  fireEvent(el, event);
 };
 
-const dropOn = (dayKey, entryId) => {
-  const target = document.querySelector(`[data-testid="day-card-${dayKey}"]`);
-  const transfer = dataTransfer(entryId);
-  fireEvent.dragOver(target, { dataTransfer: transfer });
-  fireEvent.drop(target, { dataTransfer: transfer });
-};
+describe('moving a plate', () => {
+  // The board is 1000 wide in jsdom: 104 of labels, then seven columns.
+  const column = (key) => {
+    const day = Math.round((new Date(`${key}T12:00`) - new Date(`${WEEK_START}T12:00`)) / 864e5);
+    return 104 + ((1000 - 128) / 7) * (day + 0.5);
+  };
 
-describe('dropping a meal on a day', () => {
-  const tomorrow = OTHER_DAY;
+  const drag = (id, fromKey, toKey, pointerType) => {
+    const el = plate(id);
+    pointer(el, 'pointerdown', column(fromKey), 300, pointerType);
+    pointer(el, 'pointermove', column(fromKey) + 12, 300, pointerType);
+    pointer(el, 'pointermove', column(toKey), 300, pointerType);
+    pointer(el, 'pointerup', column(toKey), 300, pointerType);
+  };
 
-  it('moves it there', async () => {
-    await renderBoard({ entries: [makeMealPlanEntry({ id: 'e1', date: TODAY })] });
-
-    await act(async () => dropOn(tomorrow, 'e1'));
+  it.each(['mouse', 'touch'])('drags it to another day with a %s', async (pointerType) => {
+    await renderBoard({
+      entries: [makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Chili' })],
+    });
+    await act(async () => drag('e1', TODAY, OTHER_DAY, pointerType));
 
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
-    expect(fs.updateDoc.mock.calls[0][1]).toEqual({ date: tomorrow });
+    expect(fs.updateDoc.mock.calls[0][1]).toMatchObject({ date: OTHER_DAY });
+    expect(
+      await screen.findByText(`Chili is now ${fullDay(OTHER_DAY)} dinner.`)
+    ).toBeInTheDocument();
   });
 
-  it('does nothing when it lands back on the day it came from', async () => {
+  it('leaves it alone when it is put back where it was', async () => {
     await renderBoard({ entries: [makeMealPlanEntry({ id: 'e1', date: TODAY })] });
-
-    await act(async () => dropOn(TODAY, 'e1'));
-
+    await act(async () => drag('e1', TODAY, TODAY));
     expect(fs.updateDoc).not.toHaveBeenCalled();
   });
 
-  it('lets a day hold a second meal rather than refusing the drop', async () => {
-    await renderBoard({
+  it('lets a finger scroll the page over a plate', async () => {
+    await renderBoard({ entries: [makeMealPlanEntry({ id: 'e1', date: TODAY })] });
+    const el = plate('e1');
+    pointer(el, 'pointerdown', column(TODAY), 300, 'touch');
+    pointer(el, 'pointermove', column(TODAY), 330, 'touch');
+    pointer(el, 'pointermove', column(OTHER_DAY), 330, 'touch');
+    pointer(el, 'pointerup', column(OTHER_DAY), 330, 'touch');
+    expect(fs.updateDoc).not.toHaveBeenCalled();
+  });
+
+  it('moves without dragging, from the meal’s own menu', async () => {
+    const { user } = await renderBoard({
+      entries: [makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Chili' })],
+    });
+    await user.click(screen.getByRole('button', { name: 'Change Chili' }));
+    await user.click(moveTo(OTHER_DAY, 'lunch'));
+
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    expect(fs.updateDoc.mock.calls[0][1]).toEqual({ date: OTHER_DAY, mealType: 'lunch' });
+  });
+
+  it('trades places with the meal that is there, and can undo or keep both', async () => {
+    const { user } = await renderBoard({
       entries: [
-        makeMealPlanEntry({ id: 'e1', date: TODAY, mealType: 'dinner' }),
-        makeMealPlanEntry({ id: 'e2', date: tomorrow, mealType: 'lunch' }),
+        makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Chili' }),
+        makeMealPlanEntry({ id: 'e2', date: OTHER_DAY, recipeName: 'Tacos' }),
       ],
     });
+    await user.click(screen.getByRole('button', { name: 'Change Chili' }));
+    await user.click(moveTo(OTHER_DAY, 'dinner'));
 
-    await act(async () => dropOn(TODAY, 'e2'));
+    const moves = () =>
+      fs.updateDoc.mock.calls.map(([ref, data]) => [fs.pathOf(ref).split('/').pop(), data.date]);
+    await waitFor(() =>
+      expect(moves()).toEqual([
+        ['e1', OTHER_DAY],
+        ['e2', TODAY],
+      ])
+    );
+    expect(await screen.findByText(/and Tacos took its place/)).toBeInTheDocument();
 
-    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
-    expect(fs.updateDoc.mock.calls[0][1]).toEqual({ date: TODAY });
+    await user.click(screen.getByRole('button', { name: `Keep both on ${fullDay(OTHER_DAY)}` }));
+    await waitFor(() => expect(moves().at(-1)).toEqual(['e2', OTHER_DAY]));
   });
 
-  it('ignores something dragged in from outside the board', async () => {
-    await renderBoard({ entries: [makeMealPlanEntry({ id: 'e1', date: TODAY })] });
-
-    await act(async () => dropOn(tomorrow, 'https://example.com/a-link'));
-
-    expect(fs.updateDoc).not.toHaveBeenCalled();
-  });
-});
-
-describe('rescheduling without a mouse', () => {
-  it('moves a meal through the day select, the keyboard and touch path', async () => {
-    const tomorrow = OTHER_DAY;
-    await renderBoard({
-      entries: [makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Chilli' })],
+  it('says so when it could not be moved', async () => {
+    const { user } = await renderBoard({
+      entries: [makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Chili' })],
     });
-
-    // HTML5 drag events never fire on a phone, so this select (in the meal's
-    // preview) is the only way a mobile-first app can reschedule at all.
-    await userEvent.click(screen.getByRole('button', { name: 'Open Chilli' }));
-    const select = screen.getByRole('combobox', { name: 'Move Chilli to another day' });
-    await userEvent.selectOptions(select, tomorrow);
-
-    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
-    expect(fs.updateDoc.mock.calls[0][1]).toEqual({ date: tomorrow });
+    fs.updateDoc.mockRejectedValueOnce(new Error('offline'));
+    await user.click(screen.getByRole('button', { name: 'Change Chili' }));
+    await user.click(moveTo(OTHER_DAY, 'dinner'));
+    expect(await screen.findByText(/couldn.t move|could not move/i)).toBeInTheDocument();
   });
 });
 
@@ -418,21 +544,6 @@ describe('ticking off a meal that was already cooked', () => {
   });
 });
 
-describe('an empty kitchen', () => {
-  it('still renders the board with nothing scheduled', async () => {
-    await renderBoard({ entries: [], inventory: [] });
-
-    expect(screen.getByText(/Add a meal to any day, or tap Plan my week/)).toBeInTheDocument();
-    expect(screen.getAllByText('Add a meal')).toHaveLength(7);
-    expect(screen.getByText(/Add meals to the week/)).toBeInTheDocument();
-  });
-
-  it('offers to plan the week anyway', async () => {
-    await renderBoard({ entries: [], inventory: [] });
-    expect(screen.getByRole('button', { name: /Plan my week/ })).toBeEnabled();
-  });
-});
-
 describe('editing a meal already on the board', () => {
   it('writes the amended fields, and nothing else', async () => {
     const user = userEvent.setup();
@@ -442,10 +553,9 @@ describe('editing a meal already on the board', () => {
       ],
     });
 
-    await user.click(screen.getByRole('button', { name: 'Open Salmon' }));
-    await user.click(screen.getByRole('button', { name: /edit salmon/i }));
-    await user.clear(screen.getByLabelText(/servings/i));
-    await user.type(screen.getByLabelText(/servings/i), '4');
+    await user.click(screen.getByRole('button', { name: 'Change Salmon' }));
+    await user.click(screen.getByRole('button', { name: /more servings/i }));
+    await user.click(screen.getByRole('button', { name: /more servings/i }));
     await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() =>
@@ -453,8 +563,8 @@ describe('editing a meal already on the board', () => {
     );
     const patch = fs.updateDoc.mock.calls.at(-1)[1];
     expect(patch).toMatchObject({ servings: 4 });
-    // The day is moved with the card's own picker, and the recipe link is what
-    // the ingredients hang off — neither is this dialog's to rewrite.
+    // The day has its own buttons, and the recipe link is what the ingredients
+    // hang off: neither is this form's to rewrite.
     expect(patch).not.toHaveProperty('date');
     expect(patch).not.toHaveProperty('recipeId');
     expect(await screen.findByText(/meal updated/i)).toBeInTheDocument();
@@ -469,26 +579,12 @@ describe('editing a meal already on the board', () => {
       Object.assign(new Error('nope'), { code: 'permission-denied' })
     );
 
-    await user.click(screen.getByRole('button', { name: 'Open Salmon' }));
-    await user.click(screen.getByRole('button', { name: /edit salmon/i }));
+    await user.click(screen.getByRole('button', { name: 'Change Salmon' }));
+    await user.type(screen.getByLabelText('Note'), 'Use the big dish');
     await user.click(screen.getByRole('button', { name: /^save$/i }));
 
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
-    expect(screen.getByLabelText(/sitting/i)).toBeInTheDocument();
-  });
-});
-
-describe('relativeWeekLabel', () => {
-  const today = new Date(2026, 10, 28); // Saturday 28 Nov 2026; its week starts Mon 23 Nov
-
-  it.each([
-    ['2026-11-23', 'This week'],
-    ['2026-11-30', 'Next week'],
-    ['2026-11-16', 'Last week'],
-    ['2026-12-21', 'In 4 weeks'],
-    ['2026-11-02', '3 weeks ago'],
-  ])('labels the week of %s as %p', (weekStart, label) => {
-    expect(relativeWeekLabel(weekStart, today)).toBe(label);
+    expect(screen.getByLabelText('Note')).toHaveValue('Use the big dish');
   });
 });
 
@@ -514,7 +610,7 @@ describe('MealPlanView: leftovers, live', () => {
 
   it('shows leftovers the moment another device puts them away, and drops them when finished', async () => {
     await renderBoard();
-    const today = () => screen.getByTestId(`day-card-${TODAY}`);
+    const today = detail;
     expect(today()).not.toHaveTextContent('Leftover Beef Chili');
 
     await act(async () => fs.__emit(INVENTORY_PATH, asDocs([leftover])));
@@ -534,24 +630,60 @@ describe('MealPlanView: leftovers, live', () => {
         ])
       )
     );
-    expect(screen.getByTestId(`day-card-${TODAY}`)).toHaveTextContent(
-      'Pot Roast makes 4 servings more than you usually eat.'
-    );
+    expect(within(detail()).getByTestId('meal-portions')).toHaveTextContent('Place 4 more');
+  });
+
+  it('puts the portions to spare on another day, with their share of the shopping', async () => {
+    const { user } = await renderBoard({
+      entries: [
+        makeMealPlanEntry({
+          id: 'big',
+          date: WEEK_START > TODAY ? WEEK_START : TODAY,
+          recipeName: 'Pot Roast',
+          servings: 6,
+          usesIngredients: [{ name: 'Chuck', normalized: 'chuck', quantity: 3, unit: 'lb' }],
+        }),
+      ],
+    });
+    await user.click(within(detail()).getByRole('button', { name: /Place 4 more/ }));
+    const sheet = screen.getByRole('dialog');
+    const days = sheet.querySelector('.pick-row');
+    await user.click(within(days).getAllByRole('button')[0]);
+    await user.click(within(sheet).getByRole('button', { name: /^Put it on .* lunch$/ }));
+
+    await waitFor(() => expect(fs.addDoc).toHaveBeenCalled());
+    expect(fs.addDoc.mock.calls.at(-1)[1]).toMatchObject({ recipeName: 'Pot Roast' });
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    const eaten = fs.addDoc.mock.calls.at(-1)[1].servings;
+    expect(fs.updateDoc.mock.calls.at(-1)[1].servings).toBe(6 - eaten);
+  });
+
+  it('draws tonight’s leftovers to the day they are eaten, and ticks them as eaten', async () => {
+    const first = OTHER_DAY > TODAY ? TODAY : OTHER_DAY;
+    const then = first === TODAY ? OTHER_DAY : TODAY;
+    const meal = (id, date, overrides = {}) =>
+      makeMealPlanEntry({ id, date, recipeId: 'r1', recipeName: 'Beef Chili', ...overrides });
+    const { user } = await renderBoard({ entries: [meal('a', first), meal('b', then)] });
+
+    expect(plate('b')).toHaveAccessibleName(`${fullDay(then)} dinner: leftover Beef Chili`);
+    expect(screen.getByText(/Leftovers for later/)).toBeInTheDocument();
+    await user.click(plate('b'));
+    expect(detail()).toHaveTextContent(`Leftovers from ${fullDay(first)}`);
+    await user.click(within(detail()).getByRole('button', { name: 'We ate it' }));
+    expect(await screen.findByText('Beef Chili eaten.')).toBeInTheDocument();
   });
 
   it('takes finished leftovers out of the kitchen', async () => {
     await renderBoard({ inventory: [leftover] });
     // The leftover keeps until tomorrow, so it shows on more than one day: finish today's.
     await userEvent.click(
-      within(screen.getByTestId(`day-card-${TODAY}`)).getByRole('button', {
-        name: 'Finished: Leftover Beef Chili',
-      })
+      within(detail()).getByRole('button', { name: 'Finished: Leftover Beef Chili' })
     );
     await waitFor(() => expect(fs.deleteDoc).toHaveBeenCalled());
     expect(fs.pathOf(fs.deleteDoc.mock.calls.at(-1)[0])).toBe(`${INVENTORY_PATH}/left-1`);
   });
 
-  it('puts a cooked meal’s leftovers in the fridge from its sheet', async () => {
+  it('puts a cooked meal’s leftovers in the fridge from the day', async () => {
     await renderBoard({
       entries: [
         makeMealPlanEntry({
@@ -569,7 +701,6 @@ describe('MealPlanView: leftovers, live', () => {
         asDocs([{ id: 'loc-fridge', label: 'Fridge', type: 'fridge', isDefault: true }])
       )
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Open Beef Chili' }));
     await userEvent.click(screen.getByRole('button', { name: 'Put in the fridge' }));
 
     await waitFor(() =>
@@ -617,7 +748,7 @@ describe('MealPlanView: a night with too much cooking', () => {
 
   it('suggests what to do sooner as soon as the meal lands on the day', async () => {
     await renderBoard();
-    const today = () => screen.getByTestId(`day-card-${TODAY}`);
+    const today = detail;
     expect(screen.queryByTestId('make-ahead')).not.toBeInTheDocument();
 
     await act(async () =>
@@ -648,7 +779,7 @@ describe('MealPlanView: a night with too much cooking', () => {
   });
 });
 
-describe('MealPlanView — is this how much you still have?', () => {
+describe('MealPlanView: still have this?', () => {
   const salmonNight = (overrides = {}) =>
     makeMealPlanEntry({
       date: TODAY,
@@ -668,12 +799,41 @@ describe('MealPlanView — is this how much you still have?', () => {
   it("asks about what the week's meals use, before shopping", async () => {
     await renderBoard({ entries: [salmonNight()], inventory: [butter()] });
 
-    const check = screen.getByTestId('plan-amount-check');
-    expect(check).toHaveTextContent('Butter');
+    const check = screen.getByTestId('still-have');
+    expect(check).toHaveTextContent('Butter, 1 lb');
 
-    await userEvent.click(screen.getByRole('button', { name: '1 lbs of Butter is right' }));
+    await userEvent.click(within(check).getByRole('button', { name: 'Yes' }));
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
     expect(fs.updateDoc.mock.calls[0][1].countedAt).toBeInstanceOf(Date);
+    expect(fs.updateDoc.mock.calls[0][1]).not.toHaveProperty('quantity');
+    expect(screen.queryByTestId('still-have')).not.toBeInTheDocument();
+  });
+
+  it('takes "less" as a fraction, and "all gone" as none', async () => {
+    await renderBoard({
+      entries: [salmonNight()],
+      inventory: [butter(), butter({ id: 'item-2', name: 'Butter sticks' })],
+    });
+    const check = screen.getByTestId('still-have');
+    await userEvent.click(within(check).getByRole('button', { name: 'Less' }));
+    await userEvent.click(within(check).getByRole('button', { name: '½ lb' }));
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    expect(fs.updateDoc.mock.calls[0][1].quantity).toBe(0.5);
+  });
+
+  it('keeps the question and says why when it does not save', async () => {
+    await renderBoard({ entries: [salmonNight()], inventory: [butter()] });
+    fs.updateDoc.mockRejectedValueOnce(new Error('offline'));
+    await userEvent.click(screen.getByRole('button', { name: 'All gone' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByTestId('still-have')).toBeInTheDocument();
+  });
+
+  it('stops asking for the day after "Not now"', async () => {
+    await renderBoard({ entries: [salmonNight()], inventory: [butter()] });
+    await userEvent.click(screen.getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByTestId('still-have')).not.toBeInTheDocument();
+    window.localStorage.clear();
   });
 
   it('does not ask about something checked in the last day or two, or a cooked meal', async () => {
@@ -681,12 +841,12 @@ describe('MealPlanView — is this how much you still have?', () => {
       entries: [salmonNight({ status: 'cooked' })],
       inventory: [butter()],
     });
-    expect(screen.queryByTestId('plan-amount-check')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('still-have')).not.toBeInTheDocument();
   });
 });
 
 describe('removing a meal', () => {
-  it('takes a meal off the plan from its tile, drops it from the list, and can undo', async () => {
+  it('takes a meal off the plan, drops it from the list, and can undo', async () => {
     const salmon = makeMealPlanEntry({
       id: 'salmon',
       date: TODAY,
@@ -696,18 +856,15 @@ describe('removing a meal', () => {
     const { user } = await renderBoard({ entries: [salmon] });
     expect(screen.getByText('2 fillets')).toBeInTheDocument();
 
-    await user.click(
-      within(screen.getByTestId(`day-card-${TODAY}`)).getByRole('button', {
-        name: 'Remove Sheet Pan Salmon from the plan',
-      })
-    );
+    await user.click(screen.getByRole('button', { name: 'Change Sheet Pan Salmon' }));
+    await user.click(screen.getByRole('button', { name: 'Remove Sheet Pan Salmon' }));
 
     await waitFor(() => expect(fs.deleteDoc).toHaveBeenCalled());
     expect(fs.pathOf(fs.deleteDoc.mock.calls.at(-1)[0])).toBe(`${ENTRIES_PATH}/salmon`);
 
     // The listener reports the meal gone: the shopping list follows.
     await act(async () => fs.__emit(ENTRIES_PATH, asDocs([])));
-    expect(screen.getByTestId(`day-card-${TODAY}`)).not.toHaveTextContent('Sheet Pan Salmon');
+    expect(detail()).not.toHaveTextContent('Sheet Pan Salmon');
     expect(screen.queryByText('2 fillets')).not.toBeInTheDocument();
 
     await user.click(await screen.findByRole('button', { name: 'Undo' }));
@@ -716,5 +873,30 @@ describe('removing a meal', () => {
     expect(fs.pathOf(ref)).toBe(`${ENTRIES_PATH}/salmon`);
     expect(data).toMatchObject({ recipeName: 'Sheet Pan Salmon', date: TODAY });
     expect(data).not.toHaveProperty('id');
+  });
+});
+
+describe('events on the week', () => {
+  const party = {
+    id: 'party',
+    name: 'Game night',
+    days: [{ id: 'd1', name: 'Game night', date: TODAY, status: 'Not Started', menu: [] }],
+  };
+
+  it('is that day’s dinner, with the way to its menu, and is listed as coming up', async () => {
+    await renderBoard({ events: [party] });
+    expect(plate('event:party:d1')).toHaveAccessibleName(`${fullDay(TODAY)} dinner: Game night`);
+    const links = screen.getAllByRole('link', { name: /Game night/ });
+    links.forEach((link) => expect(link).toHaveAttribute('href', '/events?event=party'));
+    expect(screen.getByRole('heading', { name: 'Coming up' })).toBeInTheDocument();
+  });
+
+  it('leaves a planned dinner on the table', async () => {
+    await renderBoard({
+      events: [party],
+      entries: [makeMealPlanEntry({ id: 'e1', date: TODAY, recipeName: 'Chili' })],
+    });
+    expect(plate('e1')).toBeInTheDocument();
+    expect(screen.queryByTestId('meal-entry-event:party:d1')).not.toBeInTheDocument();
   });
 });

@@ -53,7 +53,7 @@ it('offers every storage location, not just fridges', () => {
   setup();
 
   const select = screen.getByLabelText(/where are you putting/i);
-  expect(select).toHaveDisplayValue('🧊 Main Fridge');
+  expect(select).toHaveDisplayValue('Main Fridge');
   expect(within(select).getAllByRole('option')).toHaveLength(3);
 });
 
@@ -147,7 +147,7 @@ it('stays open and explains itself when the write fails', async () => {
 it('tells a cook with no recipes yet what to do first', () => {
   setup({ recipes: [] });
 
-  expect(screen.getByText(/import a recipe first/i)).toBeInTheDocument();
+  expect(screen.getByText(/add a recipe first/i)).toBeInTheDocument();
 });
 
 it('shows a spinner while the recipe list loads', () => {

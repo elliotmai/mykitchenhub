@@ -1,335 +1,162 @@
-/* ==========================================================================
-   Navbar Styles
-   MyKitchenHub Top Navigation
-   ========================================================================== */
+/* The top bar. Dark green, so the page under it starts at the food. */
 
-/* --------------------------------------------------------------------------
-   Base Navbar
-   -------------------------------------------------------------------------- */
 .app-navbar {
-  background-color: var(--mkh-bg-card);
-  border-bottom: 1px solid var(--mkh-border);
-  box-shadow: var(--mkh-shadow-sm);
-  height: var(--mkh-navbar-h);
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
   z-index: var(--mkh-z-fixed);
+  height: var(--mkh-navbar-h);
+  background-color: var(--mkh-deep);
+  color: var(--mkh-on-deep);
 }
 
 .app-navbar__container {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 0.5rem;
   height: 100%;
-  padding: 0 var(--mkh-spacing-md);
-}
-
-/* --------------------------------------------------------------------------
-   Mobile Toggle
-   -------------------------------------------------------------------------- */
-.app-navbar__toggle {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  background: none;
-  border: none;
-  border-radius: var(--mkh-radius-md);
-  color: var(--mkh-text-primary);
-  cursor: pointer;
-  transition: background-color var(--mkh-transition-fast);
-}
-
-.app-navbar__toggle:hover {
-  background-color: var(--mkh-bg-hover);
-}
-
-/* --------------------------------------------------------------------------
-   Brand / Logo
-   -------------------------------------------------------------------------- */
-.app-navbar__brand {
-  display: flex;
-  align-items: center;
-  gap: var(--mkh-spacing-sm);
-  text-decoration: none;
-  margin-right: auto;
-  margin-left: var(--mkh-spacing-sm);
-}
-
-@media (min-width: 992px) {
-  .app-navbar__brand {
-    margin-left: 0;
-  }
-}
-
-.app-navbar__logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  background: var(--mkh-primary);
-  border-radius: var(--mkh-radius-md);
-  color: var(--mkh-text-inverse);
-}
-
-.app-navbar__name {
-  font-family: var(--mkh-font-display);
-  letter-spacing: -0.01em;
-  font-size: var(--mkh-font-size-lg);
-  font-weight: var(--mkh-font-weight-bold);
-  color: var(--mkh-text-primary);
-}
-
-/* --------------------------------------------------------------------------
-   Right Side Items
-   -------------------------------------------------------------------------- */
-.app-navbar__right {
-  display: flex;
-  align-items: center;
-  gap: var(--mkh-spacing-sm);
-}
-
-/* --------------------------------------------------------------------------
-   Icon Button (Notifications)
-   -------------------------------------------------------------------------- */
-.app-navbar__icon-btn {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  background: none;
-  border: none;
-  border-radius: var(--mkh-radius-md);
-  color: var(--mkh-text-secondary);
-  cursor: pointer;
-  transition:
-    background-color var(--mkh-transition-fast),
-    color var(--mkh-transition-fast);
-}
-
-.app-navbar__icon-btn:hover {
-  background-color: var(--mkh-bg-hover);
-  color: var(--mkh-text-primary);
-}
-
-.app-navbar__badge {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  min-width: 18px;
-  height: 18px;
-  font-size: 10px;
-  font-weight: var(--mkh-font-weight-bold);
-  line-height: 18px;
-  padding: 0 4px;
-}
-
-/* --------------------------------------------------------------------------
-   User Button
-   -------------------------------------------------------------------------- */
-.app-navbar__user-btn {
-  display: flex;
-  align-items: center;
-  gap: var(--mkh-spacing-sm);
-  padding: var(--mkh-spacing-xs) var(--mkh-spacing-sm);
-  background: none;
-  border: 1px solid transparent;
-  border-radius: var(--mkh-radius-md);
-  cursor: pointer;
-  transition:
-    background-color var(--mkh-transition-fast),
-    color var(--mkh-transition-fast);
-}
-
-.app-navbar__user-btn:hover,
-.app-navbar__user-btn:focus {
-  background-color: var(--mkh-bg-hover);
-  border-color: var(--mkh-border);
-}
-
-/* Remove default dropdown caret */
-.app-navbar__user-btn::after {
-  display: none;
-}
-
-.app-navbar__avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  background: var(--mkh-accent-soft);
-  color: var(--mkh-warning-text);
-  border-radius: var(--mkh-radius-full);
-  color: var(--mkh-text-primary);
-  font-size: var(--mkh-font-size-small);
-  font-weight: var(--mkh-font-weight-semibold);
-}
-
-.app-navbar__user-name {
-  font-size: var(--mkh-font-size-small);
-  font-weight: var(--mkh-font-weight-medium);
-  color: var(--mkh-text-primary);
-}
-
-/* --------------------------------------------------------------------------
-   Dropdown Menu
-   -------------------------------------------------------------------------- */
-.app-navbar__dropdown {
-  min-width: 240px;
-  padding: var(--mkh-spacing-sm);
-  border: 1px solid var(--mkh-border);
-  border-radius: var(--mkh-radius-lg);
-  box-shadow: var(--mkh-shadow-lg);
-  margin-top: var(--mkh-spacing-xs);
-}
-
-.app-navbar__dropdown-header {
-  display: flex;
-  align-items: center;
-  gap: var(--mkh-spacing-md);
-  padding: var(--mkh-spacing-sm);
-  margin-bottom: var(--mkh-spacing-xs);
-}
-
-.app-navbar__dropdown-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  background: var(--mkh-accent-soft);
-  color: var(--mkh-warning-text);
-  border-radius: var(--mkh-radius-full);
-  color: var(--mkh-text-primary);
-  font-size: var(--mkh-font-size-base);
-  font-weight: var(--mkh-font-weight-semibold);
-  flex-shrink: 0;
-}
-
-.app-navbar__dropdown-info {
-  min-width: 0;
-}
-
-.app-navbar__dropdown-name {
-  font-size: var(--mkh-font-size-base);
-  font-weight: var(--mkh-font-weight-semibold);
-  color: var(--mkh-text-primary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.app-navbar__dropdown-email {
-  font-size: var(--mkh-font-size-small);
-  color: var(--mkh-text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* --------------------------------------------------------------------------
-   Dropdown Items
-   -------------------------------------------------------------------------- */
-.app-navbar__dropdown-item {
-  display: flex;
-  align-items: center;
-  gap: var(--mkh-spacing-sm);
-  padding: var(--mkh-spacing-sm) var(--mkh-spacing-md);
-  border-radius: var(--mkh-radius-md);
-  font-size: var(--mkh-font-size-small);
-  color: var(--mkh-text-primary);
-  transition: background-color var(--mkh-transition-fast);
-}
-
-.app-navbar__dropdown-item:hover,
-.app-navbar__dropdown-item:focus {
-  background-color: var(--mkh-bg-hover);
-  color: var(--mkh-text-primary);
-}
-
-.app-navbar__dropdown-item--danger {
-  color: var(--mkh-danger-text);
-}
-
-.app-navbar__dropdown-item--danger:hover,
-.app-navbar__dropdown-item--danger:focus {
-  background-color: var(--mkh-danger);
-  color: var(--mkh-danger-text);
-}
-
-/* --------------------------------------------------------------------------
-   Dropdown Divider
-   -------------------------------------------------------------------------- */
-.app-navbar__dropdown .dropdown-divider {
-  margin: var(--mkh-spacing-xs) 0;
-  border-color: var(--mkh-border-light);
-}
-
-/* --------------------------------------------------------------------------
-   Shorter bar below the sidebar breakpoint (--mkh-navbar-h is 52px there,
-   AppLayout.css): the logo tile and avatar come down to match, so they keep
-   some air above and below. The buttons stay 40px wide tap targets.
-   -------------------------------------------------------------------------- */
-@media (max-width: 991.98px) {
-  .app-navbar__logo {
-    width: 34px;
-    height: 34px;
-  }
-
-  .app-navbar__avatar {
-    width: 32px;
-    height: 32px;
-  }
-}
-
-/* A count on the bell is a call to look, so it is solid, not a wash. */
-.app-navbar__badge.badge.bg-danger {
-  background-color: var(--mkh-danger-solid) !important;
-  color: #fff;
-  border-radius: var(--mkh-radius-full);
-}
-
-/* Phones: the menu also holds the pages the bottom bar has no room for. */
-.app-navbar__dropdown {
-  min-width: 15rem;
-}
-
-.app-navbar__dropdown-item {
-  min-height: 44px;
-}
-
-.app-navbar__dropdown-count {
-  margin-left: auto;
-  min-width: 1.25rem;
-  padding: 0 0.375rem;
-  border-radius: var(--mkh-radius-full);
-  background: var(--mkh-danger-solid);
-  color: #fff;
-  font-size: var(--mkh-font-size-tiny);
-  font-weight: var(--mkh-font-weight-semibold);
-  line-height: 1.25rem;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-
-.app-navbar__dropdown-switcher {
-  padding: 0.25rem var(--mkh-spacing-md) 0.5rem;
-}
-
-.app-navbar__dropdown-switcher:empty {
-  display: none;
+  max-width: calc(1280px + 2rem);
+  margin: 0 auto;
+  padding: 0 0.75rem;
 }
 
 /* Hive's button (hive-chrome.js), inside Hive only */
-.app-navbar__hive {
-  margin-right: 10px;
-}
 .app-navbar__hive:empty {
   display: none;
 }
-.app-navbar__hive + .app-navbar__brand {
-  margin-right: auto;
+
+.app-navbar__brand {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.25rem;
+  color: inherit;
+  font-family: var(--mkh-font-display);
+  font-size: 1.3125rem;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.app-navbar__brand:hover {
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-navbar__tabs {
+  display: none;
+}
+
+.app-navbar__right {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.app-navbar__icon-btn {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--mkh-radius-md);
+  background: none;
+  color: inherit;
+  transition: background-color var(--mkh-transition-fast);
+}
+
+.app-navbar__icon-btn.active {
+  background: rgb(255 255 255 / 0.14);
+}
+
+.app-navbar .app-navbar__switcher {
+  max-width: 11rem !important;
+  min-height: 44px;
+  border-color: transparent;
+  background-color: rgb(255 255 255 / 0.12);
+  color: inherit;
+  --bs-form-select-bg-img: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='m2 5 6 6 6-6'/%3e%3c/svg%3e");
+}
+
+.app-navbar__switcher option {
+  color: var(--mkh-text-primary);
+}
+
+.app-navbar :focus-visible {
+  outline-color: var(--mkh-accent);
+}
+
+@media (hover: hover) {
+  .app-navbar__icon-btn:hover {
+    color: inherit;
+    background: rgb(255 255 255 / 0.12);
+  }
+}
+
+@media (min-width: 992px) {
+  .app-navbar__tabs {
+    display: flex;
+    gap: 0.25rem;
+    margin-left: 1.25rem;
+  }
+
+  .app-navbar__tab {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 44px;
+    padding: 0 0.875rem;
+    border-radius: var(--mkh-radius-md);
+    color: var(--mkh-on-deep-soft);
+    font-weight: var(--mkh-font-weight-medium);
+    white-space: nowrap;
+    transition: background-color var(--mkh-transition-fast);
+  }
+
+  .app-navbar__tab:hover {
+    color: var(--mkh-on-deep);
+    background: rgb(255 255 255 / 0.1);
+    text-decoration: none;
+  }
+
+  .app-navbar__tab--active,
+  .app-navbar__tab--active:hover {
+    background: #fff;
+    color: var(--mkh-deep);
+  }
+
+  .app-navbar__count {
+    min-width: 1.25rem;
+    padding: 0 0.3rem;
+    border-radius: var(--mkh-radius-full);
+    background: var(--mkh-accent);
+    color: var(--mkh-deeper);
+    font-size: var(--mkh-font-size-tiny);
+    font-weight: var(--mkh-font-weight-bold);
+    line-height: 1.25rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+a.app-navbar__icon-btn:hover {
+  color: inherit;
+}
+
+/* A running timer: the clock turns into its countdown. */
+.app-navbar__icon-btn.app-navbar__timer {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  gap: 6px;
+  padding: 0 12px;
+  background: var(--mkh-accent);
+  color: var(--mkh-deeper);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
 }

@@ -139,7 +139,7 @@ export const makeAheadParts = (recipe) => {
     return [
       {
         key: 'whole',
-        title: `Make the ${recipe.name}`,
+        title: `Make the ${String(recipe.name).replace(/^the /i, '')}`,
         detail: 'It keeps 3 days in the fridge and tastes better the next day. Reheat it gently.',
         saves: Math.max(0, total - 10),
         keeps: 3,
@@ -162,7 +162,7 @@ export const makeAheadParts = (recipe) => {
     return [
       {
         key: 'dessert',
-        title: `Make the ${recipe.name}`,
+        title: `Make the ${String(recipe.name).replace(/^the /i, '')}`,
         detail: 'It has to set or cool anyway, and keeps 2 days in the fridge.',
         saves: total,
         keeps: 2,

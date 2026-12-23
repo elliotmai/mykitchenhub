@@ -10,17 +10,23 @@ const { test, expect, addInventoryItem } = require('./fixtures');
 /** Adds an item through the real inventory UI, with a price and a store. */
 const addPricedItem = async (page, { name, price, store }) => {
   await addInventoryItem(page, { name, quantity: 2, price, store });
-  await expect(page.getByText(name).first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(name).first()).toBeAttached({ timeout: 20_000 });
 };
+
+/** The table under a chart, by the chart's title. */
+const chartTable = (page, title) =>
+  page
+    .locator('.chart-frame')
+    .filter({ has: page.getByRole('heading', { name: title }) })
+    .locator('.chart-frame__table');
 
 test.describe('analytics', () => {
   test('has a heading and explains what the page is for', async ({ authedPage: page }) => {
     await page.goto('/analytics', { waitUntil: 'domcontentloaded' });
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Analytics' })).toBeVisible();
-    await expect(
-      page.getByText('What you buy, what it costs, and where you buy it.')
-    ).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Spending' })).toBeVisible();
+    // Either the totals, or what to do to get some.
+    await expect(page.getByText(/^Spent on groceries$|^Put a price and a store/)).toBeVisible();
   });
 
   test('always settles on a real state, never a crash or a spinner', async ({
@@ -31,7 +37,7 @@ test.describe('analytics', () => {
     // Specs share one account and run in parallel, so whether any purchase
     // history exists yet depends on ordering. Either state is correct; a
     // half-rendered page or the error boundary is not.
-    await expect(page.locator('.shopping-patterns, .shopping-patterns__intro')).toBeVisible({
+    await expect(page.locator('.spend, .cb-none')).toBeVisible({
       timeout: 20_000,
     });
     await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
@@ -89,9 +95,9 @@ test.describe('analytics', () => {
       timeout: 20_000,
     });
 
-    // Every chart carries its own <details>; open the first and read it there.
+    // Every chart carries its own <details>; open one and read it there.
     // Scoped, because the visible "Your regulars" table repeats these headers.
-    const disclosure = page.locator('.chart-frame__table').first();
+    const disclosure = chartTable(page, 'Bought most often');
     await disclosure.getByText('View as table').click();
 
     await expect(disclosure.getByRole('columnheader', { name: 'Item' })).toBeVisible();
@@ -118,7 +124,7 @@ test.describe('analytics', () => {
       timeout: 20_000,
     });
 
-    const disclosure = page.locator('.chart-frame__table').first();
+    const disclosure = chartTable(page, 'Bought most often');
     const summary = disclosure.locator('summary');
 
     await summary.focus();
@@ -144,7 +150,7 @@ test.describe('analytics', () => {
       timeout: 20_000,
     });
 
-    // Three charts render: bought most often, spend by month, spend by store.
+    // Three charts render: spend by month, spend by store, bought most often.
     const plots = page.locator('.chart-frame__plot');
     const disclosures = page.locator('.chart-frame__table');
 

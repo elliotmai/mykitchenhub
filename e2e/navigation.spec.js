@@ -4,14 +4,15 @@
 const { test, expect } = require('./fixtures');
 
 const ROUTES = [
-  ['/dashboard', /good (morning|afternoon|evening)/i],
-  ['/inventory', /inventory/i],
-  ['/recipes', /recipes/i],
-  ['/meal-plan', /meal plan/i],
-  ['/shopping-list', /shopping list/i],
-  ['/hellofresh', /hellofresh/i],
-  ['/analytics', /analytics/i],
-  ['/settings', /settings/i],
+  ['/meal-plan', /[A-Z][a-z]{2} \d{1,2} – /],
+  ['/inventory', 'Food at home'],
+  ['/recipes', 'Cookbook'],
+  ['/shopping-list', 'Shopping'],
+  ['/events', 'Events'],
+  ['/waste-alerts', 'Use it up'],
+  ['/hellofresh', 'HelloFresh'],
+  ['/analytics', 'Spending'],
+  ['/settings', 'Settings'],
 ];
 
 test.describe('navigation', () => {
@@ -19,9 +20,7 @@ test.describe('navigation', () => {
     test(`renders ${path}`, async ({ authedPage: page }) => {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
 
-      // Visible text only: on a phone the sidebar stays in the DOM but hidden,
-      // and its label would otherwise be the first match for most routes.
-      await expect(page.getByText(heading).filter({ visible: true }).first()).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
       // The shared layout — and therefore the version label — is always present.
       await expect(page.locator('.app-footer__version')).toBeVisible();
     });
@@ -43,8 +42,8 @@ test.describe('navigation', () => {
     );
 
     // Navigated rather than clicked, because this spec runs on both the desktop
-    // and the phone project and the sidebar is a permanent rail on one and a
-    // drawer on the other. Either way it is the dynamic import that has to
+    // and the phone project and the tabs are at the top on one and at the
+    // bottom on the other. Either way it is the dynamic import that has to
     // resolve before anything renders.
     await page.goto('/analytics', { waitUntil: 'domcontentloaded' });
 
@@ -60,7 +59,7 @@ test.describe('navigation', () => {
           if (crashed) return 'told the cook';
 
           const heading = await page
-            .getByRole('heading', { name: /analytics/i })
+            .getByRole('heading', { name: 'Spending' })
             .first()
             .isVisible()
             .catch(() => false);
@@ -71,16 +70,16 @@ test.describe('navigation', () => {
       .not.toBe('blank');
   });
 
-  test('sends an unknown URL back to the dashboard', async ({ authedPage: page }) => {
+  test('sends an unknown URL back to this week', async ({ authedPage: page }) => {
     await page.goto('/no-such-page', { waitUntil: 'domcontentloaded' });
 
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(/\/meal-plan/);
   });
 
   test('shows a version that matches the deployed build', async ({ authedPage: page }) => {
     const { APP_VERSION } = require('../src/config/version');
 
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
 
     const footer = page.locator('.app-footer__version');
     await expect(footer).toContainText(`v${APP_VERSION}`);
@@ -96,7 +95,7 @@ test.describe('navigation', () => {
   test('has no horizontal overflow on a phone viewport', async ({ authedPage: page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Food at home' })).toBeVisible();
 
     const overflows = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1

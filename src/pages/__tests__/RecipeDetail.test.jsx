@@ -2,7 +2,7 @@
 // notes, a link back to where it came from, and ingredient lines as written.
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import RecipeDetail from '../RecipeDetail';
 import { makeRecipe } from '../../test-utils/factories';
@@ -31,8 +31,11 @@ it('shows what a Pestle import carries', () => {
   expect(screen.getByText('A quick, warming soup.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Notes' })).toBeInTheDocument();
   expect(screen.getByText(/Do not boil the miso/)).toBeInTheDocument();
-  expect(screen.getByText('½ tsp salt')).toBeInTheDocument();
-  expect(screen.getByText('2 cups water')).toBeInTheDocument();
+  // The amount comes first and stands out.
+  expect(screen.getByText('½ tsp')).toHaveClass('cb-ing__amount');
+  expect(screen.getByText('salt')).toBeInTheDocument();
+  expect(screen.getByText('2 cups')).toBeInTheDocument();
+  expect(screen.getByText('water')).toBeInTheDocument();
 });
 
 it('leaves the extras out when a recipe has none, and ignores a non-web source link', () => {
@@ -79,10 +82,11 @@ it('offers a recipe photo as the dish cover, and moving to another dish', () => 
       onUseAsCover={onUseAsCover}
     />
   );
-  screen.getByRole('button', { name: 'Use as dish cover' }).click();
-  expect(onUseAsCover).toHaveBeenCalledWith(dish, recipe);
-  expect(screen.getByRole('button', { name: 'Dish: Lasagna' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'More for Lasagna' }));
+  expect(screen.getByRole('button', { name: /Dish: Lasagna/ })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: /Move Lasagna/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Use as dish cover' }));
+  expect(onUseAsCover).toHaveBeenCalledWith(dish, recipe);
 });
 
 it('says how to make an ingredient the kitchen lacks but can make', () => {
@@ -105,7 +109,7 @@ it('says how to make an ingredient the kitchen lacks but can make', () => {
   );
 
   expect(screen.getByTestId('make-from')).toHaveTextContent('Make it: whole milk + lemon');
-  expect(screen.getByTestId('make-from-how')).toHaveTextContent(/lemon juice or vinegar/);
+  expect(screen.getByTestId('make-from')).toHaveTextContent(/lemon juice or vinegar/);
   // A staple's other names are in the kitchen; cake flour can't be made here.
   expect(screen.getAllByText('In your kitchen')).toHaveLength(1);
   expect(screen.getAllByTestId('make-from')).toHaveLength(1);
@@ -142,10 +146,11 @@ describe('what the kitchen has that will do', () => {
         onBack={jest.fn()}
       />
     );
+    expect(screen.queryByTestId('stand-in')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Swap for heavy cream' }));
     expect(screen.getByTestId('stand-in')).toHaveTextContent(
-      'Or use your half-and-half. For sauces. It will not whip or reduce as thick.'
+      'Use your half-and-half. Good swap. For sauces. It will not whip or reduce as thick.'
     );
-    expect(screen.getByTestId('stand-in-badge')).toHaveTextContent('Good swap');
   });
 
   it('offers nothing for what holds a bake up', () => {
@@ -160,6 +165,6 @@ describe('what the kitchen has that will do', () => {
         onBack={jest.fn()}
       />
     );
-    expect(screen.queryByTestId('stand-in')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Swap/ })).not.toBeInTheDocument();
   });
 });

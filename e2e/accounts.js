@@ -16,11 +16,8 @@
 /** Shared by every account — the local stack does not care about strength. */
 const PASSWORD = 'TestPassword123!';
 
-/**
- * The name shown in the app. The same for every account on purpose: the
- * dashboard spec asserts the greeting names the cook, and it should not have to
- * know which worker it landed on.
- */
+/** The name shown in the app. The same for every account: no spec should have
+ * to know which worker it landed on. */
 const DISPLAY_NAME = 'E2E Cook';
 
 /**

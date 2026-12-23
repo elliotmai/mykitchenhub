@@ -90,7 +90,7 @@ describe('Inventory page — an empty kitchen', () => {
   it('says the kitchen is empty instead of showing a bare page', async () => {
     await renderPage({ items: [] });
 
-    expect(await screen.findByText(/your inventory is empty/i)).toBeInTheDocument();
+    expect(await screen.findByText('Nothing here yet')).toBeInTheDocument();
   });
 });
 
@@ -108,9 +108,9 @@ describe('Inventory page — buying more of something already here', () => {
     const dialog = await screen.findByRole('dialog');
     await user.type(screen.getByPlaceholderText(/Chicken Breast/), 'milk');
     await user.type(screen.getByPlaceholderText('e.g. 2'), '2');
-    await user.selectOptions(screen.getByLabelText('Unit'), 'gallons');
-    await user.selectOptions(screen.getByLabelText(/Storage Location/), location);
-    await user.click(within(dialog).getByRole('button', { name: 'Add Item' }));
+    await user.selectOptions(screen.getByLabelText('Counted in'), 'gallons');
+    await user.selectOptions(screen.getByLabelText(/Kept in/), location);
+    await user.click(within(dialog).getByRole('button', { name: 'Add it' }));
   };
 
   it('adds it to the item already there instead of a second card', async () => {
@@ -128,7 +128,7 @@ describe('Inventory page — buying more of something already here', () => {
     expect(fs.pathOf(ref)).toBe(`users/${UID}/inventory/item-milk`);
     expect(patch.quantity).toBe(3);
     expect(patch.batches).toHaveLength(2);
-    expect(await screen.findByText(/Added to the Milk you already had/)).toBeInTheDocument();
+    expect(await screen.findByText(/Added to the milk you already had/)).toBeInTheDocument();
   });
 
   it('keeps milk put somewhere else as its own item', async () => {
@@ -142,32 +142,37 @@ describe('Inventory page — buying more of something already here', () => {
 });
 
 describe('Inventory page — how much is left', () => {
+  const openAmount = async (user) => {
+    await user.click(screen.getByRole('button', { name: /^Milk/ }));
+    await user.click(screen.getByRole('button', { name: 'Type the amount' }));
+  };
+
   it('saves the new amount, notes it was checked, and says what is left', async () => {
     const milk = makeItem({ id: 'item-milk', name: 'Milk', quantity: 2, unit: 'gallons' });
     const { user } = await renderPage({ items: [milk] });
 
-    await user.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
-    await user.clear(screen.getByLabelText('How much Milk is left'));
-    await user.type(screen.getByLabelText('How much Milk is left'), '1.5');
+    await openAmount(user);
+    await user.clear(screen.getByLabelText('How much is left?'));
+    await user.type(screen.getByLabelText('How much is left?'), '1.5');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
     const patch = fs.updateDoc.mock.calls[0][1];
     expect(patch.quantity).toBe(1.5);
     expect(patch.countedAt).toBeInstanceOf(Date);
-    expect(await screen.findByText('Milk: 1½ gallons left.')).toBeInTheDocument();
+    expect(await screen.findByText('Milk: 1½ gallons.')).toBeInTheDocument();
   });
 
   it('says so when it is used up', async () => {
     const milk = makeItem({ id: 'item-milk', name: 'Milk', quantity: 1, unit: 'gallons' });
     const { user } = await renderPage({ items: [milk] });
 
-    await user.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
-    await user.clear(screen.getByLabelText('How much Milk is left'));
-    await user.type(screen.getByLabelText('How much Milk is left'), '0');
+    await openAmount(user);
+    await user.clear(screen.getByLabelText('How much is left?'));
+    await user.type(screen.getByLabelText('How much is left?'), '0');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText(/Milk is used up/)).toBeInTheDocument();
+    expect(await screen.findByText('Milk: none left.')).toBeInTheDocument();
     expect(fs.updateDoc.mock.calls[0][1].quantity).toBe(0);
   });
 
@@ -175,7 +180,7 @@ describe('Inventory page — how much is left', () => {
     const milk = makeItem({ id: 'item-milk', name: 'Milk', quantity: 2, unit: 'gallons' });
     const { user } = await renderPage({ items: [milk] });
 
-    await user.click(screen.getByRole('button', { name: 'Update how much Milk is left' }));
+    await openAmount(user);
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());

@@ -78,12 +78,11 @@ describe('routing while signed out', () => {
 
 describe('routing while signed in', () => {
   it.each([
-    ['/dashboard', /good (morning|afternoon|evening)/i],
-    ['/inventory', /inventory/i],
-    ['/recipes', /recipes/i],
-    ['/meal-plan', /meal plan/i],
+    ['/inventory', /food at home/i],
+    ['/recipes', /loading recipes/i],
+    ['/meal-plan', /this week/i],
     ['/hellofresh', /hellofresh/i],
-    ['/analytics', /analytics/i],
+    ['/analytics', /spending/i],
     ['/settings', /settings/i],
   ])('renders %s', async (path, heading) => {
     signIn();
@@ -100,23 +99,26 @@ describe('routing while signed in', () => {
     ).not.toHaveLength(0);
   });
 
-  it('lands on the dashboard from the root', async () => {
+  it('lands on the week from the root', async () => {
     signIn();
     visit('/');
 
-    await waitFor(() => expect(window.location.pathname).toBe('/dashboard'));
+    await waitFor(() => expect(window.location.pathname).toBe('/meal-plan'));
   });
 
-  it('redirects an unknown URL to the dashboard rather than showing a dead end', async () => {
-    signIn();
-    visit('/this-page-does-not-exist');
+  it.each(['/dashboard', '/this-page-does-not-exist'])(
+    'sends %s to the week, not to a dead end',
+    async (path) => {
+      signIn();
+      visit(path);
 
-    await waitFor(() => expect(window.location.pathname).toBe('/dashboard'));
-  });
+      await waitFor(() => expect(window.location.pathname).toBe('/meal-plan'));
+    }
+  );
 
   it('wraps protected pages in the shared layout, including the footer version', async () => {
     signIn();
-    visit('/dashboard');
+    visit('/meal-plan');
 
     const { APP_VERSION } = require('../config/version');
     expect(

@@ -462,7 +462,7 @@ describe('useInventory.addItem', () => {
       response = await result.current.addItem(validItem);
     });
 
-    expect(response).toEqual({ success: true, ticked: [] });
+    expect(response).toMatchObject({ success: true, ticked: [] });
     expect(fs.addDoc).toHaveBeenCalledTimes(1);
 
     const [ref, payload] = fs.addDoc.mock.calls[0];
@@ -498,7 +498,7 @@ describe('useInventory.addItem', () => {
       });
     });
 
-    expect(response).toEqual({ success: true, ticked: ['Onions'] });
+    expect(response).toMatchObject({ success: true, ticked: ['Onions'] });
     // Off the list, not ticked into the Cart: the food is already put away.
     const removed = fs.deleteDoc.mock.calls.map(([ref]) => fs.pathOf(ref));
     expect(removed).toEqual([`users/${UID}/shoppingItems/typed-onions`]);

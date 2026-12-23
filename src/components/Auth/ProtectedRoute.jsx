@@ -15,7 +15,7 @@ import { PageLoader } from '../Common';
  * Shows loading state while checking auth status.
  *
  * Usage:
- * <Route path="/dashboard" element={
+ * <Route path="/meal-plan" element={
  *   <ProtectedRoute>
  *     <Dashboard />
  *   </ProtectedRoute>
@@ -47,7 +47,7 @@ const ProtectedRoute = ({ children, redirectTo = '/login' }) => {
  * PublicOnlyRoute Component
  *
  * Wraps routes that should only be accessible to unauthenticated users.
- * Redirects to dashboard if user is already authenticated.
+ * Redirects to the week if user is already authenticated.
  *
  * Usage:
  * <Route path="/login" element={
@@ -56,7 +56,7 @@ const ProtectedRoute = ({ children, redirectTo = '/login' }) => {
  *   </PublicOnlyRoute>
  * } />
  */
-export const PublicOnlyRoute = ({ children, redirectTo = '/dashboard' }) => {
+export const PublicOnlyRoute = ({ children, redirectTo = '/meal-plan' }) => {
   const { isAuthenticated, loading } = useAuth();
 
   // Show loading state while checking authentication
@@ -64,7 +64,7 @@ export const PublicOnlyRoute = ({ children, redirectTo = '/dashboard' }) => {
     return <PageLoader message="Loading..." />;
   }
 
-  // Redirect to dashboard if already authenticated
+  // Redirect to the week if already authenticated
   if (isAuthenticated) {
     return <Navigate to={redirectTo} replace />;
   }

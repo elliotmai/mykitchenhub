@@ -17,7 +17,7 @@ const setup = (props = {}) => {
 it('invites the cook to photograph the card', () => {
   setup();
 
-  expect(screen.getByRole('heading', { name: /photograph the recipe card/i })).toBeInTheDocument();
+  expect(screen.getByText(/photograph the front of the recipe card/i)).toBeInTheDocument();
   expect(screen.getByRole('button', { name: /take or choose a photo/i })).toBeInTheDocument();
 });
 

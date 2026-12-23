@@ -25,6 +25,8 @@
 }
 
 .cook-mode-name {
+  /* Room for the timers beside Close. */
+  max-width: 45%;
   display: inline-flex;
   align-items: center;
   gap: var(--mkh-spacing-sm);
@@ -173,6 +175,7 @@
 
 .cook-mode-side h3,
 .cook-mode-meanwhile h3 {
+  font-family: var(--mkh-font-family);
   font-size: calc(var(--mkh-font-size-lg) * var(--cook-fit));
   font-weight: var(--mkh-font-weight-semibold);
   margin-bottom: calc(var(--mkh-spacing-sm) * var(--cook-fit));
@@ -275,8 +278,6 @@
 .cook-mode-next-label {
   font-size: calc(var(--mkh-font-size-small) * var(--cook-fit));
   font-weight: var(--mkh-font-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--mkh-text-muted);
 }
 
@@ -354,8 +355,27 @@
 .cook-mode-nav {
   display: flex;
   gap: var(--mkh-spacing-md);
-  /* Leaves the corner clear for the timer tray. */
-  padding-right: min(220px, 30vw);
+}
+
+@media (max-width: 575.98px) {
+  /* The name is already at the top of the screen; the list needs the room. */
+  .cook-mode-body--gather .cook-mode-title {
+    display: none;
+  }
+
+  .cook-mode-gather button {
+    min-height: 44px;
+    padding-block: 4px;
+  }
+
+  .cook-mode-nav {
+    gap: 8px;
+  }
+
+  .cook-mode-nav .btn {
+    padding: 0 12px;
+    white-space: nowrap;
+  }
 }
 
 .cook-mode-nav .btn {

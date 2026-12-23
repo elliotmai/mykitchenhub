@@ -39,25 +39,39 @@ const CONTAINS = [
   ['beef', /\b(beef|brisket|steaks?|chuck|sirloin|prime rib)\b/],
   ['chicken', /\bchicken\b/],
   ['turkey', /\bturkey\b/],
-  [
-    'alcohol',
-    /\b(wine|beer|rum|vodka|bourbon|whiske?y|tequila|brandy|liqueur|gin|champagne|prosecco)\b/,
-  ],
 ];
+
+// Drink by any of its names, and the kitchen words that only sound like it:
+// red wine vinegar, vanilla extract, ginger ale, "alcohol-free wine", beer brats.
+const BOOZE =
+  /\b(wine|beer|ale|stout|lager|vodka|rum|bourbon|whiske?y|scotch|brandy|cognac|port|sherry|marsala|vermouth|tequila|mezcal|gin|sake|liqueur|schnapps|triple sec|cointreau|kahl[uú]a|amaretto|kirsch|champagne|prosecco|hard cider)\b/i;
+const NOT_BOOZE =
+  /(red|white|rice|apple cider)?[ -]*(wine|sherry|champagne|beer|rum|cider)?[ -]*(vinegar|extract)|ginger ale|root beer|ginger beer|(alcohol[- ]free|non-?alcoholic) \w+|beer[- ]can|beer brats?/gi;
+const ALCOHOL = 'alcohol';
+
+const isBoozy = (name) =>
+  BOOZE.test(
+    name
+      // "Kirsch (or cherry juice as a substitute)" is still kirsch, and
+      // "apple juice (substitute for rum)" is not.
+      .replace(/\([^)]*sub[^)]*\)/gi, '')
+      .replace(NOT_BOOZE, '')
+  );
+
+/** True when a card's own words say there is alcohol in the dish. */
+export const hasAlcohol = (card) => /\balcohol\b(?![- ]free)/i.test(card?.contains ?? '');
 
 /**
  * "dairy, egg": what the ingredient names say a dish contains. It is a word
  * match, not a promise, so '' means "nothing recognized", never "none".
  */
 export function containsOf(recipe) {
-  const text = (recipe?.ingredients || [])
-    .map((i) => String(i?.name ?? i ?? '').toLowerCase())
-    .join(' | ')
-    .replace(NOT_ALLERGENS, ' ')
-    .replace(PLANT_DAIRY, '$1');
-  return CONTAINS.filter(([, re]) => re.test(text))
-    .map(([name]) => name)
-    .join(', ');
+  const names = (recipe?.ingredients || []).map((i) => String(i?.name ?? i ?? '').toLowerCase());
+  const text = names.join(' | ').replace(NOT_ALLERGENS, ' ').replace(PLANT_DAIRY, '$1');
+  return [
+    ...CONTAINS.filter(([, re]) => re.test(text)).map(([name]) => name),
+    ...(names.some(isBoozy) ? [ALCOHOL] : []),
+  ].join(', ');
 }
 
 const COURSE_WORDS = [
@@ -65,7 +79,7 @@ const COURSE_WORDS = [
   ['Sweets', /\b(desserts?|sweets?|cookies?|cakes?|cupcakes?|pies?|tarts?|brownies?|candy)\b/],
   ['Appetizers', /\b(appetizers?|starters?|snacks?|finger food|hors d'oeuvres?)\b/],
   ['Dips', /\b(dips?|salsa|guacamole)\b/],
-  ['Sides', /\b(sides?|side dish(?:es)?|salads?|vegetables?)\b/],
+  ['Sides', /\b(sides?|side dish(?:es)?|salads?|vegetables?|breads?|rolls?|biscuits?)\b/],
   ['Entree', /\b(entrees?|mains?|main course|main dish(?:es)?|dinner)\b/],
 ];
 
@@ -102,9 +116,18 @@ export const menuCards = (menu = []) =>
       title: label,
       description: firstSentence(recipe?.description),
       contains: containsOf(recipe),
-      course: courseOf(recipe, label),
+      course: COURSES.includes(line.course) ? line.course : courseOf(recipe, label),
     })
   );
+
+/**
+ * A card saved before every kind of alcohol was looked for says the old list.
+ * When that is all it says it takes the new one; words typed by hand stay.
+ */
+const caughtUp = (saved, fresh) =>
+  hasAlcohol(fresh) && saved.contains === fresh.contains.replace(/(?:, )?alcohol$/, '')
+    ? { ...saved, contains: fresh.contains }
+    : saved;
 
 /**
  * Today's menu with the saved words put back: a dish added since gets a new
@@ -113,7 +136,7 @@ export const menuCards = (menu = []) =>
 export function mergeCards(saved, menu) {
   const kept = new Map((Array.isArray(saved) ? saved : []).map((c) => [c.key, c]));
   return [
-    ...menuCards(menu).map((c) => (kept.has(c.key) ? makeCard(kept.get(c.key)) : c)),
+    ...menuCards(menu).map((c) => (kept.has(c.key) ? makeCard(caughtUp(kept.get(c.key), c)) : c)),
     ...[...kept.values()].filter((c) => c.custom).map(makeCard),
   ];
 }

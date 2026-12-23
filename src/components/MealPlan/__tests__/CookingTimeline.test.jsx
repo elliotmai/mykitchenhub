@@ -4,9 +4,7 @@ import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import CookingTimeline, { serveDate } from '../CookingTimeline';
-import DayCard from '../DayCard';
-import { buildWeekDays } from '../../../hooks/useMealPlan';
-import { makeMealPlanEntry, makeRecipe } from '../../../test-utils/factories';
+import { makeRecipe } from '../../../test-utils/factories';
 
 const chicken = makeRecipe({
   id: 'chicken',
@@ -72,42 +70,6 @@ describe('CookingTimeline', () => {
       />
     );
     expect(screen.getByText(/None of these meals have steps saved/)).toBeInTheDocument();
-  });
-});
-
-describe('the day card opens it', () => {
-  const [day] = buildWeekDays('2026-11-30', '2026-11-30');
-  const byId = new Map([[chicken.id, chicken]]);
-
-  it('offers the timeline for a day with a recipe to cook', () => {
-    const onTimeline = jest.fn();
-    render(
-      <DayCard
-        day={day}
-        entries={[makeMealPlanEntry({ id: 'e1', recipeId: 'chicken', date: day.key })]}
-        recipesById={byId}
-        onAdd={jest.fn()}
-        onTimeline={onTimeline}
-      />
-    );
-    const card = screen.getByTestId(`day-card-${day.key}`);
-    fireEvent.click(within(card).getByRole('button', { name: /Plan the cooking for Mon/ }));
-    expect(onTimeline).toHaveBeenCalledWith(day, [chicken]);
-  });
-
-  it('not for a day with nothing left to cook', () => {
-    render(
-      <DayCard
-        day={day}
-        entries={[
-          makeMealPlanEntry({ id: 'e1', recipeId: 'chicken', date: day.key, status: 'cooked' }),
-        ]}
-        recipesById={byId}
-        onAdd={jest.fn()}
-        onTimeline={jest.fn()}
-      />
-    );
-    expect(screen.queryByRole('button', { name: /Plan the cooking/ })).not.toBeInTheDocument();
   });
 });
 

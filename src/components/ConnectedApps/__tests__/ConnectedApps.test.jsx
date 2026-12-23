@@ -57,7 +57,7 @@ describe('lastUsedLabel', () => {
 
 describe('createdLabel', () => {
   it('formats the date, and is blank without one', () => {
-    expect(createdLabel('2026-11-01T10:00:00.000Z')).toBe('Connected 1 Nov 2026');
+    expect(createdLabel('2026-11-01T10:00:00.000Z')).toBe('Connected Nov 1, 2026');
     expect(createdLabel(null)).toBe('');
   });
 });

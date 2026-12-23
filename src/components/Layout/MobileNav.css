@@ -13,13 +13,9 @@
   /* Above the home indicator on a notched phone. src/pwa-safe-area.css sets
      the fallback for browsers without env(). */
   padding-bottom: var(--safe-bottom);
-  box-shadow:
-    0 -1px 0 rgb(28 36 32 / 4%),
-    0 -6px 16px rgb(28 36 32 / 5%);
 }
 
-/* Desktop keeps the permanent sidebar; a second copy of the same links there
-   would be noise, so the bar simply does not exist above the breakpoint. */
+/* On a wide screen these places are in the top bar instead. */
 @media (min-width: 992px) {
   .mobile-nav {
     display: none;
@@ -76,8 +72,8 @@
   font-weight: var(--mkh-font-weight-semibold);
 }
 
-/* The lit tab gets a soft green lozenge behind its icon, so "where am I" does
-   not rest on color alone. */
+/* The lit tab gets a celery lozenge behind its icon, so "where am I" does not
+   rest on color alone. */
 .mobile-nav__icon-wrap {
   position: relative;
   display: flex;
@@ -90,7 +86,7 @@
 }
 
 .mobile-nav__link--active .mobile-nav__icon-wrap {
-  background-color: var(--mkh-primary-soft);
+  background-color: var(--mkh-accent);
 }
 
 .mobile-nav__link:active .mobile-nav__icon-wrap {
@@ -111,13 +107,13 @@
 .mobile-nav__badge {
   position: absolute;
   top: -4px;
-  right: -8px;
+  right: 2px;
   min-width: 16px;
   padding: 0 4px;
   border-radius: var(--mkh-radius-full);
   background-color: var(--mkh-danger-solid);
   color: #fff;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: var(--mkh-font-weight-semibold);
   line-height: 16px;
   text-align: center;

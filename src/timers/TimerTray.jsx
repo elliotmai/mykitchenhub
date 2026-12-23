@@ -1,21 +1,22 @@
 // src/timers/TimerTray.jsx
-// Running timers in a corner of every screen, and a way to start one.
-// Tapping a running timer stops it (after asking); the clock button opens a
-// short form for a timer typed in by hand.
+// Running timers, and a way to start one. On pages with the top bar, its clock
+// counts down the next one and opens the sheet here, which lists them all.
+// Cook mode and the fridge display have no top bar, so there each timer is a
+// chip of its own. Stopping one always asks first.
 
 import React, { useState } from 'react';
 import { Button, Form, InputGroup } from 'react-bootstrap';
-import { Timer, X } from 'lucide-react';
+import { Timer } from 'lucide-react';
 
 import ConfirmModal from '../components/Common/ConfirmModal';
+import Sheet from '../components/Common/Sheet';
 import { useTimers } from './TimersProvider';
 import { isDone, timerText } from './timerLogic';
 
-const QUICK = [1, 5, 10, 15];
+const QUICK = [1, 5, 10, 15, 30, 60];
 
 const TimerTray = () => {
-  const { timers, now, start, stop, error } = useTimers();
-  const [open, setOpen] = useState(false);
+  const { timers, now, start, stop, error, adding: open, setAdding: setOpen } = useTimers();
   const [minutes, setMinutes] = useState('');
   const [label, setLabel] = useState('');
   const [problem, setProblem] = useState(null);
@@ -40,7 +41,11 @@ const TimerTray = () => {
     begin(Number(minutes));
   };
 
-  const cancel = (t) => setStopping(t);
+  const cancel = (t) => {
+    setOpen(false);
+    setStopping(t);
+  };
+  const running = timers.filter((t) => !isDone(t, now)).sort((a, b) => a.endsAt - b.endsAt);
 
   return (
     <div className="kitchen-timer-tray" aria-label="Kitchen timers">
@@ -57,58 +62,77 @@ const TimerTray = () => {
         cancelText="Keep it running"
         variant="warning"
       />
-      {timers
-        .filter((t) => !isDone(t, now))
-        .map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            className="kitchen-timer-chip"
-            onClick={() => cancel(t)}
-            aria-label={`${t.label}, ${timerText(t, now)} left. Tap to stop.`}
-          >
-            <Timer size={16} aria-hidden="true" />
-            <span className="kitchen-timer-chip__label">{t.label}</span>
-            <b>{timerText(t, now)}</b>
-          </button>
-        ))}
+      {running.map((t) => (
+        <button
+          key={t.id}
+          type="button"
+          className="kitchen-timer-chip"
+          onClick={() => cancel(t)}
+          aria-label={`${t.label}, ${timerText(t, now)} left. Tap to stop.`}
+        >
+          <Timer size={16} aria-hidden="true" />
+          <span className="kitchen-timer-chip__label">{t.label}</span>
+          <b>{timerText(t, now)}</b>
+        </button>
+      ))}
 
-      {open ? (
-        <Form className="kitchen-timer-form" onSubmit={submit}>
-          <div className="d-flex justify-content-between align-items-center mb-2">
-            <strong>New timer</strong>
-            <Button
-              variant="link"
-              size="sm"
-              className="p-0"
-              aria-label="Close"
-              onClick={() => setOpen(false)}
-            >
-              <X size={18} />
-            </Button>
-          </div>
-          <div className="d-flex gap-2 mb-2">
-            {QUICK.map((m) => (
-              <Button key={m} size="sm" variant="outline-primary" onClick={() => begin(m)}>
-                {m} min
-              </Button>
+      <button
+        type="button"
+        className="kitchen-timer-add"
+        onClick={() => setOpen(true)}
+        aria-label="Start a timer"
+        title="Start a timer"
+      >
+        <Timer size={22} aria-hidden="true" />
+      </button>
+
+      <Sheet
+        show={open}
+        onHide={() => setOpen(false)}
+        title={running.length ? 'Timers' : 'New timer'}
+      >
+        {running.length > 0 && (
+          <ul className="kitchen-timer-list">
+            {running.map((t) => (
+              <li key={t.id}>
+                <span>{t.label}</span>
+                <b>{timerText(t, now)}</b>
+                <Button variant="light" onClick={() => cancel(t)} aria-label={`Stop ${t.label}`}>
+                  Stop
+                </Button>
+              </li>
             ))}
-          </div>
+          </ul>
+        )}
+        <Form onSubmit={submit}>
+          <Form.Label className="sheet__label" htmlFor="kitchen-timer-name">
+            {running.length
+              ? 'Another one for? You can leave this empty'
+              : 'What for? You can leave this empty'}
+          </Form.Label>
           <Form.Control
-            className="mb-2"
-            placeholder="What for? (optional)"
+            id="kitchen-timer-name"
+            placeholder="Like rice or eggs"
             value={label}
             maxLength={120}
             onChange={(e) => setLabel(e.target.value)}
             aria-label="Timer name"
           />
+          <span className="sheet__label">How long?</span>
+          <div className="kitchen-timer-quick">
+            {QUICK.map((m) => (
+              <Button key={m} variant="light" onClick={() => begin(m)}>
+                {m} min
+              </Button>
+            ))}
+          </div>
           <InputGroup>
             <Form.Control
               type="number"
               min="1"
               max="1440"
               inputMode="numeric"
-              placeholder="Minutes"
+              placeholder="Other minutes"
               value={minutes}
               onChange={(e) => setMinutes(e.target.value)}
               aria-label="Minutes"
@@ -117,19 +141,9 @@ const TimerTray = () => {
               Start
             </Button>
           </InputGroup>
-          {(problem || error) && <div className="text-danger small mt-2">{problem || error}</div>}
+          {(problem || error) && <p className="text-danger mt-2 mb-0">{problem || error}</p>}
         </Form>
-      ) : (
-        <button
-          type="button"
-          className="kitchen-timer-add"
-          onClick={() => setOpen(true)}
-          aria-label="Start a timer"
-          title="Start a timer"
-        >
-          <Timer size={22} aria-hidden="true" />
-        </button>
-      )}
+      </Sheet>
     </div>
   );
 };

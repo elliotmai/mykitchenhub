@@ -1,37 +1,671 @@
-/* Events on a phone: every control is a real tap target and rows never run
-   off the 360px screen. Desktop keeps the compact controls. */
-@media (max-width: 767.98px) {
-  .events-page__new,
-  .events-page__submit {
-    min-height: 44px;
+/* Events: the list of them, and one open with its menu card. */
+
+.event-wait {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 40px 0;
+  color: var(--mkh-text-secondary);
+}
+
+.event-heading {
+  margin: 34px 0 10px;
+  font-size: 1.375rem;
+}
+
+/* ---------- tiles ---------- */
+.event-tiles {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.event-tile {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  min-height: 112px;
+  padding: 14px;
+  border: 1px solid var(--mkh-border);
+  border-radius: 18px;
+  background: var(--mkh-bg-card);
+  color: var(--mkh-text-primary);
+  text-decoration: none;
+  transition: transform 160ms var(--mkh-ease-out);
+}
+
+.event-tile:active {
+  transform: scale(0.985);
+}
+
+.event-tile > svg {
+  flex: none;
+  opacity: 0.7;
+}
+
+.event-tile__date {
+  display: grid;
+  flex: none;
+  align-content: center;
+  justify-items: center;
+  width: 72px;
+  min-height: 78px;
+  border-radius: 12px;
+  background: var(--mkh-primary);
+  color: #fff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.event-tile__date b {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.event-tile__words {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+  color: var(--mkh-text-secondary);
+  line-height: 1.35;
+}
+
+.event-tile__words strong {
+  color: var(--mkh-text-primary);
+  font-family: var(--mkh-font-display);
+  font-size: 1.3125rem;
+  font-weight: 400;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.event-tile__need {
+  color: var(--mkh-primary);
+  font-weight: 600;
+}
+
+.event-tile.is-next {
+  border-color: transparent;
+  background: var(--mkh-deep);
+  color: #fff;
+}
+
+.event-tile.is-next .event-tile__words {
+  color: #d5e3d8;
+}
+
+.event-tile.is-next strong {
+  color: #fff;
+}
+
+.event-tile.is-next .event-tile__need {
+  color: var(--mkh-accent);
+}
+
+.event-tile.is-next .event-tile__date {
+  background: #fff;
+  color: var(--mkh-deep);
+}
+
+@media (min-width: 760px) {
+  .event-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .events-page .card .btn,
-  .events-page .card .form-control,
-  .events-page .card .form-select {
-    min-height: 44px;
+  .event-tile.is-next {
+    grid-column: 1 / -1;
+    padding: 22px 24px;
   }
 
-  /* Day controls: date and status share a row, "Remove day" sits under them. */
-  .events-page .card section > div.d-flex.flex-wrap.gap-2 > .form-control,
-  .events-page .card section > div.d-flex.flex-wrap.gap-2 > .form-select {
-    flex: 1 1 9rem;
-    width: auto !important;
+  .event-tile.is-next strong {
+    font-size: 1.75rem;
+  }
+}
+
+.event-past {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-past li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: center;
+  border-bottom: 1px solid var(--mkh-border-light);
+}
+
+.event-past a {
+  display: flex;
+  flex: 1 1 260px;
+  gap: 12px;
+  align-items: center;
+  min-height: 62px;
+  color: var(--mkh-text-primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.event-past a span {
+  flex: 1;
+}
+
+.event-past small {
+  display: block;
+  color: var(--mkh-text-secondary);
+  font-weight: 400;
+}
+
+.event-past .btn {
+  min-height: 44px;
+  margin-bottom: 10px;
+}
+
+@media (min-width: 640px) {
+  .event-past .btn {
+    margin: 0;
+  }
+}
+
+/* ---------- one event ---------- */
+.event-top {
+  flex-wrap: wrap;
+  padding: 2px 0 4px;
+}
+
+.event-top h1 {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+.event-when {
+  margin: 0 0 14px;
+  color: var(--mkh-text-secondary);
+}
+
+.event-look {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--mkh-bg-sunken);
+}
+
+.event-status {
+  max-width: 520px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 480px) {
+  .event-status button {
+    padding: 0 4px;
+    font-size: 0.9375rem;
+  }
+}
+
+.event-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 30px;
+  align-items: start;
+  padding-bottom: 32px;
+}
+
+@media (min-width: 960px) {
+  .event-body {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 48px;
+  }
+}
+
+/* ---------- the menu card ---------- */
+.menu-card {
+  padding: 24px 14px 18px;
+  border: 1px solid var(--mkh-border);
+  border-radius: 18px;
+  background: var(--mkh-bg-card);
+  text-align: center;
+  transform-origin: 50% 0;
+  animation: menu-unfold 420ms var(--mkh-ease-out) backwards;
+}
+
+@keyframes menu-unfold {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) rotateX(-32deg);
+  }
+}
+
+.menu-card > h2 {
+  margin: 0;
+  font-size: 1.75rem;
+  text-wrap: balance;
+}
+
+.menu-card__when {
+  margin: 4px 0 0;
+  color: var(--mkh-text-secondary);
+}
+
+.menu-card__none {
+  margin: 26px 0 0;
+  color: var(--mkh-text-secondary);
+}
+
+.menu-card__course {
+  margin-top: 22px;
+}
+
+.menu-card__course h3 {
+  margin: 0 0 2px;
+  color: var(--mkh-primary);
+  font-size: 1.25rem;
+}
+
+.menu-card__course ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.menu-card__add {
+  min-height: 46px;
+  margin-top: 18px;
+}
+
+.menu-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--mkh-border-light);
+}
+
+.menu-row:last-child {
+  border-bottom: 0;
+}
+
+.menu-row.is-open {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--mkh-accent-soft) 10%,
+    var(--mkh-accent-soft) 90%,
+    transparent
+  );
+}
+
+.menu-row__dish {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+  min-height: 52px;
+  color: var(--mkh-text-primary);
+  text-decoration: none;
+}
+
+a.menu-row__dish:hover .menu-row__name {
+  text-decoration: underline;
+}
+
+.menu-row__dish img,
+.menu-row__none,
+.add-dish img {
+  flex: none;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.menu-row__none {
+  display: grid;
+  place-items: center;
+  background: var(--mkh-bg-sunken);
+  color: var(--mkh-primary);
+}
+
+.menu-row__name {
+  min-width: 0;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.menu-row__name small {
+  display: block;
+  margin-top: 2px;
+  color: var(--mkh-text-secondary);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+.menu-row__who {
+  grid-row: 2;
+  justify-self: start;
+  min-height: 44px;
+  margin-left: 62px;
+  border: 0;
+  background: none;
+  color: var(--mkh-primary);
+  font-weight: 600;
+  text-align: left;
+}
+
+.menu-row__who:not(.btn) {
+  margin-top: -8px;
+  padding: 0;
+}
+
+span.menu-row__who {
+  display: flex;
+  align-items: center;
+}
+
+.menu-row__who.btn {
+  background: var(--mkh-primary);
+  color: #fff;
+}
+
+.menu-row__more {
+  display: grid;
+  flex: none;
+  grid-column: 2;
+  grid-row: 1;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--mkh-text-primary);
+}
+
+.menu-row__more:hover {
+  background: var(--mkh-bg-sunken);
+}
+
+@media (min-width: 640px) {
+  .menu-card {
+    padding: 32px 36px 24px;
   }
 
-  /* Menu lines: dish name on its own row, then who's bringing it and the remove button. */
-  .events-page .card ul > li.d-flex {
-    flex-wrap: wrap;
-    row-gap: 6px;
+  .menu-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
   }
-  .events-page .card ul > li > .flex-grow-1 {
-    flex-basis: 100%;
+
+  .menu-row__who {
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
   }
-  .events-page .card ul > li > .form-control {
-    flex: 1 1 0;
-    max-width: none !important;
+
+  .menu-row__who:not(.btn) {
+    margin: 0;
+    padding: 0 14px;
   }
-  .events-page .card ul > li > .btn-link {
-    min-width: 44px;
+
+  .menu-row__more {
+    grid-column: 3;
+  }
+}
+
+/* ---------- beside it ---------- */
+.event-aside {
+  display: grid;
+  gap: 26px;
+}
+
+.event-aside > * {
+  min-width: 0;
+}
+
+.event-aside h2 {
+  margin: 0 0 6px;
+  font-size: 1.3125rem;
+}
+
+.event-aside p {
+  margin: 0 0 10px;
+  color: var(--mkh-text-secondary);
+}
+
+.event-aside .btn {
+  min-height: 46px;
+}
+
+.event-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+
+.event-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--mkh-primary);
+  font-weight: 600;
+}
+
+.event-people {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.event-people li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-height: 52px;
+  border-bottom: 1px solid var(--mkh-border-light);
+}
+
+.event-people li > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.event-people small {
+  color: var(--mkh-text-secondary);
+  font-size: 0.9375rem;
+}
+
+.event-people__face {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--mkh-primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.event-notes {
+  border-radius: 14px;
+  background: var(--mkh-bg-card);
+  field-sizing: content;
+}
+
+.event-aside .event-notes__read {
+  white-space: pre-line;
+}
+
+/* ---------- sheets ---------- */
+.add-dish__find {
+  position: sticky;
+  z-index: 1;
+  top: -8px;
+  margin: 0 -4px;
+  padding: 4px 4px 8px;
+  background: var(--mkh-bg-card);
+}
+
+.add-dish > button > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.add-dish [aria-disabled='true'] {
+  color: var(--mkh-text-secondary);
+}
+
+.add-dish__more {
+  margin: 14px 0 0;
+  color: var(--mkh-text-secondary);
+}
+
+.line-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.line-form .form-control,
+.line-form .btn {
+  min-height: 46px;
+}
+
+.event-form {
+  display: grid;
+  gap: 16px;
+}
+
+.event-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.event-form .form-control,
+.event-form .btn {
+  min-height: 48px;
+}
+
+.event-form__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+}
+
+.event-form__hint {
+  margin: -8px 0 0;
+  color: var(--mkh-text-secondary);
+}
+
+.event-form__error {
+  margin: 0;
+  color: var(--mkh-danger-text);
+  font-weight: 600;
+}
+
+.event-days,
+.guest-rows {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.event-days li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--mkh-border-light);
+}
+
+.event-days .form-control {
+  flex: 1 1 130px;
+  width: auto;
+  min-width: 0;
+  min-height: 46px;
+}
+
+.event-days small {
+  flex-basis: 100%;
+  color: var(--mkh-text-secondary);
+}
+
+.guest-count,
+.guest-rows li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 60px;
+  border-bottom: 1px solid var(--mkh-border-light);
+}
+
+.guest-count > span,
+.guest-rows b {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.guest-count small {
+  display: block;
+  color: var(--mkh-text-secondary);
+  font-weight: 400;
+}
+
+.guest-count__step {
+  display: flex;
+  align-items: center;
+}
+
+.guest-count__step button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--mkh-border);
+  border-radius: 12px;
+  background: var(--mkh-bg-card);
+  color: var(--mkh-text-primary);
+}
+
+.guest-count__step output {
+  min-width: 48px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.guest-rows .form-select {
+  flex: none;
+  width: 154px;
+  min-height: 44px;
+}
+
+.guest-rows__off {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--mkh-text-secondary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-card {
+    animation: none;
   }
 }

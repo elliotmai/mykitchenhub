@@ -4,8 +4,6 @@
 
 import {
   SERIES,
-  SERIES_COUNT,
-  SERIES_MONEY,
   MAX_BAR_SIZE,
   BAR_RADIUS,
   formatCurrency,
@@ -25,19 +23,12 @@ const luminance = (hex) => {
 const contrastVsWhite = (hex) => 1.05 / (luminance(hex) + 0.05);
 
 describe('chart palette', () => {
-  it('is a fixed list of hex slots, assigned in order', () => {
-    expect(SERIES).toHaveLength(3);
-    SERIES.forEach((hex) => expect(hex).toMatch(/^#[0-9a-f]{6}$/));
-    expect(SERIES_COUNT).toBe(SERIES[0]);
-    expect(SERIES_MONEY).toBe(SERIES[1]);
+  it('is one hex color, since every chart draws one series', () => {
+    expect(SERIES).toMatch(/^#[0-9a-f]{6}$/);
   });
 
   it('clears 3:1 against the white card surface every mark sits on', () => {
-    SERIES.forEach((hex) => expect(contrastVsWhite(hex)).toBeGreaterThanOrEqual(3));
-  });
-
-  it('never repeats a hue, so two series can never collide', () => {
-    expect(new Set(SERIES).size).toBe(SERIES.length);
+    expect(contrastVsWhite(SERIES)).toBeGreaterThanOrEqual(3);
   });
 
   it('caps bar thickness and rounds only the data end', () => {
@@ -57,9 +48,9 @@ describe('formatters', () => {
   });
 
   it.each([[null], [undefined], [NaN], ['4.00']])(
-    'renders %p as a dash rather than $NaN',
+    'renders %p in words rather than $NaN',
     (value) => {
-      expect(formatCurrency(value)).toBe('—');
+      expect(formatCurrency(value)).toBe('No price');
     }
   );
 

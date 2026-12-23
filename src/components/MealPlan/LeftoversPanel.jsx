@@ -5,7 +5,7 @@
 
 import React, { useState } from 'react';
 import { Button } from 'react-bootstrap';
-import { Refrigerator } from 'lucide-react';
+import { Refrigerator, Snowflake } from 'lucide-react';
 
 import ServingsStepper from './ServingsStepper';
 import { toDayKey } from '../../hooks/useMealPlan';
@@ -17,8 +17,9 @@ import { dayKeyOf, dayLabel, leftoverPlan } from '../../utils/leftovers';
  * @param {number}   [suggested] - servings to start the stepper at
  * @param {function} onSave     - (entry, servings) => Promise
  * @param {function} onFinish   - (itemId) => Promise
+ * @param {function} [onFreeze] - (entry) => Promise, when there is a freezer
  */
-const LeftoversPanel = ({ entry, item = null, suggested = 1, onSave, onFinish }) => {
+const LeftoversPanel = ({ entry, item = null, suggested = 1, onSave, onFinish, onFreeze }) => {
   const [servings, setServings] = useState(Math.max(1, suggested));
   const [saving, setSaving] = useState(false);
   const today = toDayKey(new Date());
@@ -35,25 +36,39 @@ const LeftoversPanel = ({ entry, item = null, suggested = 1, onSave, onFinish })
 
   if (item) {
     const eatBy = dayKeyOf(item.expiresAt);
+    const frozen = item.locationType === 'freezer';
+    const Icon = frozen ? Snowflake : Refrigerator;
     return (
       <section className="meal-sheet__section leftovers" data-testid="leftovers-saved">
         <h3>Leftovers</h3>
         <p className="leftovers__line">
-          <Refrigerator size={16} aria-hidden="true" />
+          <Icon size={16} aria-hidden="true" />
           <span>
-            {item.quantity} {item.unit || 'servings'} in the fridge.
+            {item.quantity} {item.unit || 'servings'} in the {frozen ? 'freezer' : 'fridge'}.
             {eatBy ? ` Eat by ${dayLabel(eatBy)}.` : ''}
           </span>
         </p>
-        {item.notes && <p className="meal-sheet__note">{item.notes}</p>}
-        <Button
-          variant="light"
-          className="leftovers__action"
-          disabled={saving}
-          onClick={() => run(() => onFinish(item.id))}
-        >
-          Finished the leftovers
-        </Button>
+        {item.notes && !frozen && <p className="meal-sheet__note">{item.notes}</p>}
+        <div className="leftovers__save">
+          {!frozen && plan.freezer && onFreeze && (
+            <Button
+              variant="light"
+              className="leftovers__action"
+              disabled={saving}
+              onClick={() => run(() => onFreeze(entry))}
+            >
+              Freeze them
+            </Button>
+          )}
+          <Button
+            variant="light"
+            className="leftovers__action"
+            disabled={saving}
+            onClick={() => run(() => onFinish(item.id))}
+          >
+            Finished the leftovers
+          </Button>
+        </div>
       </section>
     );
   }

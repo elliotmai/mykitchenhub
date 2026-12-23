@@ -5,8 +5,8 @@
 // logging the box it came in so the ingredients reach the fridge.
 
 import React, { useState } from 'react';
-import { Alert, Button, Card, Nav, Tab } from 'react-bootstrap';
-import { Camera, Link2, PackageCheck, Pencil } from 'lucide-react';
+import { Alert, Button } from 'react-bootstrap';
+import { ArrowLeft, Camera, Link2, PackageOpen, Pencil } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import {
@@ -22,6 +22,13 @@ import useDeliveries from '../hooks/useDeliveries';
 import useHelloFreshImport from '../hooks/useHelloFreshImport';
 import useHelloFreshRecipes from '../hooks/useHelloFreshRecipes';
 import useStorageLocations from '../hooks/useStorageLocations';
+import './HelloFresh.css';
+
+const METHODS = [
+  { id: 'photo', label: 'Photo', Icon: Camera },
+  { id: 'url', label: 'Link', Icon: Link2 },
+  { id: 'manual', label: 'By hand', Icon: Pencil },
+];
 
 const HelloFresh = () => {
   const { showSuccess, showError } = useToast();
@@ -71,7 +78,7 @@ const HelloFresh = () => {
     const result = await addDelivery(payload);
     if (result.success) {
       showSuccess(
-        `Delivery logged — ${result.itemsAdded} ingredient${
+        `Delivery saved. ${result.itemsAdded} ingredient${
           result.itemsAdded === 1 ? '' : 's'
         } stored and ${result.mealsScheduled} meal${
           result.mealsScheduled === 1 ? '' : 's'
@@ -101,16 +108,14 @@ const HelloFresh = () => {
   };
 
   return (
-    <div className="hellofresh-page">
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-        <h1 className="h3 mb-0">HelloFresh</h1>
-        <Button
-          variant="primary"
-          onClick={() => setShowDeliveryModal(true)}
-          className="d-flex align-items-center gap-2"
-        >
-          <PackageCheck size={18} />
-          Add delivery
+    <div className="hellofresh">
+      <Link to="/settings" className="page-back">
+        <ArrowLeft size={20} aria-hidden="true" /> All settings
+      </Link>
+      <div className="page-top">
+        <h1>HelloFresh</h1>
+        <Button onClick={() => setShowDeliveryModal(true)}>
+          <PackageOpen size={20} aria-hidden="true" /> Add delivery
         </Button>
       </div>
 
@@ -122,9 +127,8 @@ const HelloFresh = () => {
 
       {deliveriesError && <Alert variant="danger">{deliveriesError}</Alert>}
 
-      {/* ── Import ─────────────────────────────────────────────────────── */}
-      <section className="mb-5">
-        <h2 className="h5 mb-3">Add a recipe</h2>
+      <section>
+        <h2>Add a recipe</h2>
 
         {draft ? (
           <RecipeReviewForm
@@ -136,76 +140,56 @@ const HelloFresh = () => {
             onCancel={reset}
           />
         ) : (
-          <Tab.Container activeKey={importMethod} onSelect={(key) => setImportMethod(key)}>
-            <Nav variant="tabs" className="mb-3">
-              <Nav.Item>
-                <Nav.Link eventKey="photo" className="d-flex align-items-center gap-2">
-                  <Camera size={16} /> Photo
-                </Nav.Link>
-              </Nav.Item>
-              <Nav.Item>
-                <Nav.Link eventKey="url" className="d-flex align-items-center gap-2">
-                  <Link2 size={16} /> Link
-                </Nav.Link>
-              </Nav.Item>
-              <Nav.Item>
-                <Nav.Link eventKey="manual" className="d-flex align-items-center gap-2">
-                  <Pencil size={16} /> By hand
-                </Nav.Link>
-              </Nav.Item>
-            </Nav>
-
-            <Tab.Content>
-              {/* Every pane stays mounted, so an error is shown only on the
-                  tab that produced it rather than on all of them at once. */}
-              <Tab.Pane eventKey="photo">
-                <PhotoImport
-                  onImport={importPhoto}
-                  onManualEntry={startManualEntry}
-                  importing={importing}
-                  error={importMethod === 'photo' ? importError : null}
-                />
-              </Tab.Pane>
-              <Tab.Pane eventKey="url">
-                <UrlImport
-                  onImport={importUrl}
-                  onManualEntry={startManualEntry}
-                  importing={importing}
-                  error={importMethod === 'url' ? importError : null}
-                />
-              </Tab.Pane>
-              <Tab.Pane eventKey="manual">
-                <Card>
-                  <Card.Body className="text-center py-4">
-                    <Pencil size={48} className="text-primary mb-3" aria-hidden="true" />
-                    <h5>Type it in yourself</h5>
-                    <p className="text-muted">
-                      No card to photograph and no link to hand? Fill in the recipe directly.
-                    </p>
-                    <Button variant="primary" onClick={startManualEntry}>
-                      Start a blank recipe
-                    </Button>
-                  </Card.Body>
-                </Card>
-              </Tab.Pane>
-            </Tab.Content>
-          </Tab.Container>
+          <>
+            <div className="seg" role="group" aria-label="How to add it">
+              {METHODS.map(({ id, label, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={importMethod === id}
+                  onClick={() => setImportMethod(id)}
+                >
+                  <Icon size={18} aria-hidden="true" /> {label}
+                </button>
+              ))}
+            </div>
+            {importMethod === 'photo' && (
+              <PhotoImport
+                onImport={importPhoto}
+                onManualEntry={startManualEntry}
+                importing={importing}
+                error={importError}
+              />
+            )}
+            {importMethod === 'url' && (
+              <UrlImport
+                onImport={importUrl}
+                onManualEntry={startManualEntry}
+                importing={importing}
+                error={importError}
+              />
+            )}
+            {importMethod === 'manual' && (
+              <div className="hellofresh__way">
+                <p>No card to photograph and no link? Type the recipe in yourself.</p>
+                <Button onClick={startManualEntry}>Start a blank recipe</Button>
+              </div>
+            )}
+          </>
         )}
 
         {!draft && recipes.length > 0 && (
-          <p className="text-muted small mt-3 mb-0">
-            {recipes.length} HelloFresh recipe{recipes.length === 1 ? '' : 's'} imported so far —{' '}
-            <Link to="/recipes" className="touch-link">
-              see them all
-            </Link>
-            .
+          <p className="hellofresh__count">
+            {recipes.length === 1
+              ? 'One HelloFresh recipe is in your book. '
+              : `${recipes.length} HelloFresh recipes are in your book. `}
+            <Link to="/recipes">See your recipes</Link>
           </p>
         )}
       </section>
 
-      {/* ── Deliveries ─────────────────────────────────────────────────── */}
       <section>
-        <h2 className="h5 mb-3">Delivery history</h2>
+        <h2>Deliveries</h2>
         <DeliveryHistory
           deliveries={deliveries}
           loading={deliveriesLoading}

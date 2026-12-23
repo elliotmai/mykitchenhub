@@ -224,7 +224,8 @@ const RecipeReviewForm = ({
                   placeholder="g"
                 />
               </Col>
-              <Col xs={12} sm={7}>
+              <div className="w-100 d-sm-none m-0" />
+              <Col xs>
                 <Form.Label className="small mb-1" htmlFor={`ingredient-name-${index}`}>
                   Ingredient
                 </Form.Label>
@@ -235,13 +236,14 @@ const RecipeReviewForm = ({
                   placeholder="Tomato paste"
                 />
               </Col>
-              <Col xs={12} sm={1} className="d-grid">
+              <Col xs="auto">
                 <Button
-                  variant="outline-danger"
+                  variant="link"
+                  className="hellofresh__bin"
                   onClick={() => removeIngredient(index)}
                   aria-label={`Remove ingredient ${index + 1}`}
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={20} />
                 </Button>
               </Col>
             </Row>
@@ -263,7 +265,7 @@ const RecipeReviewForm = ({
           {form.instructions.map((step, index) => (
             // eslint-disable-next-line react/no-array-index-key
             <Row className="g-2 mb-2 align-items-start" key={`step-${index}`}>
-              <Col xs={11}>
+              <Col xs>
                 <Form.Label className="small mb-1" htmlFor={`step-${index}`}>
                   Step {index + 1}
                 </Form.Label>
@@ -275,13 +277,14 @@ const RecipeReviewForm = ({
                   onChange={(event) => setStep(index, event.target.value)}
                 />
               </Col>
-              <Col xs={1} className="d-grid" style={{ paddingTop: '1.9rem' }}>
+              <Col xs="auto" style={{ paddingTop: '1.9rem' }}>
                 <Button
-                  variant="outline-danger"
+                  variant="link"
+                  className="hellofresh__bin"
                   onClick={() => removeStep(index)}
                   aria-label={`Remove step ${index + 1}`}
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={20} />
                 </Button>
               </Col>
             </Row>

@@ -36,19 +36,45 @@ const storedEntry = async (recipeName) => {
   return mealPlanEntry(recipeName);
 };
 
+/** The Monday of the week a day is in: the board runs Monday to Sunday. */
+const MONDAY = (() => {
+  const now = new Date();
+  return shiftDayKey(TODAY, -((now.getDay() + 6) % 7));
+})();
+
+/** A meal's plate on the board. */
+const plateFor = (page, recipeName) =>
+  page.locator('[data-testid^="meal-entry-"]').and(page.getByRole('button', { name: recipeName }));
+
 /**
- * The seven `YYYY-MM-DD` keys the board is currently showing, in order.
+ * Picks a meal's plate, and hands back the panel about it.
  *
- * Derived from the rendered day cards rather than from the clock, so a spec
- * that needs "a day with another day after it" can have one on any weekday.
+ * From the keyboard, because specs share an account: with several dinners on
+ * one evening the plates sit on top of each other, and which one is uppermost
+ * is not what these specs are about.
  */
-const boardDayKeys = async (page) => {
-  await expect(page.locator('[data-testid^="day-card-"]')).toHaveCount(7);
-  return page
-    .locator('[data-testid^="day-card-"]')
-    .evaluateAll((cards) =>
-      cards.map((card) => card.getAttribute('data-testid').replace('day-card-', ''))
-    );
+const openMeal = async (page, recipeName) => {
+  const plate = plateFor(page, recipeName);
+  await expect(plate).toBeVisible();
+  await plate.press('Enter');
+  const meal = page.getByTestId('week-meal');
+  await expect(meal.getByRole('heading', { name: recipeName })).toBeVisible();
+  return meal;
+};
+
+/** Opens "Move, change or remove" for a meal. */
+const changeMeal = async (page, recipeName) => {
+  const meal = await openMeal(page, recipeName);
+  await meal.getByRole('button', { name: `Change ${recipeName}` }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByText('Name on the plan')).toBeVisible();
+  return sheet;
+};
+
+const nextWeeks = async (page, count) => {
+  for (let i = 0; i < count; i += 1) {
+    await page.getByRole('button', { name: 'Next week' }).click();
+  }
 };
 
 /** Poll Firestore until the week document exists, then hand it back. */
@@ -137,22 +163,38 @@ const stubPlanner = async (page, recipeNames) => {
 test.describe('meal plan', () => {
   test.beforeEach(async ({ authedPage }) => {
     await authedPage.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
-    await expect(authedPage.getByRole('heading', { name: 'Meal Plan' })).toBeVisible();
+    await expect(authedPage.getByTestId('week-board')).toBeVisible();
   });
 
-  test('shows a week of days', async ({ authedPage: page }) => {
-    await expect(page.getByTestId(`day-card-${TODAY}`)).toBeVisible();
-    await expect(page.locator('[data-testid^="day-card-"]')).toHaveCount(7);
-  });
-
-  test('schedules a meal that reaches Firestore in the documented shape', async ({
+  test('shows a week of days, Monday to Sunday, with today picked', async ({
     authedPage: page,
   }) => {
-    // Unique per run: specs share one seeded account and run in parallel.
-    const recipeName = `E2E Dinner ${Date.now()}`;
+    const board = page.getByTestId('week-board');
+    const days = board.getByRole('button', {
+      name: /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d/,
+    });
+    await expect(days).toHaveCount(7);
+    await expect(days.first()).toHaveAccessibleName(/^Monday/);
+    await expect(days.last()).toHaveAccessibleName(/^Sunday/);
+    await expect(board.getByRole('button', { name: /, today/ })).toHaveCount(1);
 
-    const dayCard = page.getByTestId(`day-card-${TODAY}`);
-    await dayCard.getByRole('button', { name: /Add a meal on/ }).click();
+    await expect(page.getByTestId('day-detail').getByRole('heading', { level: 2 })).toContainText(
+      'Today'
+    );
+  });
+
+  test('schedules a meal that reaches the database in the documented shape', async ({
+    authedPage: page,
+  }) => {
+    // Unique per run: specs share one seeded account and run in parallel. A
+    // week nothing else plans, so the evening it is put on is free.
+    const recipeName = `E2E Dinner ${Date.now()}`;
+    await nextWeeks(page, 6);
+    const wednesday = shiftDayKey(MONDAY, 6 * 7 + 2);
+
+    await page
+      .getByRole('button', { name: `Add dinner on Wednesday ${Number(wednesday.slice(-2))}` })
+      .click();
 
     const modal = page.locator('.modal.show');
     await expect(modal).toBeVisible();
@@ -160,20 +202,21 @@ test.describe('meal plan', () => {
     await modal.getByRole('button', { name: 'Add to plan' }).click();
     await expect(modal).not.toBeVisible();
 
-    await expect(dayCard.getByText(recipeName)).toBeVisible();
+    await expect(plateFor(page, recipeName)).toHaveAccessibleName(
+      `Wednesday dinner: ${recipeName}`
+    );
 
     // On screen is not proof: a write that violates a security rule renders
     // locally just the same. Read it back from outside the browser.
     const stored = await storedEntry(recipeName);
     expect(stored).toMatchObject({
-      date: TODAY,
+      date: wednesday,
       mealType: 'dinner',
       recipeName,
       servings: 2,
       status: 'planned',
       source: 'manual',
     });
-    expect(stored.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(stored.createdAt).toBeTruthy();
   });
 
@@ -199,9 +242,7 @@ test.describe('meal plan', () => {
     });
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
-    await expect(meal).toBeVisible();
-
+    const meal = await openMeal(page, recipeName);
     await meal.getByRole('button', { name: `Mark ${recipeName} cooked` }).click();
 
     await expect
@@ -231,18 +272,23 @@ test.describe('meal plan', () => {
 
     await stubPlanner(page, recipeNames);
 
-    for (let i = 0; i < weeksAhead; i += 1) {
-      await page.getByRole('button', { name: 'Next week' }).click();
-    }
+    await nextWeeks(page, weeksAhead);
 
     await planWeek(page);
 
-    await expect(page.getByText(recipeNames[0])).toBeVisible();
-    await expect(page.getByText(recipeNames[1])).toBeVisible();
+    await expect(plateFor(page, recipeNames[0])).toBeVisible();
+    await expect(plateFor(page, recipeNames[1])).toBeVisible();
 
     const stored = await storedEntry(recipeNames[0]);
     expect(stored).toMatchObject({ status: 'planned', source: 'ai', servings: 2 });
     expect(stored.planId).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+
+    // The new meals are on the board to be judged, with one tap to keep them.
+    const fresh = page.getByTestId('new-plan');
+    await expect(fresh).toContainText('2 new meals on the board');
+    await fresh.getByRole('button', { name: 'Keep them' }).click();
+    await expect(fresh).toHaveCount(0);
+    await expect(plateFor(page, recipeNames[0])).toBeVisible();
 
     // 7.3 — the batch cooking tip the planner returned is shown to the cook.
     await expect(page.getByText('Roast both trays together')).toBeVisible();
@@ -251,65 +297,46 @@ test.describe('meal plan', () => {
   test('moves a meal to another day', async ({ authedPage: page }) => {
     const recipeName = `E2E Movable ${Date.now()}`;
 
-    // Seeded on the *first* day the board is showing, not on today.
-    //
-    // This used to seed on TODAY and move to TODAY + 1, which has no day card
-    // to move to when today is the Sunday the week ends on — so the test called
-    // test.skip and quietly sat out one day in seven. A run that goes green
-    // without exercising the thing it names is worse than a red one.
-    //
-    // Reading the days off the board rather than computing them keeps that
-    // fixed without pinning a clock: whatever week is on screen, the first
-    // card always has a next one, and the assertion is the same every day.
-    const dayKeys = await boardDayKeys(page);
-    expect(dayKeys).toHaveLength(7);
-    const [from, to] = dayKeys;
+    // Seeded on the *first* day of the week, not on today: seeding on today and
+    // moving to tomorrow has nowhere to go on a Sunday, and a test that skips
+    // itself one day in seven reads exactly like one that passes.
+    const from = MONDAY;
+    const to = shiftDayKey(MONDAY, 1);
 
     await seedMealPlanEntry({ date: from, recipeName });
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
-    await expect(meal).toBeVisible();
-
-    // Moving lives in the meal's preview, which opens from the tile.
-    await meal.getByRole('button', { name: `Open ${recipeName}` }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('combobox', { name: `Move ${recipeName} to another day` })
-      .selectOption(to);
+    const sheet = await changeMeal(page, recipeName);
+    await sheet.getByRole('button', { name: /^Tuesday lunch/ }).click();
 
     await expect
-      .poll(async () => (await mealPlanEntry(recipeName))?.date, { timeout: 10_000 })
-      .toBe(to);
+      .poll(
+        async () => {
+          const entry = await mealPlanEntry(recipeName);
+          return `${entry?.date} ${entry?.mealType}`;
+        },
+        { timeout: 10_000 }
+      )
+      .toBe(`${to} lunch`);
 
-    // And it is on the day it was moved to, not just stored against it.
-    await expect(
-      page
-        .getByTestId(`day-card-${to}`)
-        .locator('[data-testid^="meal-entry-"]', { hasText: recipeName })
-    ).toBeVisible();
+    // And its plate is on the day it was moved to, not just stored against it.
+    await expect(plateFor(page, recipeName)).toHaveAccessibleName(`Tuesday lunch: ${recipeName}`);
   });
+
   test('amends a meal already on the board, without moving or renaming it away', async ({
     authedPage: page,
   }) => {
     const recipeName = `E2E Amendable ${Date.now()}`;
-    const [day] = await boardDayKeys(page);
-    await seedMealPlanEntry({ date: day, recipeName, servings: 2, mealType: 'dinner' });
+    await seedMealPlanEntry({ date: MONDAY, recipeName, servings: 2, mealType: 'dinner' });
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
-    await expect(meal).toBeVisible();
+    const sheet = await changeMeal(page, recipeName);
     const before = await mealPlanEntry(recipeName);
-
-    await meal.getByRole('button', { name: `Open ${recipeName}` }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: `Edit ${recipeName}` })
-      .click();
-    await page.getByLabel('Servings').fill('4');
-    await page.getByLabel('Sitting').selectOption('lunch');
-    await page.getByLabel('Notes').fill('Double the sauce');
-    await page.getByRole('button', { name: /^Save$/ }).click();
+    await sheet.getByRole('button', { name: 'more servings' }).click();
+    await sheet.getByRole('button', { name: 'more servings' }).click();
+    await sheet.getByLabel('Note').fill('Double the sauce');
+    await sheet.getByRole('button', { name: /^Save$/ }).click();
+    await expect(sheet).toHaveCount(0);
 
     await expect
       .poll(async () => (await mealPlanEntry(recipeName))?.servings, { timeout: 10_000 })
@@ -320,22 +347,20 @@ test.describe('meal plan', () => {
       id: before.id,
       recipeName,
       servings: 4,
-      mealType: 'lunch',
       notes: 'Double the sauce',
-      // The day is the card's own picker's job, and the dialog must not have
-      // quietly taken it along.
-      date: day,
+      // Moving is a button of its own; saving must not have quietly taken the
+      // day or the meal along.
+      mealType: 'dinner',
+      date: MONDAY,
     });
     // Pinned by the rules — an update that re-stamps it is refused outright,
     // so a green here also proves the write actually landed.
     expect(after.createdAt).toEqual(before.createdAt);
 
-    // Still on the same card, now reading as it was amended.
-    await expect(
-      page.getByTestId(`day-card-${day}`).locator('[data-testid^="meal-entry-"]', {
-        hasText: recipeName,
-      })
-    ).toBeVisible();
+    // Still the same plate, now reading as it was amended.
+    const meal = await openMeal(page, recipeName);
+    await expect(meal.getByText('Double the sauce')).toBeVisible();
+    await expect(meal.getByText(/^Dinner for 4/)).toBeVisible();
   });
 
   test('regenerates a week it has already planned', async ({ authedPage: page }, testInfo) => {
@@ -347,13 +372,11 @@ test.describe('meal plan', () => {
     const first = [`E2E First Plan ${stamp}`];
     const second = [`E2E Second Plan ${stamp}`];
 
-    for (let i = 0; i < weeksAhead; i += 1) {
-      await page.getByRole('button', { name: 'Next week' }).click();
-    }
+    await nextWeeks(page, weeksAhead);
 
     await stubPlanner(page, first);
     await planWeek(page);
-    await expect(page.getByText(first[0])).toBeVisible();
+    await expect(plateFor(page, first[0])).toBeVisible();
 
     const stored = await storedEntry(first[0]);
     const weekStart = stored.planId;
@@ -362,14 +385,12 @@ test.describe('meal plan', () => {
     const created = (await storedWeek(weekStart)).createdAt;
     expect(created).toBeTruthy();
 
-    // The button says "Plan again" once the week document exists.
-    await expect(page.getByRole('button', { name: /Plan again/ })).toBeVisible();
-
+    // "Try others" is right there while the first plan is being judged.
     await stubPlanner(page, second);
-    await planWeek(page, /Plan again/);
+    await planWeek(page, 'Try others');
 
-    await expect(page.getByText(second[0])).toBeVisible();
-    await expect(page.getByText(first[0])).toHaveCount(0);
+    await expect(plateFor(page, second[0])).toBeVisible();
+    await expect(plateFor(page, first[0])).toHaveCount(0);
 
     // Read it back from outside the browser: the second write went through the
     // rules, and the week kept the creation date it started with.
@@ -401,9 +422,7 @@ test.describe('meal plan', () => {
     });
 
     await page.reload({ waitUntil: 'domcontentloaded' });
-    const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
-    await expect(meal).toBeVisible();
-
+    const meal = await openMeal(page, recipeName);
     await meal.getByRole('button', { name: `Mark ${recipeName} cooked` }).click();
 
     await expect
@@ -412,7 +431,7 @@ test.describe('meal plan', () => {
 
     // Once cooked, there is no second button to press — and the quantity stays
     // where the first click left it rather than sliding to 1.
-    await expect(meal.getByText('Cooked')).toBeVisible();
+    await expect(meal.locator('.week-meal__done')).toHaveText('Cooked');
     await expect(meal.getByRole('button', { name: `Mark ${recipeName} cooked` })).toHaveCount(0);
 
     await page.waitForTimeout(1000);
@@ -425,38 +444,36 @@ test.describe('meal plan', () => {
     await seedMealPlanEntry({ date: TODAY, recipeName });
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
+    const meal = await openMeal(page, recipeName);
     await meal.getByRole('button', { name: `Mark ${recipeName} cooked` }).click();
-    await expect(meal.getByText('Cooked')).toBeVisible();
+    await expect(meal.locator('.week-meal__done')).toHaveText('Cooked');
 
-    // Ticking off the wrong meal used to leave a card with no way off the board.
-    await meal.getByRole('button', { name: `Open ${recipeName}` }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: `Remove ${recipeName}` })
-      .click();
+    // Ticking off the wrong meal must not leave a plate with no way off the board.
+    const sheet = await changeMeal(page, recipeName);
+    await sheet.getByRole('button', { name: `Remove ${recipeName}` }).click();
 
     await expect
       .poll(async () => Boolean(await mealPlanEntry(recipeName)), { timeout: 10_000 })
       .toBe(false);
   });
 
-  test('removes a meal straight from its tile, with undo', async ({ authedPage: page }) => {
+  test('removes a meal, with undo', async ({ authedPage: page }) => {
     const recipeName = `E2E Unwanted ${Date.now()}`;
 
     await seedMealPlanEntry({ date: TODAY, recipeName });
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    const meal = page.locator('[data-testid^="meal-entry-"]').filter({ hasText: recipeName });
-    await meal.getByRole('button', { name: `Remove ${recipeName} from the plan` }).click();
+    const sheet = await changeMeal(page, recipeName);
+    await sheet.getByRole('button', { name: `Remove ${recipeName}` }).click();
 
-    await expect(meal).toHaveCount(0);
+    const plate = plateFor(page, recipeName);
+    await expect(plate).toHaveCount(0);
     await expect
       .poll(async () => Boolean(await mealPlanEntry(recipeName)), { timeout: 10_000 })
       .toBe(false);
 
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(meal).toHaveCount(1);
+    await expect(plate).toHaveCount(1);
     await expect
       .poll(async () => Boolean(await mealPlanEntry(recipeName)), { timeout: 10_000 })
       .toBe(true);

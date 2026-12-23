@@ -110,7 +110,7 @@ test.describe('hellofresh import', () => {
     const name = `E2E Link Recipe ${Date.now()}`;
     await stubImport(page, URL_ROUTE, draftFor(name));
 
-    await page.getByRole('tab', { name: /link/i }).click();
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
     await page.getByLabel(/hellofresh recipe link/i).fill(RECIPE_URL);
     await page.getByRole('button', { name: 'Import', exact: true }).click();
 
@@ -162,7 +162,7 @@ test.describe('hellofresh import', () => {
     const correctedName = `${aiName} Corrected`;
     await stubImport(page, URL_ROUTE, draftFor(aiName));
 
-    await page.getByRole('tab', { name: /link/i }).click();
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
     await page.getByLabel(/hellofresh recipe link/i).fill(RECIPE_URL);
     await page.getByRole('button', { name: 'Import', exact: true }).click();
 
@@ -214,7 +214,7 @@ test.describe('hellofresh import', () => {
   test('falls back to entering a recipe by hand', async ({ authedPage: page }) => {
     const name = `E2E Manual Recipe ${Date.now()}`;
 
-    await page.getByRole('tab', { name: /by hand/i }).click();
+    await page.getByRole('button', { name: 'By hand', exact: true }).click();
     await page.getByRole('button', { name: /start a blank recipe/i }).click();
 
     await expect(page.getByText(/check this over before saving/i)).toBeVisible();
@@ -228,7 +228,7 @@ test.describe('hellofresh import', () => {
   });
 
   test('refuses to save a recipe the security rules would reject', async ({ authedPage: page }) => {
-    await page.getByRole('tab', { name: /by hand/i }).click();
+    await page.getByRole('button', { name: 'By hand', exact: true }).click();
     await page.getByRole('button', { name: /start a blank recipe/i }).click();
     await page.getByRole('button', { name: /save recipe/i }).click();
 
@@ -261,7 +261,7 @@ test.describe('hellofresh deliveries', () => {
     ];
     await stubImport(page, URL_ROUTE, draft);
 
-    await page.getByRole('tab', { name: /link/i }).click();
+    await page.getByRole('button', { name: 'Link', exact: true }).click();
     await page.getByLabel(/hellofresh recipe link/i).fill(RECIPE_URL);
     await page.getByRole('button', { name: 'Import', exact: true }).click();
     await page.getByRole('button', { name: /save recipe/i }).click();
@@ -328,11 +328,10 @@ test.describe('hellofresh deliveries', () => {
     // plan page and confirm the delivered meal is actually on the user's week
     // — this is what fails if phase 5 writes a collection phase 7 never reads.
     await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Meal Plan' })).toBeVisible();
-
-    const dayCard = page.getByTestId(`day-card-${TODAY}`);
-    await expect(dayCard).toBeVisible();
-    await expect(dayCard.getByText(recipeName)).toBeVisible();
+    await expect(page.locator(`[data-testid="meal-entry-${meal.id}"]`)).toHaveAttribute(
+      'aria-label',
+      new RegExp(`dinner: ${recipeName}`)
+    );
   });
 
   test('corrects a delivery already in the history', async ({ authedPage: page }) => {

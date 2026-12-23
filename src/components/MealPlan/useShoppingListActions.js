@@ -31,7 +31,7 @@ import { useToast } from '../Common';
  */
 export const useShoppingListActions = ({ setDerivedBought } = {}) => {
   const { addItem, updateItem, setBought, removeItem, clearBought } = useShoppingList();
-  const { showError, showInfo } = useToast();
+  const { addToast, showError, showInfo } = useToast();
   const [busyItemId, setBusyItemId] = useState(null);
 
   const onAddItem = useCallback(
@@ -59,10 +59,18 @@ export const useShoppingListActions = ({ setDerivedBought } = {}) => {
       setBusyItemId(item.id);
       const result = await removeItem(item.id);
       setBusyItemId(null);
-      if (result.success) showInfo(`${item.name} taken off your shopping list.`);
-      else showError(result.error || 'Could not remove that from your shopping list.');
+      if (!result.success) {
+        showError(result.error || 'Could not remove that from your shopping list.');
+        return;
+      }
+      addToast({
+        variant: 'success',
+        topic: 'shopping',
+        message: `${item.name} taken off your shopping list.`,
+        action: { label: 'Undo', onClick: () => addItem(item) },
+      });
     },
-    [removeItem, showError, showInfo]
+    [addItem, addToast, removeItem, showError]
   );
 
   const onEditItem = useCallback(
@@ -81,7 +89,10 @@ export const useShoppingListActions = ({ setDerivedBought } = {}) => {
   const onClearBought = useCallback(async () => {
     const result = await clearBought();
     if (!result.success) showError(result.error || 'Could not clear what you have bought.');
-    else if (result.cleared) showInfo(`Cleared ${result.cleared} item(s) off your shopping list.`);
+    else if (result.cleared)
+      showInfo(
+        `Cleared ${result.cleared === 1 ? 'one thing' : `${result.cleared} things`} off your shopping list.`
+      );
   }, [clearBought, showError, showInfo]);
 
   const onToggleDerived = useCallback(

@@ -88,7 +88,7 @@ it('shows what each step needs, and what comes next', () => {
   const needs = screen.getByRole('complementary', { name: 'For this step' });
   expect(within(needs).getByText('10 oz')).toBeInTheDocument();
   expect(within(needs).getByText(/ground beef/)).toBeInTheDocument();
-  expect(within(screen.getByLabelText('Up next')).getByText(/Step 2/)).toBeInTheDocument();
+  expect(within(screen.getByLabelText('Up next')).getByText(/step 2/i)).toBeInTheDocument();
 
   // The last step has nothing after it.
   fireEvent.click(screen.getByRole('button', { name: 'Step 2' }));
@@ -117,7 +117,7 @@ it('puts prep on the same card as the wait it fits into', () => {
   expect(within(during).getByText('Cut the potatoes into wedges.')).toBeInTheDocument();
   expect(within(during).getByText('Chop the parsley.')).toBeInTheDocument();
   expect(within(during).getByText('¼ cup')).toBeInTheDocument();
-  expect(within(screen.getByLabelText('Up next')).getByText(/Step 4/)).toBeInTheDocument();
+  expect(within(screen.getByLabelText('Up next')).getByText(/step 4/i)).toBeInTheDocument();
 });
 
 describe('keeping the screen on the recipe', () => {

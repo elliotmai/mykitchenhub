@@ -30,14 +30,14 @@ const fillNewRecipe = async (user, { name = 'Sheet Pan Salmon' } = {}) => {
   await user.type(screen.getByLabelText('Step 1'), 'Roast for 15 minutes.');
 };
 
-const submit = (user) => user.click(screen.getByRole('button', { name: 'Add Recipe' }));
+const submit = (user) => user.click(screen.getByRole('button', { name: 'Add recipe' }));
 
 describe('AddRecipeModal — adding', () => {
   it('titles itself for adding', () => {
     setup();
 
     // react-bootstrap's Modal.Title is a styled div, not a heading element.
-    expect(screen.getByText('Add Recipe', { selector: '.modal-title' })).toBeInTheDocument();
+    expect(screen.getByText('Add recipe', { selector: '.modal-title' })).toBeInTheDocument();
   });
 
   it('saves the recipe a cook typed', async () => {
@@ -209,7 +209,7 @@ describe('AddRecipeModal — editing', () => {
   it('titles itself for editing and pre-fills the recipe', () => {
     setup({ editRecipe: existing });
 
-    expect(screen.getByText('Edit Recipe', { selector: '.modal-title' })).toBeInTheDocument();
+    expect(screen.getByText('Edit recipe', { selector: '.modal-title' })).toBeInTheDocument();
     expect(screen.getByPlaceholderText(/Sheet Pan Salmon/)).toHaveValue('Sheet Pan Salmon');
     expect(screen.getByLabelText('Ingredient 1 name')).toHaveValue('salmon');
     expect(screen.getByLabelText('Step 1')).toHaveValue('Roast for 15 minutes.');

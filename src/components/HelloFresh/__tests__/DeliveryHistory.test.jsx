@@ -30,14 +30,14 @@ describe('toDate', () => {
 it('invites a first delivery when there is no history', () => {
   setup({ deliveries: [] });
 
-  expect(screen.getByRole('heading', { name: /no deliveries yet/i })).toBeInTheDocument();
-  expect(screen.getByText(/when your next box turns up/i)).toBeInTheDocument();
+  expect(screen.getByText(/no deliveries yet/i)).toBeInTheDocument();
+  expect(screen.getByText(/when a box turns up/i)).toBeInTheDocument();
 });
 
 it('shows a loader rather than "no deliveries" while history is being fetched', () => {
   setup({ deliveries: [], loading: true });
 
-  expect(screen.queryByRole('heading', { name: /no deliveries yet/i })).not.toBeInTheDocument();
+  expect(screen.queryByText(/no deliveries yet/i)).not.toBeInTheDocument();
   expect(screen.getByLabelText(/loading content/i)).toBeInTheDocument();
 });
 
@@ -54,7 +54,7 @@ it('summarizes each box: when, how many meals, how much went in', () => {
   });
 
   expect(screen.getByText(/3 meals/i)).toBeInTheDocument();
-  expect(screen.getByText(/12 ingredients added/i)).toBeInTheDocument();
+  expect(screen.getByText(/12 ingredients put away/i)).toBeInTheDocument();
   expect(screen.getByText(/Aug 14, 2026/)).toBeInTheDocument();
 });
 
@@ -68,14 +68,14 @@ it('names the meals that came in the box', () => {
 it('gets the singular right for a one-meal box', () => {
   setup({ deliveries: [makeDelivery({ mealCount: 1, itemsAdded: 1 })] });
 
-  expect(screen.getByText(/1 meal$/i)).toBeInTheDocument();
-  expect(screen.getByText(/1 ingredient added/i)).toBeInTheDocument();
+  expect(screen.getByText(/One meal/)).toBeInTheDocument();
+  expect(screen.getByText(/1 ingredient put away/i)).toBeInTheDocument();
 });
 
 it('shows the delivery status', () => {
   setup({ deliveries: [makeDelivery({ status: 'cooked' })] });
 
-  expect(screen.getByText('cooked')).toBeInTheDocument();
+  expect(screen.getByText('Cooked')).toBeInTheDocument();
 });
 
 it('shows any note left on the box', () => {

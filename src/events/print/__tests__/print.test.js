@@ -27,6 +27,9 @@ describe('containsOf', () => {
     [['Cream cheese', 'Bacon', 'Shrimp'], 'dairy, shellfish, pork'],
     [['Ladyfingers', 'Mascarpone', 'Rum'], 'dairy, egg, gluten, alcohol'],
     [['Carrots', 'Salt'], ''],
+    [['2 tbsp kirsch (or cherry juice as a substitute)'], 'alcohol'],
+    [['Dry sherry', 'Red Wine'], 'alcohol'],
+    [['Red wine vinegar', 'Vanilla extract', 'Ginger ale', 'Alcohol-free wine'], ''],
   ])('%j', (list, expected) => {
     expect(containsOf(recipe(...list))).toBe(expected);
   });

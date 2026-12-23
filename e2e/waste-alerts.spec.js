@@ -21,6 +21,8 @@ const toDayKey = (date) => {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
 
+const TODAY_NAME = new Date().toLocaleDateString('en-US', { weekday: 'long' });
+
 /** Adds an inventory item straight to the database, ready to be rescued. */
 const seedItem = async (
   name,
@@ -56,32 +58,16 @@ const expectStored = async (name, predicate, message) => {
 test.describe('waste alerts', () => {
   test.beforeEach(async ({ authedPage }) => {
     await authedPage.goto('/waste-alerts', { waitUntil: 'domcontentloaded' });
-    await expect(authedPage.getByRole('heading', { name: 'Waste Alerts' })).toBeVisible();
+    await expect(authedPage.getByRole('heading', { name: 'Use it up' })).toBeVisible();
   });
 
-  test('is reachable from the sidebar', async ({ authedPage: page }) => {
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
-
-    // Wait for the app shell before reaching for its navigation.
-    await expect(page.locator('.app-footer__version')).toBeVisible();
-
-    // The sidebar is there from the lg breakpoint up; below it, the page
-    // lives in the avatar menu beside the bottom tab bar.
-    if ((page.viewportSize()?.width ?? 0) >= 992) {
-      await page
-        .getByRole('navigation', { name: 'Main navigation' })
-        .getByRole('link', { name: 'Waste Alerts' })
-        .click();
-    } else {
-      await page.getByRole('button', { name: 'Menu' }).click();
-      await page
-        .locator('.app-navbar__dropdown')
-        .getByRole('link', { name: 'Waste Alerts' })
-        .click();
-    }
+  test('is reachable from the food page', async ({ authedPage: page }) => {
+    await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
+    await page.locator('.app-bleed, main').locator('a[href="/waste-alerts"]').first().click();
 
     await expect(page).toHaveURL(/\/waste-alerts/);
-    await expect(page.locator('.app-footer__version')).toBeVisible();
+    await page.getByRole('link', { name: 'Food at home' }).filter({ visible: true }).last().click();
+    await expect(page).toHaveURL(/\/inventory/);
   });
 
   test('lists the seeded at-risk food and leaves the rest out', async ({ authedPage: page }) => {
@@ -95,19 +81,19 @@ test.describe('waste alerts', () => {
     );
   });
 
-  test('counts each urgency band', async ({ authedPage: page }) => {
-    await expect(page.getByTestId('summary-expired')).toContainText(/[1-9]/);
-    await expect(page.getByTestId('summary-critical')).toContainText(/[1-9]/);
-  });
-
-  test('color-codes the at-risk rows', async ({ authedPage: page }) => {
-    await expect(page.locator('.expiration-critical').first()).toBeVisible();
+  test('says how late each one is, the most urgent first', async ({ authedPage: page }) => {
+    const rows = page.getByTestId('expiring-item');
+    await expect(rows.filter({ hasText: 'Old Yogurt' }).locator('.is-soon')).toHaveText(
+      /past|ago|yesterday/i
+    );
+    const names = await rows.locator('b').allInnerTexts();
+    expect(names.indexOf('Old Yogurt')).toBeLessThan(names.indexOf('Fresh Salmon'));
   });
 
   test('offers to freeze what the freezer would save', async ({ authedPage: page }) => {
-    const panel = page.getByTestId('freezer-suggestions');
-    await expect(panel).toBeVisible();
-    await expect(panel.getByText(/if you freeze it/).first()).toBeVisible();
+    const salmon = page.getByTestId('expiring-item').filter({ hasText: 'Fresh Salmon' });
+    await expect(salmon.getByText(/^Freezing it buys about/)).toBeVisible();
+    await expect(salmon.getByRole('button', { name: 'Freeze' })).toBeVisible();
   });
 });
 
@@ -120,13 +106,14 @@ test.describe('freezer actions', () => {
     await seedItem(itemName, { daysUntilExpiry: 1 });
 
     await page.goto('/waste-alerts', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Waste Alerts' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Use it up' })).toBeVisible();
 
-    const card = page.getByTestId('freezer-suggestion').filter({ hasText: itemName });
+    const card = page.getByTestId('expiring-item').filter({ hasText: itemName });
     await expect(card).toHaveCount(1);
 
     const before = await inventoryItem(itemName);
-    await card.getByRole('button', { name: 'Freeze All' }).click();
+    await card.getByRole('button', { name: 'Freeze' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Freeze all of it' }).click();
 
     // Read it back from Firestore — a write that violates a rule still renders.
     await expectStored(
@@ -146,11 +133,12 @@ test.describe('freezer actions', () => {
     await seedItem(itemName, { daysUntilExpiry: 1, quantity: 4 });
 
     await page.goto('/waste-alerts', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Waste Alerts' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Use it up' })).toBeVisible();
 
-    const card = page.getByTestId('freezer-suggestion').filter({ hasText: itemName });
+    const card = page.getByTestId('expiring-item').filter({ hasText: itemName });
     await expect(card).toHaveCount(1);
-    await card.getByRole('button', { name: 'Freeze Half' }).click();
+    await card.getByRole('button', { name: 'Freeze' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Freeze half' }).click();
 
     await expect
       .poll(
@@ -170,7 +158,7 @@ test.describe('freezer actions', () => {
 // ---------------------------------------------------------------------------
 // The Phase 6 → Phase 7 seam
 //
-// "Add to Meal Plan" is the one place waste prevention writes a collection it
+// "Put on a day" is the one place waste prevention writes a collection it
 // does not own. Nothing proved the document it writes is admitted by the
 // mealPlanEntries rules *and* rendered by the meal plan page — and Firestore
 // is still in test mode, so a write that violates a rule succeeds today and
@@ -203,14 +191,16 @@ test.describe('add to meal plan', () => {
 
   test('schedules the meal, and the meal plan page shows it', async ({ authedPage: page }) => {
     await page.goto('/waste-alerts', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Waste Alerts' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Use it up' })).toBeVisible();
 
     const suggestion = page.getByTestId('recipe-suggestion').filter({ hasText: recipeName });
     await expect(suggestion).toHaveCount(1);
-    await suggestion.getByRole('button', { name: 'Add to Meal Plan' }).click();
-
-    // The button's own confirmation is local state and proves nothing.
-    await expect(suggestion.getByRole('button', { name: 'On the plan' })).toBeVisible();
+    await suggestion.getByRole('button', { name: 'Put on a day' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: new RegExp(`^${TODAY_NAME} dinner`) })
+      .click();
+    await expect(page.getByText(`${recipeName} is dinner on ${TODAY_NAME}.`)).toBeVisible();
 
     // What actually reached Firestore, through the real security rules.
     await expect
@@ -229,11 +219,9 @@ test.describe('add to meal plan', () => {
 
     // And now the half that Firestore cannot tell us: does Phase 7 render it?
     await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Meal Plan' })).toBeVisible();
-
-    const today = page.getByTestId(`day-card-${toDayKey(new Date())}`);
-    await expect(today).toBeVisible();
-    await expect(today.getByText(recipeName)).toBeVisible();
+    await expect(page.getByTestId(`meal-entry-${stored.id}`)).toHaveAccessibleName(
+      `${TODAY_NAME} dinner: ${recipeName}`
+    );
   });
 });
 
@@ -242,7 +230,10 @@ test.describe('waste alert settings', () => {
     authedPage: page,
   }) => {
     await page.goto('/settings', { waitUntil: 'domcontentloaded' });
-    await page.getByRole('button', { name: /Waste Alerts/ }).click();
+    await page
+      .getByRole('link', { name: /Use-it-up alerts/ })
+      .or(page.getByRole('button', { name: /Use-it-up alerts/ }))
+      .click();
 
     const panel = page.getByTestId('sms-alert-settings');
     await expect(panel).toBeVisible();
@@ -251,9 +242,9 @@ test.describe('waste alert settings', () => {
 
     await panel.getByLabel(/Text me when food is about to go off/).check();
     await panel.getByLabel('Mobile number').fill('5551234567');
-    await panel.getByRole('button', { name: /Save Alert Preferences/ }).click();
+    await panel.getByRole('button', { name: 'Save alerts' }).click();
 
-    await expect(panel.getByText('Alert preferences saved.')).toBeVisible();
+    await expect(panel.getByText('Saved.')).toBeVisible();
 
     await expect
       .poll(

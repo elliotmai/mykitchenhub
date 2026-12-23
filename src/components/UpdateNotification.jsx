@@ -221,7 +221,7 @@ const UpdateNotification = ({
               {updating
                 ? (UPDATE_STAGES[stage] ?? 'Starting…')
                 : stalled
-                  ? 'That last update didn’t apply — you’re still on the old version. This will clear everything and reinstall.'
+                  ? 'That last update didn’t apply. You’re still on the old version. This will clear everything and reinstall.'
                   : 'A new version of MyKitchenHub is available!'}
             </p>
 

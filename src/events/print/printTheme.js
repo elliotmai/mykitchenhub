@@ -20,7 +20,7 @@ export const DISPLAY_FONTS = {
 export const BODY_FONTS = {
   condensed: "'Barlow Semi Condensed', Arial, sans-serif",
   serif: "'Bodoni Moda', Georgia, serif",
-  sans: "'Figtree Variable', Arial, sans-serif",
+  sans: "'Hanken Grotesk Variable', Arial, sans-serif",
 };
 
 /** frame: a double border. jersey: a numbered sports jersey. */

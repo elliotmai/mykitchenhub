@@ -6,74 +6,81 @@
 /* --------------------------------------------------------------------------
    CSS Variables / Design Tokens
    -------------------------------------------------------------------------- */
-/* Direction (2026-12): "kitchen garden". One dominant herb green for
-   everything you act on, saffron for the one thing that is today, tomato for
-   what has gone off. Paper and ink are neutral, so food photos and the
-   freshness colors carry the warmth. Every text pairing below is >= 4.5:1. */
+/* Direction (2026-12, second pass): one deep kitchen green for everything you
+   act on, celery for what is chosen or today, tomato for what has gone off.
+   Every gray is a tint of the same green. No gold or saffron anywhere. Every
+   text pairing below is >= 4.5:1. */
 :root {
-  /* Primary: bay leaf green. White text on it is 7.6:1. */
+  /* Primary green. White text on it is 7.6:1. */
   --mkh-primary: #2f5d46;
-  --mkh-primary-hover: #264d3a;
-  --mkh-primary-active: #1e3f2f;
-  --mkh-primary-soft: #e4eee7;
-  --mkh-primary-ring: rgb(47 93 70 / 0.28);
+  --mkh-primary-hover: #3c7359;
+  --mkh-primary-active: #1f4633;
+  --mkh-primary-soft: #e6efe4;
+  --mkh-primary-ring: rgb(47 93 70 / 0.3);
+
+  /* The dark greens: the top bar, the week board, the event header. */
+  --mkh-deep: #17382a;
+  --mkh-deeper: #0f2a1f;
+  --mkh-on-deep: #ffffff;
+  --mkh-on-deep-soft: #d0dfd3;
 
   /* Secondary: a quiet surface button, not a second color. */
-  --mkh-secondary: #eceae4;
-  --mkh-secondary-hover: #e2dfd7;
-  --mkh-secondary-active: #d7d3c9;
+  --mkh-secondary: #e6efe4;
+  --mkh-secondary-hover: #d9e6d7;
+  --mkh-secondary-active: #cbdccb;
 
-  /* Accent: saffron. Only for "today" and the one thing to look at. */
-  --mkh-accent: #e3a43a;
-  --mkh-accent-hover: #d6962b;
-  --mkh-accent-active: #c4861f;
-  --mkh-accent-soft: #fbefd5;
+  /* Accent: celery. "Chosen", "today", and leftovers. Always with dark ink. */
+  --mkh-accent: #cfe58a;
+  --mkh-accent-hover: #c1da75;
+  --mkh-accent-active: #b2cd62;
+  --mkh-accent-soft: #eef5d6;
 
   /* Grounds */
-  --mkh-bg-primary: #f5f4ef;
+  --mkh-bg-primary: #f7f9f4;
   --mkh-bg-card: #ffffff;
-  --mkh-bg-hover: #efede7;
-  --mkh-bg-sunken: #ecebe5;
+  --mkh-bg-hover: #edf3ea;
+  --mkh-bg-sunken: #e6efe4;
+  --mkh-wall: #cfe0cf;
 
-  /* Ink. Secondary text was #7f8c8d (3.2:1); these are 6.1:1 and 4.7:1. */
+  /* Ink */
   --mkh-text-primary: #1c2420;
-  --mkh-text-secondary: #535c56;
-  --mkh-text-muted: #66706a;
+  --mkh-text-secondary: #4f5c54;
+  --mkh-text-muted: #5d6a62;
   --mkh-text-inverse: #ffffff;
 
   /* Alpha borders adapt to any surface */
-  --mkh-border: rgb(28 36 32 / 0.13);
-  --mkh-border-light: rgb(28 36 32 / 0.08);
-  --mkh-border-strong: rgb(28 36 32 / 0.22);
+  --mkh-border: rgb(20 50 36 / 0.15);
+  --mkh-border-light: rgb(20 50 36 / 0.1);
+  --mkh-border-strong: rgb(20 50 36 / 0.28);
 
   /* State colors: a strong text color plus a soft wash for each */
-  --mkh-danger: #fbe4df;
-  --mkh-danger-hover: #f6d2ca;
-  --mkh-danger-text: #b23a24;
-  --mkh-danger-solid: #b23a24;
+  --mkh-danger: #fbe3de;
+  --mkh-danger-hover: #f6d0c8;
+  --mkh-danger-text: #b02a18;
+  --mkh-danger-solid: #c0301c;
 
-  --mkh-warning: #fbefd5;
-  --mkh-warning-text: #85570a;
-  --mkh-warning-solid: #e3a43a;
+  --mkh-warning: #fbe7dc;
+  --mkh-warning-text: #97431a;
+  --mkh-warning-solid: #dd6b35;
 
-  --mkh-success: #e4eee7;
-  --mkh-success-text: #2a6a45;
-  --mkh-success-solid: #3f8a5f;
+  --mkh-success: #e8f3cf;
+  --mkh-success-text: #2c6e3f;
+  --mkh-success-solid: #2c6e3f;
 
-  --mkh-info: #e6eef3;
-  --mkh-info-text: #2c5872;
+  /* Frost: the freezer, and anything to do ahead */
+  --mkh-info: #d8ecf1;
+  --mkh-info-text: #154a59;
 
   /* Freshness: used as a strip and a chip, never a full-card flood */
-  --mkh-expiring-critical: #b23a24; /* expired / today */
-  --mkh-expiring-warning: #d08a1c; /* within 5 days */
-  --mkh-expiring-safe: #3f8a5f; /* fine */
+  --mkh-expiring-critical: #c0301c; /* expired / today */
+  --mkh-expiring-warning: #dd6b35; /* within 5 days */
+  --mkh-expiring-safe: #2c6e3f; /* fine */
 
   /* Typography */
   --mkh-font-family:
-    'Figtree Variable', 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --mkh-font-display:
-    'Bricolage Grotesque Variable', 'Bricolage Grotesque', 'Figtree Variable', -apple-system,
-    sans-serif;
+    'Hanken Grotesk Variable', 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, sans-serif;
+  --mkh-font-display: 'Young Serif', Georgia, 'Times New Roman', serif;
 
   --mkh-font-size-tiny: 0.8125rem; /* 13px */
   --mkh-font-size-small: 0.875rem; /* 14px */
@@ -87,10 +94,10 @@
   --mkh-font-weight-bold: 700;
 
   /* Heading sizes */
-  --mkh-h1-size: 2.25rem;
-  --mkh-h2-size: 1.75rem;
-  --mkh-h3-size: 1.5rem;
-  --mkh-h4-size: 1.25rem;
+  --mkh-h1-size: 1.875rem;
+  --mkh-h2-size: 1.5rem;
+  --mkh-h3-size: 1.3125rem;
+  --mkh-h4-size: 1.1875rem;
   --mkh-h5-size: 1.0625rem;
   --mkh-h6-size: 1rem;
 
@@ -102,18 +109,18 @@
   --mkh-spacing-xl: 2rem;
   --mkh-spacing-2xl: 3rem;
 
-  /* Radius: cards 14, controls 10, chips 8 */
+  /* Radius: sheets 22, cards 16, controls 12, chips 8 */
   --mkh-radius-sm: 0.5rem;
-  --mkh-radius-md: 0.625rem;
-  --mkh-radius-lg: 0.875rem;
-  --mkh-radius-xl: 1.125rem;
+  --mkh-radius-md: 0.75rem;
+  --mkh-radius-lg: 1rem;
+  --mkh-radius-xl: 1.375rem;
   --mkh-radius-full: 9999px;
 
   /* Layered shadows, low and close */
-  --mkh-shadow-sm: 0 1px 1px rgb(28 36 32 / 0.04), 0 1px 3px rgb(28 36 32 / 0.05);
-  --mkh-shadow-md: 0 1px 2px rgb(28 36 32 / 0.05), 0 4px 10px rgb(28 36 32 / 0.06);
-  --mkh-shadow-lg: 0 2px 4px rgb(28 36 32 / 0.05), 0 10px 24px rgb(28 36 32 / 0.09);
-  --mkh-shadow-xl: 0 4px 8px rgb(28 36 32 / 0.06), 0 24px 48px rgb(28 36 32 / 0.14);
+  --mkh-shadow-sm: 0 1px 1px rgb(20 50 36 / 0.04), 0 1px 3px rgb(20 50 36 / 0.05);
+  --mkh-shadow-md: 0 1px 2px rgb(20 50 36 / 0.05), 0 4px 10px rgb(20 50 36 / 0.06);
+  --mkh-shadow-lg: 0 2px 4px rgb(20 50 36 / 0.05), 0 10px 24px rgb(20 50 36 / 0.09);
+  --mkh-shadow-xl: 0 4px 8px rgb(20 50 36 / 0.06), 0 24px 48px rgb(20 50 36 / 0.14);
 
   /* Motion: strong ease-out, short */
   --mkh-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -179,11 +186,13 @@ body {
   font-family: var(--mkh-font-family);
   font-size: var(--mkh-font-size-base);
   font-weight: var(--mkh-font-weight-normal);
-  line-height: 1.6;
+  line-height: 1.5;
   color: var(--mkh-text-primary);
   background-color: var(--mkh-bg-primary);
   margin: 0;
   padding: 0;
+  /* Young Serif has one weight. A bold asked for on top of it would be faked. */
+  font-synthesis-weight: none;
 }
 
 /* --------------------------------------------------------------------------
@@ -202,9 +211,9 @@ h6,
 .h5,
 .h6 {
   font-family: var(--mkh-font-display);
-  font-weight: var(--mkh-font-weight-bold);
+  font-weight: 400;
   line-height: 1.15;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
   color: var(--mkh-text-primary);
   margin-bottom: var(--mkh-spacing-md);
   text-wrap: balance;
@@ -213,37 +222,31 @@ h6,
 h1,
 .h1 {
   font-size: var(--mkh-h1-size);
-  font-weight: var(--mkh-font-weight-bold);
 }
 
 h2,
 .h2 {
   font-size: var(--mkh-h2-size);
-  font-weight: var(--mkh-font-weight-semibold);
 }
 
 h3,
 .h3 {
   font-size: var(--mkh-h3-size);
-  font-weight: var(--mkh-font-weight-semibold);
 }
 
 h4,
 .h4 {
   font-size: var(--mkh-h4-size);
-  font-weight: var(--mkh-font-weight-semibold);
 }
 
 h5,
 .h5 {
   font-size: var(--mkh-h5-size);
-  font-weight: var(--mkh-font-weight-medium);
 }
 
 h6,
 .h6 {
   font-size: var(--mkh-h6-size);
-  font-weight: var(--mkh-font-weight-medium);
 }
 
 p {
@@ -393,8 +396,8 @@ a:hover {
 }
 
 .btn-danger:hover {
-  background-color: #9a3020;
-  border-color: #9a3020;
+  background-color: #9d2616;
+  border-color: #9d2616;
   color: var(--mkh-text-inverse);
 }
 
@@ -438,20 +441,20 @@ a:hover {
 .btn-outline-secondary.active,
 .btn-check:checked + .btn-outline-primary,
 .btn-check:checked + .btn-outline-secondary {
-  background-color: var(--mkh-primary-soft) !important;
+  background-color: var(--mkh-primary) !important;
   border-color: var(--mkh-primary) !important;
-  color: var(--mkh-primary-active) !important;
+  color: #fff !important;
 }
 
 .btn-outline-danger {
-  border: 1px solid rgb(178 58 36 / 0.35);
+  border: 1px solid rgb(192 48 28 / 0.35);
   color: var(--mkh-danger-text);
   background-color: var(--mkh-bg-card);
 }
 
 .btn-outline-danger:hover {
   background-color: var(--mkh-danger);
-  border-color: rgb(178 58 36 / 0.5);
+  border-color: rgb(192 48 28 / 0.5);
   color: var(--mkh-danger-text);
 }
 
@@ -563,13 +566,13 @@ a:hover {
 
 .alert-danger {
   background-color: var(--mkh-danger);
-  border-color: rgb(178 58 36 / 0.18);
+  border-color: rgb(192 48 28 / 0.18);
   color: var(--mkh-danger-text);
 }
 
 .alert-warning {
   background-color: var(--mkh-warning);
-  border-color: rgb(133 87 10 / 0.18);
+  border-color: rgb(151 67 26 / 0.18);
   color: var(--mkh-warning-text);
 }
 
@@ -589,12 +592,17 @@ a:hover {
 }
 
 .modal-header {
+  align-items: center;
   border-bottom: 1px solid var(--mkh-border-light);
-  padding: var(--mkh-spacing-lg);
+  padding: 12px var(--mkh-spacing-lg);
 }
 
 .modal-title {
-  font-weight: var(--mkh-font-weight-semibold);
+  margin: 0;
+  font-family: var(--mkh-font-display);
+  font-size: 1.375rem;
+  line-height: 1.2;
+  font-weight: 400;
 }
 
 .modal-body {
@@ -606,8 +614,12 @@ a:hover {
   padding: var(--mkh-spacing-md) var(--mkh-spacing-lg);
 }
 
+.modal-backdrop {
+  --bs-backdrop-bg: var(--mkh-deeper);
+}
+
 .modal-backdrop.show {
-  opacity: 0.5;
+  opacity: 0.56;
 }
 
 /* A scrollable modal whose body and footer sit inside a <form> (Add Item,
@@ -827,9 +839,9 @@ a:hover {
    -------------------------------------------------------------------------- */
 @media (max-width: 768px) {
   :root {
-    --mkh-h1-size: 2rem;
-    --mkh-h2-size: 1.75rem;
-    --mkh-h3-size: 1.375rem;
+    --mkh-h1-size: 1.75rem;
+    --mkh-h2-size: 1.4375rem;
+    --mkh-h3-size: 1.25rem;
     --mkh-h4-size: 1.125rem;
   }
 
@@ -901,6 +913,7 @@ a:hover {
 .list-group-item.active {
   background-color: var(--mkh-primary);
   border-color: var(--mkh-primary);
+  color: #fff;
 }
 
 .page-link {
@@ -915,7 +928,7 @@ table td {
 }
 
 ::selection {
-  background: rgb(227 164 58 / 0.35);
+  background: rgb(207 229 138 / 0.7);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -942,7 +955,7 @@ table td {
 
 .page-header h1,
 h1.h3 {
-  font-size: clamp(1.625rem, 3vw + 0.75rem, 2.125rem);
+  font-size: clamp(1.625rem, 2vw + 0.9rem, 1.875rem);
 }
 
 .page-header__actions {

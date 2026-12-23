@@ -1,0 +1,90 @@
+.sheet.offcanvas {
+  background: var(--mkh-bg-card);
+  color: var(--mkh-text-primary);
+}
+
+.sheet--side.offcanvas-end {
+  width: min(460px, 92vw);
+  border: 0;
+  border-radius: 20px 0 0 20px;
+}
+
+.sheet--bottom.offcanvas-bottom {
+  height: auto;
+  max-height: 88dvh;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+}
+
+.sheet__head {
+  align-items: flex-start;
+  padding: 18px 20px 6px;
+}
+
+.sheet__head .btn-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -8px -10px 0 auto;
+  padding: 0;
+}
+
+.sheet__title {
+  margin: 0;
+  font-size: 1.375rem;
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.sheet__lead {
+  margin: 4px 0 0;
+  color: var(--mkh-text-secondary);
+}
+
+.sheet__body {
+  padding: 8px 20px calc(24px + var(--safe-bottom, 0px));
+}
+
+.sheet__foot {
+  display: flex;
+  gap: 10px;
+  padding: 12px 20px calc(14px + var(--safe-bottom, 0px));
+  border-top: 1px solid var(--mkh-border);
+}
+
+.sheet__foot .btn {
+  flex: 1;
+  min-height: 48px;
+}
+
+.sheet h3,
+.sheet .sheet__label {
+  display: block;
+  margin: 18px 0 8px;
+  font-family: var(--mkh-font-family);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+/* A tag that can be taken off, in the forms. */
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-left: 14px;
+  border-radius: var(--mkh-radius-full);
+  background: var(--mkh-bg-hover);
+  color: var(--mkh-text-primary);
+  font-size: var(--mkh-font-size-small);
+  font-weight: 600;
+}
+
+.tag-chip button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+  color: var(--mkh-text-secondary);
+}

@@ -10,7 +10,7 @@
 import React from 'react';
 import './CoverPlaceholder.css';
 
-const TINTS = ['sage', 'saffron', 'tomato', 'sky'];
+const TINTS = ['sage', 'celery', 'tomato', 'sky'];
 
 /** The same name always lands on the same tint. */
 export const tintFor = (name = '') => {

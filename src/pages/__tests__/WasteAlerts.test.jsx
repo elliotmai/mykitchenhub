@@ -1,4 +1,4 @@
-// The waste alerts page end to end from the frontend's side: real hooks, real
+// The Use it up page end to end from the frontend's side: real hooks, real
 // components, mocked Firestore. This is the page a cook opens when the daily
 // alert tells them something needs eating.
 
@@ -80,12 +80,15 @@ const renderPage = async ({
   return view;
 };
 
-describe('WasteAlerts page', () => {
-  it('leads with how many things need attention', async () => {
+describe('Use it up page', () => {
+  it('is named, with the way back to the food', async () => {
     await renderPage();
 
-    expect(await screen.findByRole('heading', { name: /Waste Alerts/ })).toBeInTheDocument();
-    expect(screen.getByText('2 items to use, freeze or cook soon.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Use it up' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Food at home' })).toHaveAttribute(
+      'href',
+      '/inventory'
+    );
   });
 
   it('lists the at-risk food and leaves the rest of the kitchen out of it', async () => {
@@ -99,29 +102,47 @@ describe('WasteAlerts page', () => {
     expect(screen.queryByText('Rice')).not.toBeInTheDocument();
   });
 
-  it('counts each urgency band in the summary', async () => {
+  it('says how long each has, in words', async () => {
     await renderPage();
 
-    expect(screen.getByTestId('summary-expired')).toHaveTextContent('1');
-    expect(screen.getByTestId('summary-critical')).toHaveTextContent('1');
+    const [yogurt, spinach] = await screen.findAllByTestId('expiring-item');
+    expect(yogurt).toHaveTextContent('Past its date');
+    expect(spinach).toHaveTextContent('Use it by tomorrow');
+    expect(spinach).toHaveTextContent('Main Fridge');
+  });
+
+  it('uses some, says what is left, and takes it back', async () => {
+    await renderPage();
+
+    const [, spinach] = await screen.findAllByTestId('expiring-item');
+    await userEvent.click(within(spinach).getByRole('button', { name: /^Use/ }));
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    const [ref, patch] = fs.updateDoc.mock.calls[0];
+    expect(fs.pathOf(ref)).toBe(`users/${UID}/inventory/item-spinach`);
+    expect(patch.quantity).toBeLessThan(2);
+    expect(await screen.findByText(/of the spinach left/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(fs.setDoc).toHaveBeenCalled());
+    expect(fs.setDoc.mock.calls.at(-1)[1]).toMatchObject({ name: 'Spinach', quantity: 2 });
   });
 
   it('says nothing needs rescuing when the kitchen is in good shape', async () => {
     await renderPage({ items: [ITEMS[2]] });
 
-    expect(await screen.findByText('Nothing needs rescuing today.')).toBeInTheDocument();
-    expect(screen.getByTestId('nothing-at-risk')).toHaveTextContent('Nothing is going to waste');
+    expect(await screen.findByTestId('nothing-at-risk')).toHaveTextContent(
+      'Nothing is going to waste'
+    );
   });
 
   it('says the good news once, not four times over', async () => {
-    // The page used to render zero-count tiles beside three separate "nothing
-    // here" panels, which reads like a page that failed to load.
     await renderPage({ items: [ITEMS[2]] });
 
     await screen.findByTestId('nothing-at-risk');
-    expect(screen.queryByTestId('summary-expired')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('freezer-suggestions')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('recipe-suggestions')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('expiring-item')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Cook these to use them' })
+    ).not.toBeInTheDocument();
   });
 
   it('points an empty kitchen at the inventory rather than congratulating it', async () => {
@@ -129,9 +150,10 @@ describe('WasteAlerts page', () => {
 
     const panel = await screen.findByTestId('nothing-at-risk');
     expect(panel).toHaveTextContent('Nothing to keep an eye on yet');
-    expect(
-      screen.getByRole('link', { name: /Add something to your inventory/ })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add food' })).toHaveAttribute(
+      'href',
+      '/inventory?action=add'
+    );
   });
 
   it('says so when the recipe library will not load', async () => {
@@ -173,29 +195,23 @@ describe('WasteAlerts page', () => {
 
     expect(await screen.findByText(/couldn.t load your alerts/i)).toBeInTheDocument();
     // The at-risk list is independent of that failure and must survive it.
-    expect(screen.getByTestId('freezer-suggestions')).toBeInTheDocument();
+    expect(screen.getAllByTestId('expiring-item')).toHaveLength(2);
   });
 
   it('offers to freeze what the freezer would save', async () => {
     await renderPage();
 
-    const panel = await screen.findByTestId('freezer-suggestions');
-    expect(panel).toHaveTextContent('Spinach');
-    expect(panel).toHaveTextContent('if you freeze it');
+    const [, spinach] = await screen.findAllByTestId('expiring-item');
+    expect(spinach).toHaveTextContent(/Freezing it buys about \d+ months/);
   });
 
   it('freezing an item writes the move and a much later expiry', async () => {
     await renderPage();
 
-    const panel = await screen.findByTestId('freezer-suggestions');
-    const card = (await screen.findAllByTestId('freezer-suggestion')).find((el) =>
-      el.textContent.includes('Spinach')
-    );
-    expect(panel).toContainElement(card);
-
-    await act(async () => {
-      await userEvent.click(within(card).getByRole('button', { name: 'Freeze All' }));
-    });
+    const [, spinach] = await screen.findAllByTestId('expiring-item');
+    await userEvent.click(within(spinach).getByRole('button', { name: 'Freeze' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Freeze all of it' }));
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
 
     const [ref, patch] = fs.updateDoc.mock.calls[0];
     expect(fs.pathOf(ref)).toBe(`users/${UID}/inventory/item-spinach`);
@@ -208,18 +224,38 @@ describe('WasteAlerts page', () => {
   it('suggests a recipe that uses the expiring food', async () => {
     await renderPage();
 
-    const panel = await screen.findByTestId('recipe-suggestions');
-    await waitFor(() => expect(panel).toHaveTextContent('Creamed Spinach'));
-    expect(panel).toHaveTextContent('1 expiring item');
+    const card = await screen.findByTestId('recipe-suggestion');
+    expect(card).toHaveTextContent('Creamed Spinach');
+    expect(card).toHaveTextContent('Uses the spinach');
+    expect(within(card).getByRole('link')).toHaveAttribute('href', '/recipes?recipe=recipe-1');
   });
 
-  it('adding a suggestion to the meal plan writes a meal plan document', async () => {
+  it('shows nine recipes, and the rest when asked', async () => {
+    const many = Array.from({ length: 11 }, (_, i) =>
+      makeRecipe({ id: `r${i}`, name: `Spinach ${i}`, ingredients: RECIPES[0].ingredients })
+    );
+    await renderPage({ recipes: many });
+
+    await waitFor(() => expect(screen.getAllByTestId('recipe-suggestion')).toHaveLength(9));
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 11' }));
+    expect(screen.getAllByTestId('recipe-suggestion')).toHaveLength(11);
+  });
+
+  it('says so when no recipe uses any of it', async () => {
+    await renderPage({ recipes: [] });
+    expect(await screen.findByText(/None of your recipes use what is close/)).toBeInTheDocument();
+  });
+
+  it('putting a suggestion on a day writes a meal plan document', async () => {
     await renderPage();
 
-    const button = await screen.findByRole('button', { name: /Add to Meal Plan/ });
-    await act(async () => {
-      await userEvent.click(button);
-    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Put on a day' }));
+    // Days already gone cannot be picked.
+    const free = within(screen.getByRole('dialog'))
+      .getAllByRole('button', { name: /dinner, free/ })
+      .find((cell) => !cell.disabled);
+    await userEvent.click(free);
+    await waitFor(() => expect(fs.addDoc).toHaveBeenCalled());
 
     const [ref, payload] = fs.addDoc.mock.calls[0];
     // Phase 7 owns this collection; Phase 6 writes into it in their shape.
@@ -238,15 +274,42 @@ describe('WasteAlerts page', () => {
       notifications: [makeNotification({ id: 'n-1', title: '2 items to use up soon' })],
     });
 
-    expect(await screen.findByTestId('waste-alert-notifications')).toHaveTextContent(
+    expect(await screen.findByTestId('waste-alert-notification')).toHaveTextContent(
       '2 items to use up soon'
     );
   });
 
-  it('hides the alert panel entirely when there is nothing to say', async () => {
+  it('marks an alert read, and clears one or all of them', async () => {
+    await renderPage({
+      notifications: [
+        makeNotification({ id: 'n-1', title: 'Spinach today' }),
+        makeNotification({ id: 'n-2', title: 'Yogurt today' }),
+      ],
+    });
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Mark "Spinach today" as read' })
+    );
+    await waitFor(() => expect(fs.updateDoc).toHaveBeenCalled());
+    expect(fs.updateDoc.mock.calls[0][1]).toMatchObject({ read: true });
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear "Yogurt today"' }));
+    expect(screen.getByRole('button', { name: 'Clear all alerts' })).toBeInTheDocument();
+  });
+
+  it('says when the daily alert comes', async () => {
+    await renderPage();
+    expect(screen.getByText(/one alert here each morning/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Change' })).toHaveAttribute(
+      'href',
+      '/settings#alerts'
+    );
+  });
+
+  it('lists no alerts when there are none', async () => {
     await renderPage({ notifications: [] });
 
-    expect(screen.queryByTestId('waste-alert-notifications')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('waste-alert-notification')).not.toBeInTheDocument();
   });
 
   it('surfaces an inventory read failure instead of a blank page', async () => {

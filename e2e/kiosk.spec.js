@@ -23,10 +23,10 @@ const todayKey = () => {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 };
 
-const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const DAY_NAMES = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
-/** Must match KIOSK_VISIBLE_ROWS in src/pages/Kiosk.jsx. */
-const VISIBLE_ROWS = 5;
+/** More than the shopping panel shows at once on a 720px-high screen. */
+const LONG_LIST = 14;
 
 test.describe('fridge board', () => {
   test('shows the whole week, Monday to Sunday, with the date on each day', async ({
@@ -113,7 +113,7 @@ test.describe('fridge board', () => {
   }) => {
     const stamp = Date.now();
     const ids = [];
-    for (let i = 0; i < VISIBLE_ROWS + 4; i += 1) {
+    for (let i = 0; i < LONG_LIST; i += 1) {
       ids.push(await seedShoppingItem({ name: `Board Thing ${i} ${stamp}` }));
     }
 
@@ -123,14 +123,14 @@ test.describe('fridge board', () => {
       await expect(panel.getByRole('heading', { name: 'Shopping list' })).toBeVisible();
 
       // Nothing is cut off: every seeded item is on the board.
-      await expect(panel.locator('li')).toHaveCount(VISIBLE_ROWS + 4);
-      await expect(panel.getByText(/scroll for \d+ more/)).toBeVisible();
+      await expect(panel.locator('li')).toHaveCount(LONG_LIST);
+      await expect(panel.getByRole('button', { name: /^\d+ more$/ })).toBeVisible();
 
       // And the count beside the heading agrees with the rows. It is derived
       // separately from the list it labels, so this is the one place the two
       // can drift — and a wrong number on a wall display is worse than none,
       // because it is the part you trust without checking.
-      await expect(page.getByTestId('kiosk-shopping-count')).toHaveText(String(VISIBLE_ROWS + 4));
+      await expect(page.getByTestId('kiosk-shopping-count')).toHaveText(String(LONG_LIST));
 
       const list = page.getByTestId('kiosk-shopping-list');
       const geometry = await list.evaluate((el) => ({
@@ -144,7 +144,7 @@ test.describe('fridge board', () => {
       expect(geometry.panelContained).toBe(true);
 
       // And the gesture actually works: the last item is reachable.
-      const last = panel.getByText(`Board Thing ${VISIBLE_ROWS + 3} ${stamp}`);
+      const last = panel.getByText(`Board Thing ${LONG_LIST - 1} ${stamp}`);
       await last.scrollIntoViewIfNeeded();
       await expect(last).toBeInViewport();
     } finally {
@@ -165,6 +165,7 @@ test.describe('fridge board', () => {
     // '1' that tells the cook nothing"), which would make the comparison
     // null-against-a-size and fail for a reason that is not about scale.
     const id = await seedShoppingItem({ name, quantity: 2, unit: 'boxes' });
+    const mealId = await seedMealPlanEntry({ date: todayKey(), recipeName: name });
 
     try {
       await page.goto('/kiosk', { waitUntil: 'domcontentloaded' });
@@ -218,10 +219,12 @@ test.describe('fridge board', () => {
       // read. Asserted so "make them all match" cannot quietly flatten it.
       const week = await page
         .getByTestId('kiosk-week-panel')
-        .locator('.kiosk__panel-title')
+        .locator('.kiosk__day-meal')
+        .first()
         .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
       expect(week).toBeGreaterThan(parseFloat(shopping.font));
     } finally {
+      await deleteMealPlanEntry(mealId);
       await deleteShoppingItem(id);
     }
   });
@@ -319,8 +322,8 @@ test.describe('fridge board', () => {
     // for "inside the app shell". The board is deliberately outside it.
     await expect(page.locator('.app-footer__version')).toHaveCount(0);
 
-    await page.getByRole('link', { name: 'Open the full app' }).click();
-    await page.waitForURL(/\/dashboard/);
+    await page.getByRole('link', { name: 'Leave the display' }).click();
+    await page.waitForURL(/\/meal-plan/);
   });
 
   // A board that has to scroll is a board nobody reads from across the room.

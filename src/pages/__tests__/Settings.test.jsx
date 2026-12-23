@@ -1,6 +1,5 @@
-// Settings, focused on the Waste Alerts panel added in 6.2. The other panels
-// are covered by their own component tests; what matters here is that the SMS
-// preferences are reachable and that saving writes the documented shape.
+// Settings: one list, a page with its own address for each thing in it, and
+// each page saving the shape the rest of the app reads.
 
 import React from 'react';
 
@@ -18,55 +17,85 @@ import { asDocs, makeLocation, makeUserProfile } from '../../test-utils/factorie
 
 const UID = 'test-uid';
 
-const renderSettings = async (userProfile = makeUserProfile()) => {
+const renderSettings = async (page = '', userProfile = makeUserProfile()) => {
   const view = renderWithProviders(<Settings />, {
-    route: '/settings',
+    route: `/settings${page}`,
     user: authMock.__user({ uid: UID }),
     userProfile,
   });
 
-  await waitFor(() => expect(fs.onSnapshot).toHaveBeenCalled());
-  await act(async () => {
-    fs.__emit(`users/${UID}/storageLocations`, asDocs([makeLocation({ id: 'loc-fridge' })]));
-  });
+  // Let a page that loads something settle.
+  await act(async () => {});
 
   return view;
 };
 
-/** The settings sidebar renders its sections as buttons, not links. */
-const section = (name) => screen.getByRole('button', { name });
+const row = (name) => screen.getByRole('link', { name });
 
-describe('Settings waste alerts panel', () => {
-  it('offers a Waste Alerts section', async () => {
-    await renderSettings();
-    expect(section(/Waste Alerts/)).toBeInTheDocument();
+describe('Settings list', () => {
+  it('names every page, and opens one at its own address', async () => {
+    const { user } = await renderSettings();
+
+    [
+      /Meal planning/,
+      /Prep reminders/,
+      /Storage places/,
+      /Use-it-up alerts/,
+      /HelloFresh/,
+      /Spending/,
+      /Fridge display/,
+      /Connected apps/,
+      /On your phone/,
+      /Profile/,
+      /Password/,
+      /What’s new/,
+      /Report a problem/,
+    ].forEach((name) => expect(row(name)).toBeInTheDocument());
+
+    await user.click(row(/Profile/));
+    expect(screen.getByRole('heading', { level: 1, name: 'Profile' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toBeInTheDocument();
   });
 
-  it('opens the SMS preferences when the section is chosen', async () => {
-    await renderSettings();
+  it('comes back to the list', async () => {
+    const { user } = await renderSettings('#password');
 
-    expect(screen.queryByTestId('sms-alert-settings')).not.toBeInTheDocument();
+    await user.click(row('All settings'));
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+  });
 
+  it('shows the list for an address it does not know', async () => {
+    await renderSettings('#billing');
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+  });
+
+  it('signs out', async () => {
+    const { user } = await renderSettings();
+
+    await user.click(screen.getByRole('button', { name: /Sign out/ }));
+    expect(authMock.signOut).toHaveBeenCalled();
+  });
+
+  it('lists the places food is kept', async () => {
+    await renderSettings('#locations');
     await act(async () => {
-      await userEvent.click(section(/Waste Alerts/));
+      fs.__emit(
+        `users/${UID}/storageLocations`,
+        asDocs([makeLocation({ id: 'loc-fridge', label: 'Garage Fridge' })])
+      );
     });
-
-    expect(screen.getByTestId('sms-alert-settings')).toBeInTheDocument();
-    expect(
-      screen.getByText(/A daily nudge about food that is about to go off/)
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Garage Fridge')).toBeInTheDocument();
   });
+});
 
+describe('Settings alerts page', () => {
   it('saves the preferences to the user document', async () => {
-    await renderSettings();
+    await renderSettings('#alerts');
 
-    await act(async () => {
-      await userEvent.click(section(/Waste Alerts/));
-    });
     await act(async () => {
       await userEvent.click(screen.getByLabelText(/Text me when food is about to go off/));
       await userEvent.type(screen.getByLabelText('Mobile number'), '5551234567');
-      await userEvent.click(screen.getByRole('button', { name: /Save Alert Preferences/ }));
+      await userEvent.click(screen.getByRole('button', { name: /Save alerts/ }));
     });
 
     await waitFor(() => expect(fs.setDoc).toHaveBeenCalled());
@@ -78,23 +107,11 @@ describe('Settings waste alerts panel', () => {
       time: '09:00',
     });
   });
-
-  it('starts on the profile section, not on alerts', async () => {
-    await renderSettings();
-
-    expect(screen.getByPlaceholderText('Your name')).toBeInTheDocument();
-    expect(screen.queryByTestId('sms-alert-settings')).not.toBeInTheDocument();
-  });
 });
 
 describe('Settings connected apps panel', () => {
-  it('opens Connected apps from the sidebar', async () => {
-    await renderSettings();
-    expect(screen.queryByTestId('connected-apps')).not.toBeInTheDocument();
-
-    await act(async () => {
-      await userEvent.click(section(/Connected apps/));
-    });
+  it('says when nothing is connected', async () => {
+    await renderSettings('#apps');
 
     expect(screen.getByTestId('connected-apps')).toBeInTheDocument();
     expect(await screen.findByText(/No apps connected/)).toBeInTheDocument();
@@ -102,16 +119,8 @@ describe('Settings connected apps panel', () => {
 });
 
 describe('Settings meal planning panel', () => {
-  const openMealPlanning = async () => {
-    await act(async () => {
-      await userEvent.click(section(/Meal planning/));
-    });
-    return screen.getByTestId('meal-plan-settings');
-  };
-
   it('defaults to 2 servings and no restrictions', async () => {
-    await renderSettings();
-    await openMealPlanning();
+    await renderSettings('#meal-planning');
 
     expect(screen.getByRole('group', { name: 'Default servings' })).toHaveTextContent('2');
     expect(screen.queryAllByRole('button', { pressed: true })).toHaveLength(0);
@@ -120,9 +129,9 @@ describe('Settings meal planning panel', () => {
 
   it('saves the defaults without touching the other preferences', async () => {
     await renderSettings(
+      '#meal-planning',
       makeUserProfile({ preferences: { smsAlerts: { enabled: true, phoneNumber: '555' } } })
     );
-    await openMealPlanning();
 
     await act(async () => {
       await userEvent.click(screen.getByRole('button', { name: /More default servings/ }));
@@ -147,15 +156,5 @@ describe('Settings meal planning panel', () => {
       skipWeekdays: [5],
     });
     expect(await screen.findByText(/Plan my week” will start from these/)).toBeInTheDocument();
-  });
-
-  it('opens straight to a section from its address', async () => {
-    renderWithProviders(<Settings />, {
-      route: '/settings#meal-planning',
-      user: authMock.__user({ uid: UID }),
-      userProfile: makeUserProfile(),
-    });
-
-    expect(await screen.findByTestId('meal-plan-settings')).toBeInTheDocument();
   });
 });

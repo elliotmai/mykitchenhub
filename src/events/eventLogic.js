@@ -7,7 +7,7 @@
 // Events are kitchen.docs 'events/<id>', the household's. Pure functions here:
 // each change returns a new event for the hook to save.
 
-import { ingredientKey } from '../utils/ingredientMeasure';
+import { cleanIngredientName, ingredientKey } from '../utils/ingredientMeasure';
 
 /** Let's Eat's statuses: what the day still needs. */
 export const EVENT_STATUSES = ['Not Started', 'Shopping', 'Cooking', 'Done'];
@@ -15,10 +15,27 @@ export const EVENT_STATUSES = ['Not Started', 'Shopping', 'Cooking', 'Done'];
 const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const newId = () => Math.random().toString(36).slice(2, 10);
 
-/** A new event with its one day. */
-export function newEvent({ name, date = null, guests = '', notes = '' } = {}, makeId = newId) {
+/** `iso` plus some days: ("2026-12-31", 1) → "2027-01-01". */
+export const addDays = (iso, count) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  const at = new Date(Date.UTC(y, m - 1, d + count));
+  return at.toISOString().slice(0, 10);
+};
+
+const weekday = (iso) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long' });
+
+/**
+ * A new event with its days. One day takes the event's name; several take the
+ * weekday they fall on, or "Day 2" while there is no date.
+ */
+export function newEvent(
+  { name, date = null, guests = '', notes = '', dayCount = 1 } = {},
+  makeId = newId
+) {
   const clean = String(name ?? '').trim();
   if (!clean) return null;
+  const count = Math.min(14, Math.max(1, Math.round(Number(dayCount)) || 1));
   return {
     name: clean.slice(0, 120),
     guests: String(guests ?? '')
@@ -27,17 +44,32 @@ export function newEvent({ name, date = null, guests = '', notes = '' } = {}, ma
     notes: String(notes ?? '')
       .trim()
       .slice(0, 2000),
-    days: [
-      {
+    days: Array.from({ length: count }, (_, i) => {
+      const at = isDay(date) ? addDays(date, i) : null;
+      return {
         id: makeId(),
-        name: clean.slice(0, 120),
-        date: isDay(date) ? date : null,
+        name: count === 1 ? clean.slice(0, 120) : at ? weekday(at) : `Day ${i + 1}`,
+        date: at,
         status: 'Not Started',
         menu: [],
-      },
-    ],
+      };
+    }),
   };
 }
+
+/** The same menus again as a new event: no dates, nothing started, nobody bringing. */
+export const reuseEvent = (event, makeId = newId) => ({
+  name: event.name,
+  guests: event.guests || '',
+  notes: '',
+  days: sortedDays(event).map((day) => ({
+    id: makeId(),
+    name: day.name,
+    date: null,
+    status: 'Not Started',
+    menu: (day.menu || []).map(({ bringing, ...line }) => line),
+  })),
+});
 
 const mapDays = (event, fn) => ({ ...event, days: (event.days || []).map(fn) });
 
@@ -72,20 +104,30 @@ export const updateDay = (event, dayId, patch = {}) =>
     return next;
   });
 
-/** Put a dish ({ dishId }) or one recipe ({ recipeId }) on a day's menu, once. */
+/**
+ * Put a dish ({ dishId }), one recipe ({ recipeId }) or just some words
+ * ({ label: "Rolls" }) on a day's menu, once.
+ */
 export const addToMenu = (
   event,
   dayId,
   { dishId = null, recipeId = null, label = '', recipeIds = null } = {}
 ) => {
-  if (!dishId && !recipeId) return event;
+  const words = String(label).trim();
+  if (!dishId && !recipeId && !words) return event;
   return mapDays(event, (d) => {
     if (d.id !== dayId) return d;
     const menu = d.menu || [];
     if (
       menu.some(
         (m) =>
-          (dishId && m.dishId === dishId && !m.recipeId) || (recipeId && m.recipeId === recipeId)
+          (dishId && m.dishId === dishId && !m.recipeId) ||
+          (recipeId && m.recipeId === recipeId) ||
+          (!dishId &&
+            !recipeId &&
+            !m.dishId &&
+            !m.recipeId &&
+            String(m.label).toLowerCase() === words.toLowerCase())
       )
     )
       return d;
@@ -98,7 +140,7 @@ export const addToMenu = (
           ...(recipeId ? { recipeId } : {}),
           // A dish's recipes as it stands, so a guest on this event may read them.
           ...(dishId && Array.isArray(recipeIds) ? { recipeIds: recipeIds.slice(0, 50) } : {}),
-          label: String(label).slice(0, 120),
+          label: words.slice(0, 120),
         },
       ],
     };
@@ -108,6 +150,23 @@ export const addToMenu = (
 export const removeFromMenu = (event, dayId, index) =>
   mapDays(event, (d) =>
     d.id === dayId ? { ...d, menu: (d.menu || []).filter((_, i) => i !== index) } : d
+  );
+
+/** Put a line back where it was, after "Undo". */
+export const restoreToMenu = (event, dayId, index, line) =>
+  mapDays(event, (d) => {
+    if (d.id !== dayId) return d;
+    const menu = [...(d.menu || [])];
+    menu.splice(index, 0, line);
+    return { ...d, menu };
+  });
+
+/** Which part of the meal a line is, when the recipe doesn't say or says it wrong. */
+export const setCourse = (event, dayId, index, course) =>
+  mapDays(event, (d) =>
+    d.id === dayId
+      ? { ...d, menu: (d.menu || []).map((m, i) => (i === index ? { ...m, course } : m)) }
+      : d
   );
 
 /**
@@ -185,7 +244,7 @@ export function menuRecipes(day, dishes = [], recipesById = {}) {
 
 /**
  * Shopping lines for some event days: each recipe's ingredients by name (no
- * amounts), once each, leaving out what is already waiting on the list.
+ * amounts or how to chop them), once each, leaving out what is already waiting on the list.
  */
 export function shoppingLines(
   days = [],
@@ -205,7 +264,12 @@ export function shoppingLines(
         const key = ingredientKey(name);
         if (!name || !key || have.has(key)) continue;
         have.add(key);
-        out.push({ name, recipeName: recipe.name, ...(eventId ? { eventId } : {}) });
+        const plain = cleanIngredientName(name) || name;
+        out.push({
+          name: plain.charAt(0).toUpperCase() + plain.slice(1),
+          recipeName: recipe.name,
+          ...(eventId ? { eventId } : {}),
+        });
       }
     }
   }

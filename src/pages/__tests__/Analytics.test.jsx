@@ -25,19 +25,20 @@ const renderAnalytics = async (items = []) => {
 };
 
 describe('Analytics page', () => {
-  it('has a heading and says what the page is for', async () => {
+  it('has a heading and a way back to the list', async () => {
     await renderAnalytics();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Analytics' })).toBeInTheDocument();
-    expect(
-      screen.getByText('What you buy, what it costs, and where you buy it.')
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Spending' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Shopping' })).toHaveAttribute(
+      'href',
+      '/shopping-list'
+    );
   });
 
   it('explains itself to someone with an empty kitchen', async () => {
     await renderAnalytics();
 
-    expect(screen.getByText('No shopping history yet')).toBeInTheDocument();
+    expect(screen.getByText('Nothing bought yet')).toBeInTheDocument();
   });
 
   it('turns purchase history into insights', async () => {
@@ -57,7 +58,7 @@ describe('Analytics page', () => {
     ]);
 
     // $6 + $4 + $5 + $12
-    expect(document.querySelector('.shopping-patterns__hero-value')).toHaveTextContent('$27.00');
+    expect(document.querySelector('.spend-totals .is-main')).toHaveTextContent('$27.00');
     expect(screen.getByRole('heading', { name: 'Bought most often' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Your regulars' })).toBeInTheDocument();
 

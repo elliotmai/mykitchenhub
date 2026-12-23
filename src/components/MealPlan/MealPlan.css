@@ -5,7 +5,7 @@
    wide tablet up, and under it on a phone. */
 
 .meal-plan-page {
-  --meal-breakfast: #fbefd5;
+  --meal-breakfast: #eef5d6;
   --meal-lunch: #e6eef3;
   --meal-dinner: #e4eee7;
   --meal-snack: #f6e6e0;
@@ -259,7 +259,7 @@
 }
 
 .meal-day.is-today {
-  background: linear-gradient(90deg, rgb(227 164 58 / 0.14), transparent 60%);
+  background: linear-gradient(90deg, rgb(207 229 138 / 0.35), transparent 60%);
 }
 
 .meal-day.is-past .meal-day__date {
@@ -957,6 +957,7 @@
 
 .meal-pick__meal.is-on {
   background: var(--mkh-primary);
+  color: #fff;
   font-weight: var(--mkh-font-weight-semibold, 600);
 }
 
@@ -1027,6 +1028,7 @@
   background: var(--mkh-primary);
   border-color: var(--mkh-primary-active);
   font-weight: var(--mkh-font-weight-semibold, 600);
+  color: #fff;
 }
 
 .meal-pick__chip--more {
@@ -1042,10 +1044,9 @@
 
 .meal-pick__heading {
   margin: 0 0 0.25rem;
-  font-size: var(--mkh-font-size-tiny, 0.75rem);
-  font-weight: var(--mkh-font-weight-semibold, 600);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-family: var(--mkh-font-family);
+  font-size: 0.9375rem;
+  font-weight: 600;
   color: var(--mkh-text-secondary);
 }
 
@@ -1085,14 +1086,34 @@
   min-width: 0;
   min-height: 52px;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.1rem;
-  padding: 0.4rem 0.5rem;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 4px;
   border: 0;
   background: transparent;
   text-align: left;
   color: var(--mkh-text-primary);
+}
+
+.meal-pick__pic {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--mkh-bg-sunken);
+  color: var(--mkh-primary);
+  font-family: var(--mkh-font-display);
+  font-size: 1.125rem;
+}
+
+.meal-pick__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
 
 .meal-pick__name {
@@ -1104,7 +1125,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: var(--mkh-font-size-tiny, 0.75rem);
+  font-size: 0.875rem;
   color: var(--mkh-text-secondary);
 }
 
@@ -1357,7 +1378,7 @@
 
 .leftovers__action {
   min-height: 48px;
-  border-radius: var(--mkh-radius-full);
+  border-radius: var(--mkh-radius-md);
   font-weight: 600;
 }
 

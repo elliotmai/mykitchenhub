@@ -85,9 +85,11 @@ jest.mock('./backend/supabase', () => ({
 // ---------------------------------------------------------------------------
 // jsdom polyfills
 // ---------------------------------------------------------------------------
+// Tests ask for reduced motion, so a book is simply open and a plate simply
+// lands. The tests of the motion itself turn it back on.
 if (!window.matchMedia) {
   window.matchMedia = (query) => ({
-    matches: false,
+    matches: /prefers-reduced-motion/.test(query),
     media: query,
     onchange: null,
     addListener: jest.fn(), // deprecated, still used by some libs
