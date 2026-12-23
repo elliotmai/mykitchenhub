@@ -4,87 +4,11 @@
   padding-top: 0 !important;
 }
 
-.cookbook__wrap {
-  max-width: 1312px;
-  margin: 0 auto;
-  padding: 0 max(16px, var(--safe-left, 0px)) 0 max(16px, var(--safe-right, 0px));
-}
-
 /* ---------- top of the page ---------- */
-.cookbook__head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 18px 0 12px;
-}
-
-.cookbook__head h1 {
-  flex: 1;
-  margin: 0;
-  font-size: 1.75rem;
-}
-
-.cookbook__head .btn {
-  min-height: 44px;
-  white-space: nowrap;
-}
-
 .cookbook__bar {
   display: grid;
   gap: 10px;
   margin-bottom: 12px;
-}
-
-.cookbook__find {
-  display: flex;
-  gap: 8px;
-}
-
-.cookbook__find > div {
-  position: relative;
-  flex: 1;
-}
-
-.cookbook__find > div > svg {
-  position: absolute;
-  top: 50%;
-  left: 14px;
-  transform: translateY(-50%);
-  color: var(--mkh-text-muted);
-  pointer-events: none;
-}
-
-.cookbook__find input {
-  width: 100%;
-  min-height: 46px;
-  padding: 0 46px 0 42px;
-  border: 1.5px solid var(--mkh-border);
-  border-radius: 12px;
-  background: var(--mkh-bg-card);
-  color: var(--mkh-text-primary);
-  font-size: 1rem;
-}
-
-.cookbook__find input:focus-visible {
-  border-color: var(--mkh-primary);
-  outline: 3px solid var(--mkh-primary-ring);
-}
-
-.cookbook__find input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.cookbook__clear {
-  position: absolute;
-  top: 1px;
-  right: 1px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 0;
-  background: none;
-  color: var(--mkh-text-secondary);
 }
 
 .cookbook__filter {
@@ -95,87 +19,11 @@
   background: var(--mkh-bg-card);
 }
 
-.cb-seg {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  padding: 3px;
-  border-radius: 13px;
-  background: var(--mkh-bg-sunken);
-}
-
-.cb-seg button {
-  min-height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: none;
-  color: var(--mkh-text-secondary);
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.cb-seg button[aria-pressed='true'] {
-  background: var(--mkh-bg-card);
-  color: var(--mkh-text-primary);
-  box-shadow: 0 1px 3px rgb(20 50 36 / 24%);
-}
-
-.cb-chips {
-  display: flex;
-  gap: 8px;
-  margin: 0 -16px;
-  padding: 2px 16px 14px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.cb-chips::-webkit-scrollbar {
-  display: none;
-}
-
-.cb-chip {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1.5px solid var(--mkh-border);
-  border-radius: 12px;
-  background: var(--mkh-bg-card);
-  color: var(--mkh-text-primary);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.cb-chip[aria-pressed='true'] {
-  border-color: var(--mkh-primary);
-  background: var(--mkh-primary);
-  color: #fff;
-}
-
-.cb-chipset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
 @media (min-width: 860px) {
   .cookbook__bar {
     grid-template-columns: minmax(0, 460px) auto;
     justify-content: space-between;
     align-items: center;
-  }
-
-  .cb-seg {
-    min-width: 350px;
-  }
-
-  .cb-chips {
-    flex-wrap: wrap;
-    margin: 0;
-    padding-inline: 0;
   }
 }
 
@@ -387,17 +235,6 @@
   text-decoration: underline;
 }
 
-.cb-round.btn {
-  display: inline-grid;
-  flex: none;
-  place-items: center;
-  width: 46px;
-  height: 46px;
-  min-height: 0;
-  padding: 0;
-  border-radius: 12px;
-}
-
 .cb-actions {
   display: flex;
   align-items: center;
@@ -445,7 +282,7 @@
 }
 
 @media (max-width: 420px) {
-  .cb-actions .btn:not(.cb-round) {
+  .cb-actions .btn:not(.round-btn) {
     gap: 6px;
     padding-inline: 10px;
   }
@@ -1361,50 +1198,6 @@
 }
 
 /* ---------- lists in sheets ---------- */
-.cb-rows {
-  display: grid;
-}
-
-.cb-rows > button,
-.cb-rows > a {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-height: 56px;
-  padding: 8px 0;
-  border: 0;
-  border-bottom: 1px solid var(--mkh-border-light);
-  background: none;
-  color: var(--mkh-text-primary);
-  font-weight: 500;
-  text-align: left;
-  text-decoration: none;
-}
-
-.cb-rows svg {
-  flex: none;
-  color: var(--mkh-primary);
-}
-
-.cb-rows small {
-  display: block;
-  color: var(--mkh-text-secondary);
-  font-weight: 400;
-}
-
-.cb-rows .is-danger,
-.cb-rows .is-danger svg {
-  color: var(--mkh-danger-text);
-}
-
-.cb-rows--last {
-  margin-top: 18px;
-}
-
-.cb-rows--last > :last-child {
-  border-bottom: 0;
-}
-
 .cb-put__row,
 .cb-put__week {
   display: flex;

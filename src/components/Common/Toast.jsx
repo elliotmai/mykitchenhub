@@ -130,12 +130,16 @@ export const ToastProvider = ({ children, position = 'bottom-center', maxToasts 
   }, []);
 
   const addToast = useCallback(
-    ({ variant, title, message, duration, action, actions }) => {
+    ({ variant, title, message, duration, action, actions, topic }) => {
       const id = `toast-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
       setToasts((prev) => {
-        // Keep only the most recent toasts
-        const newToasts = [...prev, { id, variant, title, message, duration, action, actions }];
+        // Keep only the most recent toasts, and only the last word on one topic:
+        // four taps of "Use 1" are one message, not a stack of four.
+        const newToasts = [
+          ...prev.filter((toast) => !topic || toast.topic !== topic),
+          { id, variant, title, message, duration, action, actions, topic },
+        ];
         if (newToasts.length > maxToasts) {
           return newToasts.slice(-maxToasts);
         }

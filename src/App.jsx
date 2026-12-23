@@ -8,6 +8,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 // Styles
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './styles/index.css';
+import './styles/page.css';
 
 // Providers
 import { AuthProvider } from './hooks/useAuth';

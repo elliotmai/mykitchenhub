@@ -54,7 +54,7 @@ const TIME_FILTERS = [
 ];
 
 const Chip = ({ on, onClick, children, ...rest }) => (
-  <button type="button" className="cb-chip" aria-pressed={on} onClick={onClick} {...rest}>
+  <button type="button" className="chip" aria-pressed={on} onClick={onClick} {...rest}>
     {children}
   </button>
 );
@@ -63,7 +63,7 @@ const ChipSet = ({ title, options, isOn, onPick }) =>
   options.length === 0 ? null : (
     <>
       <h3>{title}</h3>
-      <div className="cb-chipset" role="group" aria-label={title}>
+      <div className="chipset" role="group" aria-label={title}>
         {options.map(({ value, label }) => (
           <Chip key={value} on={isOn(value)} onClick={() => onPick(value)}>
             {label}
@@ -330,8 +330,8 @@ const RecipeList = ({
 
   return (
     <div className="recipe-list">
-      <div className="cookbook__wrap">
-        <header className="cookbook__head">
+      <div className="page-wrap">
+        <header className="page-top">
           <h1>Cookbook</h1>
           <Button variant="primary" onClick={onAdd}>
             <Plus size={18} aria-hidden="true" className="me-1" />
@@ -350,7 +350,7 @@ const RecipeList = ({
         ) : (
           <>
             <div className="cookbook__bar">
-              <div className="cookbook__find">
+              <div className="find-box">
                 <div>
                   <Search size={18} aria-hidden="true" />
                   <input
@@ -363,7 +363,7 @@ const RecipeList = ({
                   {search && (
                     <button
                       type="button"
-                      className="cookbook__clear"
+                      className="find-box__clear"
                       aria-label="Clear search"
                       onClick={() => set({ search: '' })}
                     >
@@ -382,7 +382,7 @@ const RecipeList = ({
                   {inSheet ? `Filters, ${inSheet} on` : 'Filters'}
                 </Button>
               </div>
-              <div className="cb-seg" role="group" aria-label="Show recipes">
+              <div className="seg" role="group" aria-label="Show recipes">
                 {[
                   ['books', 'Books'],
                   ...(groupDishes ? [['dishes', 'Dishes']] : []),
@@ -400,7 +400,7 @@ const RecipeList = ({
               </div>
             </div>
 
-            <div className="cb-chips" role="group" aria-label="Quick filters">
+            <div className="chips" role="group" aria-label="Quick filters">
               <Chip on={favorites} onClick={() => set({ favorites: !favorites })}>
                 <Star size={16} aria-hidden="true" fill={favorites ? 'currentColor' : 'none'} />
                 Favorites
@@ -437,7 +437,7 @@ const RecipeList = ({
 
       {recipes.length > 0 && !showShelves && (
         <>
-          <div className="cookbook__wrap">
+          <div className="page-wrap">
             {foundBooks.length > 0 && (
               <div className="cb-found">
                 {foundBooks.map((b) => (

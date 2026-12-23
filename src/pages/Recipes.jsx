@@ -401,7 +401,7 @@ const Recipes = () => {
   return (
     <div className="recipes-page cookbook app-bleed" ref={page}>
       {(error || actionError) && (
-        <div className="cookbook__wrap pt-3">
+        <div className="page-wrap pt-3">
           {error && <Alert variant="danger">{error}</Alert>}
           {actionError && (
             <Alert variant="warning" dismissible onClose={() => setActionError('')}>

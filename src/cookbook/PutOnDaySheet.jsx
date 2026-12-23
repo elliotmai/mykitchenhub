@@ -17,6 +17,7 @@ import ServingsStepper from '../components/MealPlan/ServingsStepper';
 import { addToMenu, removeFromMenu, sortEvents } from '../events/eventLogic';
 import useEvents from '../events/useEvents';
 import useMealPlan, { fromDayKey, toDayKey } from '../hooks/useMealPlan';
+import './Cookbook.css';
 
 const dayText = (key) =>
   key
@@ -27,7 +28,7 @@ const dayText = (key) =>
       })
     : 'No date yet';
 
-const OnTheWeek = ({ recipe, servings: startServings, onDone }) => {
+const OnTheWeek = ({ recipe, servings: startServings, source, onDone }) => {
   const plan = useMealPlan();
   const { addToast, showError } = useToast();
   const [servings, setServings] = useState(startServings);
@@ -43,6 +44,7 @@ const OnTheWeek = ({ recipe, servings: startServings, onDone }) => {
       recipeName: recipe.name,
       servings,
       usesIngredients: recipeIngredientsFor(recipe, servings),
+      source,
     });
     setBusy(false);
     if (!result?.success) {
@@ -68,7 +70,7 @@ const OnTheWeek = ({ recipe, servings: startServings, onDone }) => {
       <div className="cb-put__week">
         <Button
           variant="light"
-          className="cb-round"
+          className="round-btn"
           aria-label="Week before"
           disabled={plan.weekStart <= toDayKey(new Date())}
           onClick={() => plan.goToWeek(-1)}
@@ -78,7 +80,7 @@ const OnTheWeek = ({ recipe, servings: startServings, onDone }) => {
         <b>{weekRangeLabel(plan.weekStart)}</b>
         <Button
           variant="light"
-          className="cb-round"
+          className="round-btn"
           aria-label="Next week"
           onClick={() => plan.goToWeek(1)}
         >
@@ -100,8 +102,9 @@ const OnTheWeek = ({ recipe, servings: startServings, onDone }) => {
  * @param {object}  recipe
  * @param {number}  servings
  * @param {boolean} [kitchen] - may plan the household's own week
+ * @param {string}  [source]  - why it was planned, like 'waste-prevention'
  */
-const PutOnDaySheet = ({ recipe, servings = 2, kitchen = true, onHide }) => {
+const PutOnDaySheet = ({ recipe, servings = 2, kitchen = true, source, onHide }) => {
   const { events, save } = useEvents();
   const { addToast, showError } = useToast();
   const today = toDayKey(new Date());
@@ -140,11 +143,11 @@ const PutOnDaySheet = ({ recipe, servings = 2, kitchen = true, onHide }) => {
       title={kitchen ? 'Put it on a day' : 'Add it to a menu'}
       lead={recipe.name}
     >
-      {kitchen && <OnTheWeek recipe={recipe} servings={servings} onDone={onHide} />}
+      {kitchen && <OnTheWeek source={source} recipe={recipe} servings={servings} onDone={onHide} />}
       {ahead.length > 0 && (
         <>
           {kitchen && <h3>Or on an event’s menu</h3>}
-          <div className="cb-rows">
+          <div className="rows">
             {ahead.flatMap((event) =>
               (event.days || []).map((day) => (
                 <button

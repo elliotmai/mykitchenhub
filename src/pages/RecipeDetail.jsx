@@ -171,7 +171,7 @@ const RecipeDetail = ({
     <>
       <Button
         variant="light"
-        className={`cb-round cb-mark${recipe?.favorite ? ' is-on' : ''}`}
+        className={`round-btn cb-mark${recipe?.favorite ? ' is-on' : ''}`}
         aria-pressed={Boolean(recipe?.favorite)}
         aria-label={recipe ? `Favorite ${recipe.name}` : 'Favorite'}
         title={recipe?.favorite ? 'Take it out of favorites' : 'Add to favorites'}
@@ -205,7 +205,7 @@ const RecipeDetail = ({
       {recipe && (
         <Button
           variant="link"
-          className="cb-round cb-round--bare"
+          className="round-btn round-btn--bare"
           aria-label={`More for ${recipe.name}`}
           onClick={() => setMenu(true)}
         >
@@ -249,7 +249,7 @@ const RecipeDetail = ({
           <div className="cb-actions">
             <Button
               variant="light"
-              className="cb-round"
+              className="round-btn"
               aria-label="Card before"
               disabled={book.recipes[0]?.id === recipe.id}
               onClick={() => step(-1)}
@@ -259,7 +259,7 @@ const RecipeDetail = ({
             {actions}
             <Button
               variant="light"
-              className="cb-round"
+              className="round-btn"
               aria-label="Next card"
               disabled={book.recipes[book.recipes.length - 1]?.id === recipe.id}
               onClick={() => step(1)}
@@ -293,7 +293,7 @@ const RecipeDetail = ({
             <div className="cb-actions">
               <Button
                 variant="light"
-                className="cb-round"
+                className="round-btn"
                 aria-label="Page before"
                 disabled={first}
                 onClick={() => turn(-1)}
@@ -303,7 +303,7 @@ const RecipeDetail = ({
               {recipe ? actions : <span className="cb-actions__hint">Pick a recipe</span>}
               <Button
                 variant="light"
-                className="cb-round"
+                className="round-btn"
                 aria-label="Next page"
                 disabled={last}
                 onClick={() => turn(1)}

@@ -161,7 +161,7 @@ const DishTable = ({ dishes, onOpen, onMerge, landed = null, showAll = false, on
 
   return (
     <section className="dish-table" aria-label="Your dishes" ref={table}>
-      <div className="cookbook__wrap">
+      <div className="page-wrap">
         <p className="dish-table__hint">
           Every recipe for the same food sits on one plate.
           {onMerge &&

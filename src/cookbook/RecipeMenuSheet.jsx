@@ -32,7 +32,7 @@ const RecipeMenuSheet = ({
   };
   return (
     <Sheet show onHide={onHide} title={recipe.name}>
-      <div className="cb-rows">
+      <div className="rows">
         {kitchen && onCook && (
           <button type="button" onClick={then(() => onCook(recipe))}>
             <ChefHat size={20} aria-hidden="true" />
@@ -103,7 +103,7 @@ const RecipeMenuSheet = ({
         </>
       )}
       {mayDelete && onDelete && (
-        <div className="cb-rows cb-rows--last">
+        <div className="rows rows--last">
           <button type="button" className="is-danger" onClick={then(() => onDelete(recipe))}>
             <Trash2 size={20} aria-hidden="true" />
             <span>Delete</span>

@@ -5,26 +5,13 @@
 // Reads the `recipes` collection per firestore.rules (any signed-in user may
 // read it) and matches recipe `ingredients[].name` / `.normalized` against the
 // inventory's `normalized` field.
-//
-// "Add to Meal Plan" writes a users/{uid}/mealPlanEntries document in the shape
-// Phase 7 defines — that collection and its rules are Phase 7's, and its schema
-// documentation names this button as one of its writers. The meal plan UI that
-// renders these entries is Phase 7's too; this is only the link out.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import {
-  addDoc,
-  collection,
-  getDocs,
-  limit as limitTo,
-  query,
-  serverTimestamp,
-} from '../backend/firestore';
+import { useEffect, useMemo, useState } from 'react';
+import { collection, getDocs, limit as limitTo, query } from '../backend/firestore';
 
 import { db } from '../services/firebase';
 import { useAuth } from './useAuth';
 import { byExpirySoonestFirst } from './useInventory';
-import { toDayKey } from './useMealPlan';
 import { friendlyError } from '../utils/firebaseErrors';
 import { makeFrom, stockKeys } from '../utils/homemade';
 import { ingredientKey } from '../utils/ingredientMeasure';
@@ -173,15 +160,6 @@ export const matchRecipesToItems = (recipes, expiringItems, inventoryItems = [])
 };
 
 /**
- * Today as YYYY-MM-DD in the cook's own timezone, not UTC.
- *
- * `toDayKey` is Phase 7's, and so is the `date` field this feeds. Sharing it
- * rather than keeping a second implementation means a meal scheduled from here
- * lands on the same day key the meal plan page reads back.
- */
-export const todayIsoDate = (now = new Date()) => toDayKey(now);
-
-/**
  * useRecipeSuggestions
  *
  * @param {Array} expiringItems  - inventory documents to cook through
@@ -232,63 +210,11 @@ const useRecipeSuggestions = (expiringItems = [], inventoryItems = EMPTY) => {
     [recipes, expiringItems, inventoryItems]
   );
 
-  /**
-   * Put a recipe on the meal plan for a given day.
-   *
-   * Writes users/{uid}/mealPlanEntries/{entryId} in Phase 7's documented shape:
-   * a `date` string rather than a Timestamp, `source: 'waste-prevention'`, and
-   * `usesIngredients` so Phase 7's "Mark as Cooked" knows what to decrement.
-   * Every field is theirs — if that shape changes, this changes with it.
-   */
-  const addToMealPlan = useCallback(
-    async (match, { date, mealType = 'dinner', servings } = {}) => {
-      if (!user?.uid) return { success: false, error: 'Not authenticated' };
-
-      const recipe = match?.recipe ?? match;
-      if (!recipe?.id) return { success: false, error: 'That recipe is missing an id.' };
-
-      try {
-        await addDoc(collection(db, 'users', user.uid, 'mealPlanEntries'), {
-          date: date || todayIsoDate(),
-          mealType,
-          recipeId: recipe.id,
-          recipeName: recipeTitle(recipe),
-          servings: Number(servings ?? recipe.servings ?? 2),
-          status: 'planned',
-          source: MEAL_PLAN_SOURCE,
-          createdAt: serverTimestamp(),
-          cookedAt: null,
-          // The expiring food this meal is meant to rescue, in the shape the
-          // meal plan matches against inventory `normalized`.
-          usesIngredients: (match?.usesItems ?? []).map((item) => ({
-            name: item.name,
-            normalized: item.normalized ?? normalize(item.name),
-            quantity: Number(item.quantity) || 1,
-            unit: item.unit || '',
-          })),
-          batchGroup: null,
-          notes: '',
-          planId: null,
-        });
-
-        return { success: true };
-      } catch (err) {
-        console.error('Error adding recipe to meal plan:', err);
-        return {
-          success: false,
-          error: friendlyError(err, { action: 'add that recipe to your plan' }),
-        };
-      }
-    },
-    [user?.uid]
-  );
-
   return {
     recipes,
     suggestions,
     loading,
     error,
-    addToMealPlan,
   };
 };
 

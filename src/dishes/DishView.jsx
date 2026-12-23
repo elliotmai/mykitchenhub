@@ -165,7 +165,7 @@ const DishView = ({
   return (
     <div className="dish-view">
       <header className="dish-head">
-        <div className="cookbook__wrap">
+        <div className="page-wrap">
           <Button variant="link" className="dish-head__back" onClick={onBack}>
             <ArrowLeft size={18} aria-hidden="true" /> All dishes
           </Button>
@@ -185,7 +185,7 @@ const DishView = ({
         </div>
       </header>
 
-      <div className="cookbook__wrap">
+      <div className="page-wrap">
         {problem && (
           <Alert variant="warning" dismissible onClose={() => setProblem('')} className="mt-3">
             {problem}
@@ -222,7 +222,7 @@ const DishView = ({
                   </Button>
                   <Button
                     variant="light"
-                    className="cb-round"
+                    className="round-btn"
                     aria-label={`More for ${recipe.name}`}
                     onClick={() => setMenuFor(recipe.id)}
                   >

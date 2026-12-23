@@ -1,37 +1,51 @@
 // src/pages/Inventory.jsx
-// Inventory management page — Phase 3.2
-// Wires together useInventory, useStorageLocations, InventoryList,
-// AddItemModal, and ConfirmModal into a fully functional inventory view.
+// Food at home. Holds the open food, the forms and sheets around the list, and
+// what the staples and the shopping list say to each other.
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Alert } from 'react-bootstrap';
 
-import useInventory from '../hooks/useInventory';
-import useStorageLocations from '../hooks/useStorageLocations';
 import useCSVImport from '../hooks/useCSVImport';
+import useRecipeSuggestions, { MEAL_PLAN_SOURCE } from '../hooks/useRecipeSuggestions';
+import useShoppingList from '../hooks/useShoppingList';
+import useWasteAlerts from '../hooks/useWasteAlerts';
 import InventoryList from '../components/Inventory/InventoryList';
 import AddItemModal from '../components/Inventory/AddItemModal';
 import CSVImporter from '../components/CSVImport/CSVImporter';
-import ConfirmModal from '../components/Common/ConfirmModal';
 import { useToast } from '../components/Common';
+import PutOnDaySheet from '../cookbook/PutOnDaySheet';
+import { FreezeSheet, MoveSheet } from '../food/MoveSheets';
+import UseFirst from '../food/UseFirst';
+import useFoodActions from '../food/useFoodActions';
+import { inSentence, isAre } from '../food/foodWords';
+import { isStaple } from '../hooks/useInventory';
+import { amountText } from '../utils/amounts';
+import { ingredientKey } from '../utils/ingredientMeasure';
 import { restockTarget } from '../utils/putAway';
-import { formatQuantity } from '../utils/ingredientMeasure';
 
 const Inventory = () => {
   const {
+    loading,
+    error,
+    inventory,
     items,
-    loading: itemsLoading,
-    error: itemsError,
-    addItem,
-    updateItem,
-    restockItem,
-    confirmAmount,
-    deleteItem,
-  } = useInventory();
-  const { showSuccess } = useToast();
+    locations,
+    expiringItems,
+    freezerLocation,
+    freezeAll,
+    freezeHalf,
+  } = useWasteAlerts();
+  const { addItem, updateItem, restockItem, deleteItem, restoreItem } = inventory;
+  const { items: listed, addItem: addToList, removeItem: removeFromList } = useShoppingList();
+  const { showSuccess, showError, addToast } = useToast();
+  const actions = useFoodActions({ inventory, freezeAll, freezeHalf });
 
-  const { locations, loading: locationsLoading } = useStorageLocations();
+  const eatFirst = useMemo(
+    () => expiringItems.filter((i) => !isStaple(i) && Number(i.quantity) > 0),
+    [expiringItems]
+  );
+  const { suggestions } = useRecipeSuggestions(eatFirst, items);
 
   const {
     importItems,
@@ -40,58 +54,44 @@ const Inventory = () => {
     history: importHistory,
   } = useCSVImport();
 
-  // ── Modal state ──────────────────────────────────────────────────────────
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [showImportModal, setShowImportModal] = useState(false);
-  const [editItem, setEditItem] = useState(null); // item being edited
-  const [deleteTarget, setDeleteTarget] = useState(null); // item pending deletion
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState('');
+  const [form, setForm] = useState(null); // { item } to edit, { start } to add
+  const [importOpen, setImportOpen] = useState(false);
+  const [moving, setMoving] = useState(null);
+  const [freezing, setFreezing] = useState(null);
+  const [planning, setPlanning] = useState(null);
+  const [landedId, setLandedId] = useState(null);
 
-  const loading = itemsLoading || locationsLoading;
-
-  // ── App shortcut ─────────────────────────────────────────────────────────
-  //
-  // A long press on the installed app's home-screen icon offers "Add Item",
-  // which opens /inventory?action=add (public/manifest.json). Nothing read that
-  // parameter, so the shortcut quietly did nothing but navigate — roadmap 9.4.
-  //
-  // The parameter is consumed as soon as it is honored. Left in the URL it
-  // would reopen the form every time the page re-rendered, and the back button
-  // would land the cook back inside the form they had just closed.
+  // The app's home-screen shortcut opens /inventory?action=add. It is used up
+  // once honored, so Back does not land in a form that was just closed. The
+  // food that is open is in the address, so another page can point at it.
   const [searchParams, setSearchParams] = useSearchParams();
-
+  const openId = searchParams.get('food');
+  const setOpenId = (id) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (id) next.set('food', id);
+        else next.delete('food');
+        return next;
+      },
+      { replace: true }
+    );
   useEffect(() => {
     if (searchParams.get('action') !== 'add') return;
-
-    setEditItem(null);
-    setShowAddModal(true);
-
+    setForm({});
     const next = new URLSearchParams(searchParams);
     next.delete('action');
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  // ── Handlers ─────────────────────────────────────────────────────────────
-
-  const handleOpenAdd = () => {
-    setEditItem(null);
-    setShowAddModal(true);
-  };
-
-  const handleOpenEdit = (item) => {
-    setEditItem(item);
-    setShowAddModal(true);
-  };
-
-  const handleSave = async (data) => {
-    if (editItem) {
+  const save = async (data) => {
+    if (form?.item) {
       // The cook just looked at it, so the amount counts as checked
       // (src/utils/amountCheck.js).
-      return updateItem(editItem.id, { ...data, countedAt: new Date() });
+      return updateItem(form.item.id, { ...data, countedAt: new Date() });
     }
     // Bought more of something already here: add it to that item as its own
-    // purchase, with its own expiry date, rather than a second card.
+    // purchase, with its own use-by date, rather than a second row.
     const target = data.alwaysHave ? null : restockTarget(items, data);
     if (target) {
       const result = await restockItem(target.item.id, {
@@ -103,88 +103,112 @@ const Inventory = () => {
         notes: data.notes,
       });
       if (result?.success) {
+        setLandedId(target.item.id);
         showSuccess(
-          `Added to the ${target.item.name} you already had. Each purchase keeps its own expiry date.`
+          `Added to the ${inSentence(target.item.name)} you already had. Each one keeps its own date.`
         );
       }
       return result;
     }
-    return addItem(data);
-  };
-
-  // How much is left now, after a splash of milk here and a slice of cheese
-  // there. Less than before comes off the purchase that goes off first.
-  const handleUpdateAmount = async (item, quantity) => {
-    const result = await confirmAmount(item.id, quantity);
+    const result = await addItem(data);
     if (result?.success) {
-      const unit = item.unit ? ` ${item.unit}` : '';
+      setLandedId(result.id);
       showSuccess(
-        quantity > 0
-          ? `${item.name}: ${formatQuantity(quantity)}${unit} left.`
-          : `${item.name} is used up. It stays here at 0 until you buy more or remove it.`
+        data.alwaysHave
+          ? `${data.name} ${isAre(data.name)} always kept now.`
+          : `Added ${amountText(data.quantity, data.unit)} of ${inSentence(data.name)}.`
       );
     }
     return result;
   };
 
-  const handleOpenDelete = (item) => {
-    setDeleteError('');
-    setDeleteTarget(item);
+  const remove = async (item) => {
+    const result = await deleteItem(item.id);
+    if (result?.success === false) return result;
+    setForm(null);
+    addToast({
+      variant: 'success',
+      message: `${item.name} ${isAre(item.name)} off the list of food at home.`,
+      duration: 7000,
+      action: { label: 'Undo', onClick: () => restoreItem(item) },
+    });
+    return result;
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    const result = await deleteItem(deleteTarget.id);
-    setDeleting(false);
-    if (result?.success) {
-      setDeleteTarget(null);
-    } else {
-      setDeleteError(result?.error || 'Could not delete item. Please try again.');
-    }
+  // A staple is running low while it is waiting on the shopping list.
+  const waiting = useMemo(
+    () =>
+      new Map(
+        listed.filter((l) => l.status !== 'bought').map((l) => [ingredientKey(l.name), l.id])
+      ),
+    [listed]
+  );
+  const setLow = async (item, low) => {
+    const id = waiting.get(ingredientKey(item.name));
+    const result = low ? await addToList({ name: item.name }) : await removeFromList(id);
+    if (result?.success === false) showError(result.error);
+    else
+      addToast({
+        variant: 'success',
+        message: `${item.name} ${isAre(item.name)} ${low ? 'on' : 'off'} the shopping list.`,
+        topic: 'food',
+      });
   };
 
-  // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="inventory-page">
-      {/* Global error banner */}
-      {itemsError && (
-        <Alert variant="danger" className="mb-3">
-          {itemsError}
+    <div className="inventory-page app-bleed">
+      {error && (
+        <Alert variant="danger" className="m-3">
+          {error}
         </Alert>
       )}
 
-      {deleteError && (
-        <Alert variant="warning" dismissible onClose={() => setDeleteError('')} className="mb-3">
-          {deleteError}
-        </Alert>
-      )}
-
-      {/* Main list */}
       <InventoryList
         items={items}
         locations={locations}
         loading={loading}
-        onAdd={handleOpenAdd}
-        onEdit={handleOpenEdit}
-        onDelete={handleOpenDelete}
-        onUpdateAmount={handleUpdateAmount}
-        onImport={() => setShowImportModal(true)}
+        actions={actions}
+        openId={openId}
+        onOpen={setOpenId}
+        landedId={landedId}
+        useFirst={
+          <UseFirst
+            items={eatFirst}
+            idea={suggestions[0]}
+            onPlan={(recipe) => setPlanning(recipe)}
+          />
+        }
+        onAdd={(start) => setForm({ start })}
+        onImport={() => setImportOpen(true)}
+        onEdit={(item) => setForm({ item })}
+        onMove={setMoving}
+        onFreeze={setFreezing}
+        isLow={(item) => waiting.has(ingredientKey(item.name))}
+        onLow={setLow}
+        onWant={async (name) => {
+          const result = await addToList({ name });
+          if (result?.success) showSuccess(`${name} is on the shopping list.`);
+          else showError(result?.error);
+        }}
       />
 
-      {/* Add / Edit modal */}
       <AddItemModal
-        show={showAddModal}
-        onHide={() => setShowAddModal(false)}
-        onSave={handleSave}
+        show={Boolean(form)}
+        onHide={() => setForm(null)}
+        onSave={save}
+        onRemove={remove}
+        onImport={() => {
+          setForm(null);
+          setImportOpen(true);
+        }}
         locations={locations}
-        editItem={editItem}
+        editItem={form?.item ?? null}
+        start={form?.start}
       />
 
-      {/* CSV bulk import modal */}
       <CSVImporter
-        show={showImportModal}
-        onHide={() => setShowImportModal(false)}
+        show={importOpen}
+        onHide={() => setImportOpen(false)}
         locations={locations}
         onImport={importItems}
         importing={importing}
@@ -192,21 +216,34 @@ const Inventory = () => {
         history={importHistory}
       />
 
-      {/* Delete confirmation modal */}
-      <ConfirmModal
-        show={Boolean(deleteTarget)}
-        onHide={() => setDeleteTarget(null)}
-        onConfirm={handleConfirmDelete}
-        loading={deleting}
-        variant="danger"
-        title="Delete Item"
-        message={
-          deleteTarget
-            ? `Are you sure you want to remove "${deleteTarget.name}" from your inventory? This cannot be undone.`
-            : ''
-        }
-        confirmText="Delete"
-      />
+      {moving && (
+        <MoveSheet
+          item={moving}
+          locations={locations}
+          onMove={async (item, to) => {
+            await actions.move(item, to);
+            setLandedId(item.id);
+          }}
+          onHide={() => setMoving(null)}
+        />
+      )}
+      {freezing && (
+        <FreezeSheet
+          item={freezing}
+          locations={locations}
+          freezer={freezerLocation}
+          onFreeze={actions.freeze}
+          onHide={() => setFreezing(null)}
+        />
+      )}
+      {planning && (
+        <PutOnDaySheet
+          recipe={planning}
+          servings={planning.servings || 2}
+          source={MEAL_PLAN_SOURCE}
+          onHide={() => setPlanning(null)}
+        />
+      )}
     </div>
   );
 };

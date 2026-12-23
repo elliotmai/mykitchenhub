@@ -83,7 +83,8 @@ export const canSplitQuantity = (quantity) => Number(quantity) >= MIN_SPLITTABLE
  * @param {number} options.withinDays - how far ahead to look (default 5)
  */
 const useWasteAlerts = ({ withinDays = DEFAULT_ALERT_WINDOW_DAYS } = {}) => {
-  const { items, loading: itemsLoading, error, addItem, updateItem } = useInventory();
+  const inventory = useInventory();
+  const { items, loading: itemsLoading, error, addItem, updateItem } = inventory;
   const { locations, loading: locationsLoading } = useStorageLocations();
 
   const expiringItems = useMemo(
@@ -135,10 +136,12 @@ const useWasteAlerts = ({ withinDays = DEFAULT_ALERT_WINDOW_DAYS } = {}) => {
    *
    * The expiry is not passed in: useInventory recalculates it from the new
    * location, which is the whole point of freezing something.
+   *
+   * `freezer` is the one to use when the kitchen has several.
    */
   const freezeAll = useCallback(
-    async (item) => {
-      if (!freezerLocation) {
+    async (item, freezer = freezerLocation) => {
+      if (!freezer) {
         return { success: false, error: 'Add a freezer in Settings first.' };
       }
       // Say so rather than reporting a success that changed nothing:
@@ -148,7 +151,7 @@ const useWasteAlerts = ({ withinDays = DEFAULT_ALERT_WINDOW_DAYS } = {}) => {
         return { success: false, error: 'That is already in the freezer.' };
       }
       return updateItem(item.id, {
-        locationId: freezerLocation.id,
+        locationId: freezer.id,
         locationType: 'freezer',
       });
     },
@@ -160,8 +163,8 @@ const useWasteAlerts = ({ withinDays = DEFAULT_ALERT_WINDOW_DAYS } = {}) => {
    * chicken tonight and chicken next month.
    */
   const freezeHalf = useCallback(
-    async (item) => {
-      if (!freezerLocation) {
+    async (item, freezer = freezerLocation) => {
+      if (!freezer) {
         return { success: false, error: 'Add a freezer in Settings first.' };
       }
 
@@ -185,7 +188,7 @@ const useWasteAlerts = ({ withinDays = DEFAULT_ALERT_WINDOW_DAYS } = {}) => {
         name: item.name,
         quantity: half,
         unit: item.unit,
-        locationId: freezerLocation.id,
+        locationId: freezer.id,
         locationType: 'freezer',
         notes: item.notes,
         // A shelf life the cook chose travels with the food they chose it for;
@@ -198,7 +201,12 @@ const useWasteAlerts = ({ withinDays = DEFAULT_ALERT_WINDOW_DAYS } = {}) => {
       const kept = await updateItem(item.id, { quantity: quantity - half });
       if (!kept?.success) return kept;
 
-      return { success: true, frozenQuantity: half, remainingQuantity: quantity - half };
+      return {
+        success: true,
+        frozenId: frozen.id ?? null,
+        frozenQuantity: half,
+        remainingQuantity: quantity - half,
+      };
     },
     [addItem, freezerLocation, updateItem]
   );
@@ -206,6 +214,7 @@ const useWasteAlerts = ({ withinDays = DEFAULT_ALERT_WINDOW_DAYS } = {}) => {
   return {
     loading: itemsLoading || locationsLoading,
     error,
+    inventory,
     items,
     locations,
     expiringItems,

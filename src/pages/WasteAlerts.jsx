@@ -1,140 +1,216 @@
 // src/pages/WasteAlerts.jsx
-// Waste alerts — roadmap 6.1 and 6.3.
-//
-// One page answering "what am I about to throw away, and what can I do about
-// it tonight?": the at-risk list, the things the freezer would save, and the
-// recipes that would use them up.
+// Use it up: what is about to be thrown away, and what can be done about it
+// tonight. Use some, freeze it, or cook something that needs it.
 
-import React from 'react';
-import { Alert, Col, Row, Spinner } from 'react-bootstrap';
-import { AlertTriangle } from 'lucide-react';
+import React, { useState } from 'react';
+import { Alert, Button, Spinner } from 'react-bootstrap';
+import { Link } from 'react-router-dom';
+import { ArrowLeft, Snowflake } from 'lucide-react';
 
-import useWasteAlerts, { DEFAULT_ALERT_WINDOW_DAYS } from '../hooks/useWasteAlerts';
-import useRecipeSuggestions from '../hooks/useRecipeSuggestions';
+import { useAuth } from '../hooks/useAuth';
+import { getDaysUntilExpiration, isStaple } from '../hooks/useInventory';
 import useNotifications from '../hooks/useNotifications';
-import {
-  ExpirationSummary,
-  ExpiringItemsList,
-  FreezerSuggestions,
-  NothingAtRisk,
-  RecipeSuggestions,
-  WasteAlertNotifications,
-} from '../components/WasteAlerts';
+import useRecipeSuggestions, { MEAL_PLAN_SOURCE } from '../hooks/useRecipeSuggestions';
+import useWasteAlerts, { DEFAULT_ALERT_WINDOW_DAYS } from '../hooks/useWasteAlerts';
+import PutOnDaySheet from '../cookbook/PutOnDaySheet';
+import CookToUse from '../food/CookToUse';
+import DailyAlerts from '../food/DailyAlerts';
+import FoodPicture from '../food/FoodPicture';
+import { FreezeSheet } from '../food/MoveSheets';
+import { labelForUse } from '../food/FoodRow';
+import { dayWord } from '../food/foodWords';
+import useFoodActions from '../food/useFoodActions';
+import { amountLeft } from '../utils/amounts';
+import { locationName } from '../utils/putAway';
+import '../food/Food.css';
+
+/** "2 days left, use by Friday" */
+const dueLine = (item) => {
+  const days = getDaysUntilExpiration(item.expiresAt);
+  if (days < 0) return `Past its date, ${dayWord(item.expiresAt)}`;
+  if (days === 0) return 'Use it today';
+  if (days === 1) return 'Use it by tomorrow';
+  return `${days} days left, use by ${dayWord(item.expiresAt)}`;
+};
+
+/** "3 weeks", "9 months" */
+const longer = (days) => {
+  if (days < 14) return `${days} days`;
+  if (days < 60) return `${Math.round(days / 7)} weeks`;
+  return `${Math.round(days / 30)} months`;
+};
+
+const AtRisk = ({ item, place, gained, actions, onFreeze }) => {
+  const [busy, setBusy] = useState(false);
+  return (
+    <li className="at-risk" data-testid="expiring-item">
+      <Link to={`/inventory?food=${item.id}`} aria-label={`Open ${item.name}`}>
+        <FoodPicture item={item} />
+        <span>
+          <b>{item.name}</b>
+          <small>{[amountLeft(item.quantity, item.unit), place].filter(Boolean).join(', ')}</small>
+          <small className="is-soon">{dueLine(item)}</small>
+          {gained > 0 && <small>Freezing it buys about {longer(gained)}</small>}
+        </span>
+      </Link>
+      <div>
+        <Button
+          variant="primary"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await actions.use(item);
+            setBusy(false);
+          }}
+        >
+          {labelForUse(item)}
+        </Button>
+        {gained > 0 && (
+          <Button variant="outline-secondary" disabled={busy} onClick={() => onFreeze(item)}>
+            <Snowflake size={17} aria-hidden="true" /> Freeze
+          </Button>
+        )}
+      </div>
+    </li>
+  );
+};
+
+/** The good outcome, said once. */
+const AllFresh = ({ count, days }) => (
+  <div className="cb-none" data-testid="nothing-at-risk">
+    {count === 0 ? (
+      <>
+        <h2>Nothing to keep an eye on yet</h2>
+        <p>Once there is food at home, anything close to its date shows up here.</p>
+        <Link to="/inventory?action=add" className="btn btn-primary">
+          Add food
+        </Link>
+      </>
+    ) : (
+      <>
+        <h2>Nothing is going to waste</h2>
+        <p>Everything at home has more than {days} days left.</p>
+        <Link to="/meal-plan" className="btn btn-primary">
+          See this week
+        </Link>
+      </>
+    )}
+  </div>
+);
 
 const WasteAlerts = () => {
+  const { userProfile } = useAuth();
   const {
     loading,
     error,
+    inventory,
     items,
     locations,
     expiringItems,
-    counts,
     freezerLocation,
     freezerSuggestions,
     freezeAll,
     freezeHalf,
   } = useWasteAlerts();
-
+  const atRisk = expiringItems.filter((i) => !isStaple(i) && Number(i.quantity) > 0);
   const {
     suggestions,
     loading: recipesLoading,
     error: recipesError,
-    addToMealPlan,
   } = useRecipeSuggestions(expiringItems, items);
-
   const {
     notifications,
-    error: notificationsError,
+    error: alertsError,
     markAsRead,
     dismiss,
     clearAll,
   } = useNotifications({ type: 'waste-alert' });
+  const actions = useFoodActions({ inventory, freezeAll, freezeHalf });
 
-  // Nothing expiring is the good outcome, and it gets said once — see
-  // NothingAtRisk — rather than as three separate empty panels.
-  const nothingAtRisk = !loading && counts.total === 0;
+  const [freezing, setFreezing] = useState(null);
+  const [planning, setPlanning] = useState(null);
+
+  const placeOf = (item) => locationName(locations.find((l) => l.id === item.locationId));
+  const gainedBy = (item) => freezerSuggestions.find((s) => s.item.id === item.id)?.daysGained ?? 0;
 
   return (
-    <div className="waste-alerts-page">
-      <div className="mb-4">
-        <h1 className="h3 mb-1 d-flex align-items-center gap-2">
-          <AlertTriangle size={24} className="text-warning" aria-hidden="true" />
-          Waste Alerts
-        </h1>
-        <p className="text-muted mb-0">
-          {counts.total === 0
-            ? 'Nothing needs rescuing today.'
-            : `${counts.total} item${counts.total === 1 ? '' : 's'} to use, freeze or cook soon.`}
-        </p>
+    <div className="app-bleed waste-alerts-page">
+      <div className="page-wrap food">
+        <Link to="/inventory" className="page-back">
+          <ArrowLeft size={19} aria-hidden="true" /> Food at home
+        </Link>
+        <header className="page-top">
+          <h1>Use it up</h1>
+        </header>
+
+        {error && <Alert variant="danger">{error}</Alert>}
+        {alertsError && (
+          <Alert variant="warning">
+            {alertsError}. Anything close to its date is still listed below.
+          </Alert>
+        )}
+        {recipesError && (
+          <Alert variant="warning">
+            {recipesError}. You can still use or freeze what is listed below.
+          </Alert>
+        )}
+
+        {loading ? (
+          <div className="cb-loading">
+            <Spinner size="sm" role="status" aria-label="Looking in the kitchen" /> Looking in the
+            kitchen…
+          </div>
+        ) : (
+          <div className={atRisk.length ? 'use-up' : undefined}>
+            <div>
+              {atRisk.length === 0 ? (
+                <AllFresh count={items.length} days={DEFAULT_ALERT_WINDOW_DAYS} />
+              ) : (
+                <ul className="food-rows">
+                  {atRisk.map((item) => (
+                    <AtRisk
+                      key={item.id}
+                      item={item}
+                      place={placeOf(item)}
+                      gained={gainedBy(item)}
+                      actions={actions}
+                      onFreeze={setFreezing}
+                    />
+                  ))}
+                </ul>
+              )}
+              <DailyAlerts
+                alerts={notifications}
+                texts={userProfile?.preferences?.smsAlerts}
+                days={DEFAULT_ALERT_WINDOW_DAYS}
+                onRead={markAsRead}
+                onDismiss={dismiss}
+                onClearAll={clearAll}
+              />
+            </div>
+            {atRisk.length > 0 && (
+              <CookToUse suggestions={suggestions} loading={recipesLoading} onPlan={setPlanning} />
+            )}
+          </div>
+        )}
       </div>
 
-      {error && (
-        <Alert variant="danger" className="mb-3">
-          {error}
-        </Alert>
+      {freezing && (
+        <FreezeSheet
+          item={freezing}
+          locations={locations}
+          freezer={freezerLocation}
+          onFreeze={actions.freeze}
+          onHide={() => setFreezing(null)}
+        />
       )}
-
-      {/*
-        Both of these used to fail silently: the hooks tracked the error and
-        the page never read it, so a recipe collection that would not load
-        showed as "No recipes use what is expiring right now" — a wrong answer
-        rather than a problem.
-      */}
-      {notificationsError && (
-        <Alert variant="warning" className="mb-3">
-          {notificationsError}. Anything expiring is still listed below.
-        </Alert>
-      )}
-
-      {recipesError && (
-        <Alert variant="warning" className="mb-3">
-          {recipesError}. The freezer suggestions below still work.
-        </Alert>
-      )}
-
-      {loading ? (
-        <div className="text-center py-5">
-          <Spinner role="status" aria-label="Checking your kitchen" />
-          <p className="text-muted mt-2 mb-0">Checking your kitchen…</p>
-        </div>
-      ) : (
-        <>
-          <WasteAlertNotifications
-            notifications={notifications}
-            onMarkRead={markAsRead}
-            onDismiss={dismiss}
-            onClearAll={clearAll}
-          />
-
-          {nothingAtRisk ? (
-            <NothingAtRisk itemCount={items.length} windowDays={DEFAULT_ALERT_WINDOW_DAYS} />
-          ) : (
-            <>
-              <ExpirationSummary counts={counts} />
-
-              <Row className="g-4">
-                <Col lg={6}>
-                  <ExpiringItemsList items={expiringItems} locations={locations} />
-                </Col>
-                <Col lg={6}>
-                  <div className="d-flex flex-column gap-4">
-                    <FreezerSuggestions
-                      suggestions={freezerSuggestions}
-                      freezerLocation={freezerLocation}
-                      onFreezeAll={freezeAll}
-                      onFreezeHalf={freezeHalf}
-                    />
-                    <RecipeSuggestions
-                      suggestions={suggestions}
-                      loading={recipesLoading}
-                      onAddToMealPlan={addToMealPlan}
-                    />
-                  </div>
-                </Col>
-              </Row>
-            </>
-          )}
-        </>
+      {planning && (
+        <PutOnDaySheet
+          recipe={planning}
+          servings={planning.servings || 2}
+          source={MEAL_PLAN_SOURCE}
+          onHide={() => setPlanning(null)}
+        />
       )}
     </div>
   );

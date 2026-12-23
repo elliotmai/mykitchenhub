@@ -239,7 +239,7 @@ const RecipeTin = ({ tin, onOpen, startAt = 0, onSettle }) => {
       <div className="cb-tin__nav">
         <Button
           variant="light"
-          className="cb-round"
+          className="round-btn"
           aria-label="Card before"
           disabled={front === 0}
           onClick={() => spinTo(wheel.current.to - 1)}
@@ -251,7 +251,7 @@ const RecipeTin = ({ tin, onOpen, startAt = 0, onSettle }) => {
         </Button>
         <Button
           variant="light"
-          className="cb-round"
+          className="round-btn"
           aria-label="Next card"
           disabled={front >= cards.length - 1}
           onClick={() => spinTo(wheel.current.to + 1)}
