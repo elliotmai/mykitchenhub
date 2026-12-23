@@ -73,8 +73,13 @@ export const getFreezerBenefit = (item) => {
 /** Half of a quantity, rounded to something a kitchen scale could read. */
 export const halfOf = (quantity) => Math.round((Number(quantity) / 2) * 100) / 100;
 
-/** Is there enough of this to be worth splitting between now and the freezer? */
-export const canSplitQuantity = (quantity) => Number(quantity) >= MIN_SPLITTABLE_QUANTITY;
+/**
+ * Is there enough of this to be worth splitting between now and the freezer?
+ * One egg or one bag is not; a pound and a half of chicken is.
+ */
+export const canSplitQuantity = (quantity, unit = '') =>
+  Number(quantity) >= MIN_SPLITTABLE_QUANTITY ||
+  (Number(quantity) >= 1 && /^(lbs?|pounds?|kg|quarts?|gallons?|l|liters?)$/i.test(unit ?? ''));
 
 /**
  * useWasteAlerts
@@ -177,7 +182,7 @@ const useWasteAlerts = ({ withinDays = DEFAULT_ALERT_WINDOW_DAYS } = {}) => {
       // Covers a quantity of 0, 1, a fraction, and anything unparseable — all
       // of which would otherwise write a second document with a useless
       // quantity, or one the create rule (`quantity > 0`) would reject.
-      if (!Number.isFinite(quantity) || !canSplitQuantity(quantity) || half <= 0) {
+      if (!Number.isFinite(quantity) || !canSplitQuantity(quantity, item.unit) || half <= 0) {
         return { success: false, error: 'There is not enough here to split. Freeze all instead.' };
       }
 

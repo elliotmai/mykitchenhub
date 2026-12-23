@@ -120,8 +120,9 @@ const CSVImporter = ({
             </strong>
             {result.skipped > 0 && (
               <div className="small">
-                {result.skipped} row{result.skipped === 1 ? '' : 's'} skipped. Fix them in your
-                spreadsheet and import again.
+                {result.skipped === 1
+                  ? '1 row skipped. Fix it in your spreadsheet and import again.'
+                  : `${result.skipped} rows skipped. Fix them in your spreadsheet and import again.`}
               </div>
             )}
           </div>
@@ -266,7 +267,7 @@ const CSVImporter = ({
 
       {reading && (
         <p className="text-muted d-flex align-items-center gap-2" role="status">
-          <Spinner size="sm" aria-hidden="true" /> Reading {fileName}…
+          <Spinner as="span" size="sm" aria-hidden="true" /> Reading {fileName}…
         </p>
       )}
 

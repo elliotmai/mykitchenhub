@@ -88,7 +88,7 @@ export const FreezeSheet = ({ item, locations, freezer, onFreeze, onHide }) => {
             <Button variant="primary" onClick={() => go(false)}>
               Freeze all of it
             </Button>
-            {canSplitQuantity(item.quantity) && (
+            {canSplitQuantity(item.quantity, item.unit) && (
               <Button variant="outline-secondary" onClick={() => go(true)}>
                 Freeze half
               </Button>

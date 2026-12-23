@@ -20,9 +20,8 @@ import UseFirst from '../food/UseFirst';
 import useFoodActions from '../food/useFoodActions';
 import { inSentence, isAre } from '../food/foodWords';
 import { isStaple } from '../hooks/useInventory';
-import { amountText } from '../utils/amounts';
 import { ingredientKey } from '../utils/ingredientMeasure';
-import { restockTarget } from '../utils/putAway';
+import { locationName, restockTarget } from '../utils/putAway';
 
 const Inventory = () => {
   const {
@@ -113,10 +112,11 @@ const Inventory = () => {
     const result = await addItem(data);
     if (result?.success) {
       setLandedId(result.id);
+      const place = locations.find((l) => l.id === data.locationId);
       showSuccess(
         data.alwaysHave
           ? `${data.name} ${isAre(data.name)} always kept now.`
-          : `Added ${amountText(data.quantity, data.unit)} of ${inSentence(data.name)}.`
+          : `${data.name} ${isAre(data.name)} in the ${place ? locationName(place) : 'kitchen'} now.`
       );
     }
     return result;
