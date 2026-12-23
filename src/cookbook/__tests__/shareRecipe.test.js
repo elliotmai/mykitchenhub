@@ -12,7 +12,10 @@ const recipe = {
   servings: 4,
   prepTime: 10,
   cookTime: 30,
-  ingredients: [{ name: 'beans', text: '2 cups beans' }, { name: 'salt', text: '1 tsp salt' }],
+  ingredients: [
+    { name: 'beans', text: '2 cups beans' },
+    { name: 'salt', text: '1 tsp salt' },
+  ],
   instructions: ['Soak the beans.', 'Simmer for 30 minutes.'],
 };
 

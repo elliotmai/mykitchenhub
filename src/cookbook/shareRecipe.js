@@ -12,7 +12,15 @@ import { minutesLabel } from '../utils/minutes';
 export const recipeLink = (recipe, origin = window.location.origin) =>
   `${origin}/recipes?recipe=${encodeURIComponent(recipe.id)}`;
 
-const FRACTIONS = { '⅓': '1/3', '⅔': '2/3', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8', '⅕': '1/5' };
+const FRACTIONS = {
+  '⅓': '1/3',
+  '⅔': '2/3',
+  '⅛': '1/8',
+  '⅜': '3/8',
+  '⅝': '5/8',
+  '⅞': '7/8',
+  '⅕': '1/5',
+};
 
 /** The built-in PDF fonts only cover Latin-1, so keep to what they can draw. */
 const plain = (text) =>
@@ -25,7 +33,12 @@ const plain = (text) =>
     .trim();
 
 export const fileNameFor = (recipe) =>
-  `${plain(recipe.name).replace(/[^\w]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'recipe'}.pdf`;
+  `${
+    plain(recipe.name)
+      .replace(/[^\w]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .toLowerCase() || 'recipe'
+  }.pdf`;
 
 /** A one-page-or-more PDF of the recipe: title, facts, ingredients, steps, link. */
 export const buildRecipePdf = async (recipe, link) => {
@@ -44,7 +57,10 @@ export const buildRecipePdf = async (recipe, link) => {
     }
   };
   const write = (text, { size = 11, bold = false, color = 40, indent = 0, gap = 4 } = {}) => {
-    doc.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size).setTextColor(color);
+    doc
+      .setFont('helvetica', bold ? 'bold' : 'normal')
+      .setFontSize(size)
+      .setTextColor(color);
     const lines = doc.splitTextToSize(plain(text), width - indent);
     const lead = size * 1.35;
     lines.forEach((line) => {

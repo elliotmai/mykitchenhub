@@ -2,7 +2,17 @@
 // Everything else you can do with a recipe, behind the three dots.
 
 import React, { useState } from 'react';
-import { ChefHat, ExternalLink, Image, Layers, Pencil, Share2, Soup, Sparkles, Trash2 } from 'lucide-react';
+import {
+  ChefHat,
+  ExternalLink,
+  Image,
+  Layers,
+  Pencil,
+  Share2,
+  Soup,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 
 import Sheet from '../components/Common/Sheet';
 import MoveToDish from '../dishes/MoveToDish';
@@ -34,7 +44,11 @@ const RecipeMenuSheet = ({
     try {
       const result = await shareRecipe(recipe);
       setShareNote(
-        result === 'saved' ? 'PDF saved. The link is copied too.' : result === 'shared' ? 'Shared.' : ''
+        result === 'saved'
+          ? 'PDF saved. The link is copied too.'
+          : result === 'shared'
+            ? 'Shared.'
+            : ''
       );
     } catch {
       setShareNote('Could not make the PDF. Try again.');
