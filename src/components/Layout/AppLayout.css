@@ -7,11 +7,10 @@
    Layout Container
    -------------------------------------------------------------------------- */
 /* The top bar's height, shared by the bar and everything that clears it.
-   Below the sidebar breakpoint it's 52px: on a phone, and inside Hive where
-   Hive's own bar already sits above it, 64px was a tall band for one row of
-   icons. */
+   Below the bottom-tabs breakpoint it's 52px, which is all a phone needs for
+   one row of icons. */
 :root {
-  --mkh-navbar-h: 64px;
+  --mkh-navbar-h: 60px;
 }
 
 @media (max-width: 991.98px) {
@@ -33,54 +32,36 @@
   padding-top: var(--mkh-navbar-h);
   display: flex;
   flex-direction: column;
-  transition: margin-left var(--mkh-transition-base);
-}
-
-/* Desktop: Account for sidebar width */
-@media (min-width: 992px) {
-  .app-layout__main {
-    margin-left: 240px; /* Width of sidebar */
-  }
 }
 
 /* --------------------------------------------------------------------------
    Content Container
+
+   Three columns: a gutter, the page (up to 1280px), a gutter. A page that
+   wants its first band across the whole screen (the week board, an event's
+   cover) puts .app-bleed on it.
    -------------------------------------------------------------------------- */
 .app-layout__content {
   flex: 1;
-  padding: var(--mkh-spacing-lg);
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(var(--mkh-spacing-md), 1fr)
+    [main-start] minmax(0, 1280px) [main-end] minmax(var(--mkh-spacing-md), 1fr)
+    [full-end];
+  align-content: start;
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
+  padding-bottom: var(--mkh-spacing-xl);
 }
 
-@media (max-width: 576px) {
-  .app-layout__content {
-    padding: var(--mkh-spacing-md);
-  }
-}
-
-/* Under the top bar the page title needs a little air, not a full gutter. */
-@media (max-width: 991.98px) {
-  .app-layout__content {
-    padding-top: 0.75rem;
-  }
-}
-
-/* --------------------------------------------------------------------------
-   Page Transitions (optional enhancement)
-   -------------------------------------------------------------------------- */
 .app-layout__content > * {
-  animation: fadeIn 0.2s ease-out;
+  grid-column: main;
+  min-width: 0;
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.app-layout__content > :first-child:not(.app-bleed) {
+  padding-top: 1.25rem;
+}
+
+.app-layout__content > .app-bleed {
+  grid-column: full;
 }

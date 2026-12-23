@@ -124,10 +124,7 @@
 
      These have no text to stretch them, so they need width as well as height.
      ------------------------------------------------------------------------ */
-  .app-navbar__toggle,
   .app-navbar__icon-btn,
-  .app-navbar__user-btn,
-  .app-sidebar__close,
   .btn-close {
     min-width: 44px;
     min-height: 44px;
@@ -144,10 +141,9 @@
   /* ------------------------------------------------------------------------
      Navigation lists
 
-     Sidebar rows were 42px — close enough to look right and just short enough
+     Menu rows were 42px — close enough to look right and just short enough
      to mis-tap the row above.
      ------------------------------------------------------------------------ */
-  .app-sidebar__link,
   .nav-link,
   .list-group-item-action,
   .dropdown-item {

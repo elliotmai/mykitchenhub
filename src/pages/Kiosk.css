@@ -230,7 +230,7 @@
 }
 
 .kiosk__day--today .kiosk__day-number {
-  background: var(--mkh-primary, #2f6f4f);
+  background: var(--mkh-primary, #2f5d46);
   color: #fff;
 }
 
@@ -354,7 +354,7 @@
 }
 
 .kiosk__add-input:focus {
-  outline: 2px solid var(--mkh-primary, #2f6f4f);
+  outline: 2px solid var(--mkh-primary, #2f5d46);
   outline-offset: 1px;
 }
 
@@ -368,7 +368,7 @@
   padding: 0;
   border: none;
   border-radius: var(--mkh-radius-md, 0.5rem);
-  background: var(--mkh-primary, #2f6f4f);
+  background: var(--mkh-primary, #2f5d46);
   color: #fff;
   cursor: pointer;
 }
@@ -388,14 +388,14 @@
 .kiosk__meal-link {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: var(--mkh-primary, #2f6f4f);
+  text-decoration-color: var(--mkh-primary, #2f5d46);
   text-decoration-thickness: 0.3vmin;
   text-underline-offset: 0.5vmin;
 }
 
 .kiosk__meal-link:hover,
 .kiosk__meal-link:focus-visible {
-  color: var(--mkh-primary, #2f6f4f);
+  color: var(--mkh-primary, #2f5d46);
 }
 
 /* Holds the list's space when there is no list, so the add field below it

@@ -49,13 +49,12 @@ import Login from './pages/Login';
 // Everything behind the sign-in gate is split into its own chunk — roadmap 9.2.
 // All eight pages used to land in the initial bundle, so opening the app
 // downloaded and parsed the analytics charts, the CSV parser and the HelloFresh
-// importer before it could show the dashboard. Nobody visits eight pages in a
-// session; most visits are the dashboard and the inventory.
+// importer before it could show the week. Nobody visits eight pages in a
+// session; most visits are the week and the shopping list.
 //
 // `import()` here rather than in src/pages/index.js on purpose: that barrel is
 // what the unit suite imports synchronously, and a lazy barrel would make every
 // component test await a chunk that Jest does not split.
-const Dashboard = lazyWithRetry(() => import('./pages/Dashboard'), 'Dashboard');
 const Inventory = lazyWithRetry(() => import('./pages/Inventory'), 'Inventory');
 const Recipes = lazyWithRetry(() => import('./pages/Recipes'), 'Recipes');
 const MealPlan = lazyWithRetry(() => import('./pages/MealPlan'), 'MealPlan');
@@ -77,7 +76,7 @@ const AppRoutes = () => {
   return (
     // One Suspense boundary around the whole route table rather than one per
     // route: the fallback is the same in every case, and nesting it inside
-    // AppLayout would tear down the navbar and sidebar on each first visit to a
+    // AppLayout would tear down the top bar and tabs on each first visit to a
     // page — the chrome should stay put while the page itself arrives.
     <Suspense fallback={<PageLoader text="Loading…" />}>
       <Routes>
@@ -104,7 +103,6 @@ const AppRoutes = () => {
             </ProtectedRoute>
           }
         >
-          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/recipes" element={<Recipes />} />
           <Route path="/meal-plan" element={<MealPlan />} />
@@ -118,7 +116,7 @@ const AppRoutes = () => {
 
         {/* The fridge board.
             Signed-in like everything else, but deliberately outside AppLayout:
-            it is a wall display, and a navbar and sidebar on a wall display are
+            it is a wall display, and a top bar and tabs on a wall display are
             just things to knock. */}
         <Route
           path="/kiosk"
@@ -131,11 +129,9 @@ const AppRoutes = () => {
           }
         />
 
-        {/* Default Redirect */}
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-
-        {/* 404 - Redirect to Dashboard */}
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        {/* This week's meals are the home page; /dashboard was, and old links
+            and home-screen shortcuts still point at it. */}
+        <Route path="*" element={<Navigate to="/meal-plan" replace />} />
       </Routes>
     </Suspense>
   );

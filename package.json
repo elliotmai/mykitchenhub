@@ -5,8 +5,7 @@
   "description": "Recipe & Inventory Management Progressive Web Application",
   "dependencies": {
     "@anthropic-ai/sdk": "^0.117.1",
-    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
-    "@fontsource-variable/figtree": "^5.3.0",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "@fontsource/bangers": "^5.3.1",
     "@fontsource/barlow-semi-condensed": "^5.3.1",
     "@fontsource/bodoni-moda": "^5.3.1",
@@ -17,6 +16,7 @@
     "@fontsource/mountains-of-christmas": "^5.3.1",
     "@fontsource/rye": "^5.3.1",
     "@fontsource/unifrakturcook": "^5.3.1",
+    "@fontsource/young-serif": "^5.3.1",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "axios": "^1.6.0",

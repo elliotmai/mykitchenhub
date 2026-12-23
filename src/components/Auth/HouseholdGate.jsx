@@ -90,7 +90,7 @@ const HouseholdGate = ({ children }) => {
   const switchTo = useCallback((share) => {
     setActiveKitchen(share || null);
     forgetHousehold();
-    window.location.assign(share ? '/events' : '/dashboard');
+    window.location.assign(share ? '/events' : '/meal-plan');
   }, []);
 
   const run = async (work) => {

@@ -13,13 +13,13 @@
    Body padding doesn't affect fixed elements, so we need to:
    1. Move the navbar down by the safe area amount
    2. Extend the navbar background up behind the status bar
-   3. Adjust main content and sidebar positioning
+   3. Adjust main content positioning
    -------------------------------------------------------------------------- */
 @media all and (display-mode: standalone) {
   /* --- Body background for status bar area --- */
   body {
     /* Background color shows behind status bar */
-    background-color: var(--mkh-bg-card, #ffffff);
+    background-color: var(--mkh-deep);
   }
 
   /* --- Fixed Navbar: Move down and extend background up --- */
@@ -38,36 +38,13 @@
     left: 0;
     right: 0;
     height: var(--safe-top);
-    background-color: var(--mkh-bg-card, #ffffff);
-    /* Match the navbar border */
-    border-bottom: none;
+    background-color: var(--mkh-deep);
   }
 
   /* --- Main Content: Account for shifted navbar --- */
   .app-layout__main {
     /* The bar's height + safe area */
-    padding-top: calc(var(--mkh-navbar-h, 64px) + var(--safe-top)) !important;
-  }
-
-  /* --- Sidebar: Account for shifted navbar --- */
-  .app-sidebar {
-    /* Desktop sidebar starts below navbar */
-    top: calc(64px + var(--safe-top)) !important;
-  }
-
-  /* Mobile sidebar covers full height including safe area */
-  @media (max-width: 991.98px) {
-    .app-sidebar {
-      top: 0 !important;
-      padding-top: var(--safe-top);
-    }
-
-    /* Mobile sidebar header needs extra top padding */
-    .app-sidebar__header {
-      padding-top: calc(var(--mkh-spacing-md, 16px) + var(--safe-top));
-      /* Adjust height to account for safe area */
-      height: calc(64px + var(--safe-top));
-    }
+    padding-top: calc(var(--mkh-navbar-h, 60px) + var(--safe-top)) !important;
   }
 
   /* --- Bottom Safe Area (for home indicator) --- */
@@ -77,8 +54,8 @@
 
   /* --- Side Safe Areas (for curved screens) --- */
   .app-layout__content {
-    padding-left: max(var(--mkh-spacing-lg, 24px), var(--safe-left));
-    padding-right: max(var(--mkh-spacing-lg, 24px), var(--safe-right));
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
   }
 }
 

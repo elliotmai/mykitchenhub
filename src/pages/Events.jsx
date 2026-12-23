@@ -16,7 +16,6 @@ import { shoppingLines, sortEvents } from '../events/eventLogic';
 import ConfirmModal from '../components/Common/ConfirmModal';
 import { useToast } from '../components/Common';
 import { useKitchen } from '../components/Auth/HouseholdGate';
-import PlanSwitch from '../components/Layout/PlanSwitch';
 import './Events.css';
 
 const todayKey = () => {
@@ -101,7 +100,6 @@ const Events = () => {
 
   return (
     <div className="events-page d-flex flex-column gap-3">
-      <PlanSwitch />
       <div className="d-flex align-items-start justify-content-between gap-2">
         <div>
           <h1 className="h3 mb-0">Events</h1>

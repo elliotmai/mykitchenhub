@@ -5,7 +5,7 @@
    wide tablet up, and under it on a phone. */
 
 .meal-plan-page {
-  --meal-breakfast: #fbefd5;
+  --meal-breakfast: #eef5d6;
   --meal-lunch: #e6eef3;
   --meal-dinner: #e4eee7;
   --meal-snack: #f6e6e0;
@@ -259,7 +259,7 @@
 }
 
 .meal-day.is-today {
-  background: linear-gradient(90deg, rgb(227 164 58 / 0.14), transparent 60%);
+  background: linear-gradient(90deg, rgb(207 229 138 / 0.35), transparent 60%);
 }
 
 .meal-day.is-past .meal-day__date {

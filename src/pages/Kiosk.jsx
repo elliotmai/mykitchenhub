@@ -161,7 +161,7 @@ export const Kiosk = () => {
         {/* The way back into the full app. Deliberately small and in a corner:
             it is not what the board is for, and it should not invite a poke. */}
         <Link
-          to="/dashboard"
+          to="/meal-plan"
           className="kiosk__exit"
           aria-label="Open the full app"
           title="Open the full app"

@@ -29,7 +29,7 @@
 /* --------------------------------------------------------------------------
    3. Typography
 
-   Figtree (body) and Bricolage Grotesque (headings) are self-hosted through
+   Hanken Grotesk (body) and Young Serif (headings) are self-hosted through
    @fontsource in src/index.js, so they are part of the precached bundle: no
    request to a third-party origin, and they work in a PWA opened offline.
    font-display: swap means text never waits on them.
@@ -124,7 +124,7 @@ body {
 
 /* Selection colors */
 ::selection {
-  background-color: var(--mkh-primary);
+  background-color: var(--mkh-accent);
   color: var(--mkh-text-primary);
 }
 
