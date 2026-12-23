@@ -671,12 +671,10 @@
   }
 
   .cb-pin .scale-control__row {
-    flex-wrap: nowrap;
-    gap: 8px;
+    gap: 6px 8px;
   }
 
   .cb-pin .scale-control__factor {
-    min-width: 36px;
     padding: 0 4px;
   }
 

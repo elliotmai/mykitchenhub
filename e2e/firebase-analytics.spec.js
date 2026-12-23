@@ -32,7 +32,7 @@ test.describe('firebase analytics', () => {
     // Three real screens, so this covers navigation as well as first paint —
     // GA4's enhanced measurement reports page views from history events, which
     // is exactly what a single-page app does on every navigation.
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 });
 
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
@@ -61,9 +61,10 @@ test.describe('firebase analytics', () => {
 
     await page.goto('/recipes', { waitUntil: 'domcontentloaded' });
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Recipes' })).toBeVisible({
+    await expect(page.getByRole('heading', { level: 1, name: 'Cookbook' })).toBeVisible({
       timeout: 20_000,
     });
+    await page.getByRole('button', { name: 'All recipes' }).click();
     await expect(page.getByText('Seeded Sheet Pan Salmon')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
 

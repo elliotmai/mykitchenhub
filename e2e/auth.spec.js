@@ -16,17 +16,17 @@ test.use({ storageState: SIGNED_OUT_STATE });
 
 test.describe('authentication', () => {
   test('sends a signed-out visitor to the login page', async ({ page }) => {
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
 
     await expect(page).toHaveURL(/\/login/);
     await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
   });
 
-  test('signs in with valid credentials and lands on the dashboard', async ({ page }) => {
+  test('signs in with valid credentials and lands on this week', async ({ page }) => {
     await login(page);
 
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByText(/good (morning|afternoon|evening)/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/meal-plan/);
+    await expect(page.getByRole('button', { name: 'Plan my week' })).toBeVisible();
   });
 
   test('rejects a wrong password with a readable message, not an error code', async ({ page }) => {
@@ -47,8 +47,8 @@ test.describe('authentication', () => {
 
     await page.reload({ waitUntil: 'domcontentloaded' });
 
-    await expect(page).toHaveURL(/\/dashboard/);
-    await expect(page.getByText(/good (morning|afternoon|evening)/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/meal-plan/);
+    await expect(page.getByRole('button', { name: 'Plan my week' })).toBeVisible();
   });
 
   test('redirects an already signed-in user away from the login page', async ({ page }) => {
@@ -56,6 +56,6 @@ test.describe('authentication', () => {
 
     await page.goto('/login', { waitUntil: 'domcontentloaded' });
 
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(/\/meal-plan/);
   });
 });

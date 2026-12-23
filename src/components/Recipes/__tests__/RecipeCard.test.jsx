@@ -36,7 +36,10 @@ describe('RecipeCard', () => {
   });
 
   it('shows total time and how often it has been cooked', () => {
-    render({ recipe: makeRecipe({ prepTime: 10, cookTime: 15, timesCooked: 7 }), onCook: jest.fn() });
+    render({
+      recipe: makeRecipe({ prepTime: 10, cookTime: 15, timesCooked: 7 }),
+      onCook: jest.fn(),
+    });
 
     expect(screen.getByText(/25 min/)).toBeInTheDocument();
     expect(screen.getByText(/Cooked 7×/)).toBeInTheDocument();

@@ -29,11 +29,13 @@ const waitForServiceWorker = async (page) => {
 
 /** Pages that render user-scoped data, and what each should say when it has none. */
 const EMPTY_STATES = [
-  ['/inventory', /your inventory is empty/i],
-  ['/meal-plan', /no meals|nothing planned|plan your week|add a meal/i],
-  ['/waste-alerts', /nothing to keep an eye on yet|nothing is going to waste/i],
-  ['/analytics', /no shopping history yet/i],
-  ['/hellofresh', /no deliveries|nothing logged|add.*delivery/i],
+  ['/meal-plan', /^Nothing planned yet/],
+  ['/inventory', /^Nothing here yet$/],
+  ['/shopping-list', /^Nothing to buy yet$/],
+  ['/events', /no events|first event|plan an event/i],
+  ['/waste-alerts', /^Nothing to keep an eye on yet$/],
+  ['/analytics', /^Nothing bought yet$/],
+  ['/hellofresh', /no deliveries|nothing logged|deliver/i],
 ];
 
 test.describe('a kitchen with nothing in it', () => {
@@ -46,18 +48,14 @@ test.describe('a kitchen with nothing in it', () => {
     });
   }
 
-  test('the dashboard shows real zeroes, not placeholder dashes', async ({ emptyPage }) => {
-    await emptyPage.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  test('the week offers a way to fill it, not a blank board', async ({ emptyPage }) => {
+    await emptyPage.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
 
-    // "--" was what the tiles shipped with. A zero is a fact; a dash is the app
-    // admitting it does not know, which for an empty kitchen is not true.
-    const values = emptyPage.locator('[data-testid="stat-card-value"]');
-    await expect(values.first()).toHaveText(/^\d+$/, { timeout: 20_000 });
-
-    const count = await values.count();
-    for (let i = 0; i < count; i += 1) {
-      await expect(values.nth(i)).not.toHaveText('--');
-    }
+    await expect(
+      emptyPage.getByText('Tap a + to add a meal, or let Plan my week fill it in.')
+    ).toBeVisible();
+    // And no count of food to use soon: nothing is not worth a badge.
+    await expect(emptyPage.locator('.app-navbar__count')).toHaveCount(0);
   });
 
   test('never leaves a spinner running with nothing behind it', async ({ emptyPage }) => {
@@ -65,7 +63,7 @@ test.describe('a kitchen with nothing in it', () => {
 
     // The empty state and a permanent spinner look the same for the first
     // second. Only one of them ends.
-    await expect(emptyPage.getByText(/your inventory is empty/i)).toBeVisible();
+    await expect(emptyPage.getByText('Nothing here yet')).toBeVisible();
     await expect(emptyPage.locator('[role="status"]')).toHaveCount(0);
   });
 });
@@ -88,16 +86,16 @@ test.describe('with no connection', () => {
     // The real question is whether the *data* survives. Before the persistent
     // cache went in (src/services/firebase.js) it did not — Firestore's
     // memory-only cache died with the page's connection and the list emptied,
-    // showing "your inventory is empty" about a fridge with food in it.
+    // showing "Nothing here yet" about a fridge with food in it.
     await page
       .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('link', { name: 'Dashboard' })
+      .getByRole('link', { name: 'This week' })
       .click();
-    await expect(page).toHaveURL(/\/dashboard/);
+    await expect(page).toHaveURL(/\/meal-plan/);
 
     await page
       .getByRole('navigation', { name: 'Main navigation' })
-      .getByRole('link', { name: 'Inventory' })
+      .getByRole('link', { name: 'Food at home' })
       .click();
     await expect(page).toHaveURL(/\/inventory/);
 
@@ -107,7 +105,7 @@ test.describe('with no connection', () => {
   });
 
   test('says so, rather than leaving the cook guessing', async ({ authedPage: page }) => {
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
     await expect(page.locator('.app-footer__version')).toBeVisible();
 
     await page.context().setOffline(true);

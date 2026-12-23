@@ -176,7 +176,6 @@ describe('Shopping List page', () => {
   });
 });
 
-const lineOf = (name) => screen.getByText(name, { selector: 'b' }).closest('li');
 /** The part of the list headed `name`. */
 const part = (name) => screen.getByRole('region', { name: new RegExp(`^${name}`) });
 

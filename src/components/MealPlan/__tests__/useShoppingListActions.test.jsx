@@ -28,7 +28,12 @@ jest.mock('../../../hooks/useShoppingList', () => ({
 
 jest.mock('../../Common', () => ({
   __esModule: true,
-  useToast: () => ({ addToast: mockAddToast, showError: mockShowError, showInfo: mockShowInfo, showSuccess: jest.fn() }),
+  useToast: () => ({
+    addToast: mockAddToast,
+    showError: mockShowError,
+    showInfo: mockShowInfo,
+    showSuccess: jest.fn(),
+  }),
 }));
 
 const render = () => renderHook(() => useShoppingListActions());

@@ -2,7 +2,7 @@
 // notes, a link back to where it came from, and ingredient lines as written.
 
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 import RecipeDetail from '../RecipeDetail';
 import { makeRecipe } from '../../test-utils/factories';

@@ -8,9 +8,7 @@
 // checks at 1280px would assert nothing, because every violation they look for
 // only exists when the viewport is narrow.
 
-const { test, expect } = require('./fixtures');
-
-const HEADER = 'name,quantity,unit,location';
+const { test, expect, chooseCSV, CSV_HEADER: HEADER } = require('./fixtures');
 
 /**
  * Apple's HIG and Android's Material both settle on ~44px as the smallest
@@ -20,11 +18,11 @@ const MIN_TOUCH_TARGET = 44;
 
 /** Every page a cook can reach from the nav. */
 const PAGES = [
-  '/dashboard',
+  '/meal-plan',
   '/inventory',
   '/recipes',
-  '/meal-plan',
   '/shopping-list',
+  '/events',
   '/hellofresh',
   '/waste-alerts',
   '/analytics',
@@ -226,25 +224,7 @@ const openCSVPreview = async (page, text, name = 'phone.csv') => {
       ...Array.from({ length: 40 }, (_, i) => `Wide Item Name Number ${i},${i + 1},ea,Pantry`),
     ].join('\n');
 
-  const modal = page.locator('.modal.show');
-
-  // Same retried click as csv-import.spec.js: under load the button is
-  // occasionally clicked before React has wired it up, and the failure then
-  // reads as a layout bug rather than a dropped click.
-  await expect(async () => {
-    if (!(await modal.isVisible())) {
-      await page.getByRole('button', { name: /import csv/i }).click();
-    }
-    await expect(modal).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
-
-  await modal.getByLabel('Choose a CSV file').setInputFiles({
-    name,
-    mimeType: 'text/csv',
-    buffer: Buffer.from(csv, 'utf8'),
-  });
-
-  return modal;
+  return chooseCSV(page, csv, name);
 };
 
 test.describe('on a phone', () => {
@@ -278,17 +258,21 @@ test.describe('mobile navigation', () => {
   test('reaches the main pages in one tap, without opening the drawer', async ({
     authedPage: page,
   }) => {
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
 
     const bar = page.getByRole('navigation', { name: 'Primary' });
     await expect(bar).toBeVisible();
 
     // One tap, straight to the page — not "open drawer, then tap".
-    await bar.getByRole('link', { name: 'Inventory' }).click();
+    await bar.getByRole('link', { name: 'Food' }).click();
     await expect(page).toHaveURL(/\/inventory/);
 
     await bar.getByRole('link', { name: 'Recipes' }).click();
     await expect(page).toHaveURL(/\/recipes/);
+
+    // Events are one tap from anywhere, not a page inside a page.
+    await bar.getByRole('link', { name: 'Events' }).click();
+    await expect(page).toHaveURL(/\/events/);
   });
 
   test('marks the page you are on, so the bar says where you are', async ({ authedPage: page }) => {
@@ -299,31 +283,27 @@ test.describe('mobile navigation', () => {
       'aria-current',
       'page'
     );
-    await expect(bar.getByRole('link', { name: 'Inventory' })).not.toHaveAttribute(
+    await expect(bar.getByRole('link', { name: 'Food' })).not.toHaveAttribute(
       'aria-current',
       'page'
     );
   });
 
-  test('keeps everything the bar has no room for in the avatar menu', async ({
-    authedPage: page,
-  }) => {
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+  test('keeps everything the bar has no room for behind the gear', async ({ authedPage: page }) => {
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
 
     // One way round the app on a phone: no hamburger beside the bottom bar.
-    await expect(page.getByRole('button', { name: 'Toggle sidebar' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /menu|sidebar/i })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Menu' }).click();
-
-    const menu = page.locator('.app-navbar__dropdown');
-    await expect(menu.getByRole('link', { name: 'Waste Alerts' })).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'HelloFresh' })).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'Analytics' })).toBeVisible();
-    await expect(menu.getByRole('link', { name: 'Settings' })).toBeVisible();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page).toHaveURL(/\/settings/);
+    for (const name of [/^HelloFresh/, /^Spending/, /^Use-it-up alerts/, /^Fridge display/]) {
+      await expect(page.getByRole('link', { name })).toBeVisible();
+    }
   });
 
   test('does not cover the footer it sits above', async ({ authedPage: page }) => {
-    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' });
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
 
     // Scrolled as far down as it goes, the version label must still be readable
     // rather than sitting underneath the bar.
@@ -362,23 +342,26 @@ test.describe('mobile navigation', () => {
   });
 
   // -------------------------------------------------------------------------
-  // Where you are, on routes the bar has no button for
+  // Where you are, on every route
   //
-  // Four tabs cover eight pages. The four that are not on the bar must leave
-  // it showing nothing rather than leaving the previous page's tab lit, which
-  // is a bar that confidently says the wrong thing.
+  // Five tabs cover more than five pages. A page inside a section lights that
+  // section, and one that belongs to none must leave the bar showing nothing
+  // rather than leaving the previous page's tab lit, which is a bar that
+  // confidently says the wrong thing.
   // -------------------------------------------------------------------------
   test('marks exactly one tab, or none at all, on every route', async ({ authedPage: page }) => {
     const expected = {
-      '/dashboard': 'Home',
-      '/inventory': 'Inventory',
+      '/meal-plan': 'Week',
+      '/inventory': 'Food',
+      // Food close to its date is still food.
+      '/waste-alerts': 'Food',
       '/recipes': 'Recipes',
-      '/meal-plan': 'Plan',
-      // On the bar's own terms these are "somewhere else" — reached through
-      // the header's menu or bell, and correctly leaving every tab unlit.
-      '/waste-alerts': null,
+      '/shopping-list': 'Shopping',
+      // Spending is opened from the shopping list.
+      '/analytics': 'Shopping',
+      '/events': 'Events',
+      // Reached through the gear, and correctly leaving every tab unlit.
       '/hellofresh': null,
-      '/analytics': null,
       '/settings': null,
     };
 
@@ -389,11 +372,11 @@ test.describe('mobile navigation', () => {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('.app-footer__version')).toBeVisible();
 
-      // The label element, not the link's textContent: the Alerts tab carries
-      // a count badge inside the link, so reading the whole thing says
-      // "2Alerts" on a kitchen with food going off.
+      // The label element, not the link's textContent: the Food tab carries a
+      // count badge inside the link, so reading the whole thing says "2Food"
+      // on a kitchen with food going off.
       const marked = await bar
-        .locator('[aria-current="page"] .mobile-nav__label')
+        .locator('.mobile-nav__link--active .mobile-nav__label')
         .evaluateAll((labels) => labels.map((l) => l.textContent.trim()));
 
       // One entry per route rather than an assertion per route: a failure then
@@ -409,15 +392,15 @@ test.describe('mobile navigation', () => {
     // path, and opening one is still "in Recipes" — the tab must not go dark
     // just because the URL grew a `?recipe=`.
     await page.goto('/recipes', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Recipes' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cookbook' })).toBeVisible();
     // Recipes open from their own cards, under "All recipes" (the default
-    // groups them into dishes).
+    // keeps them in their books).
     await page.getByRole('button', { name: 'All recipes' }).click();
 
     await page
       .locator('.recipe-card')
       .filter({ hasText: 'Seeded Sheet Pan Salmon' })
-      .getByRole('button', { name: 'View' })
+      .getByRole('button', { name: 'Seeded Sheet Pan Salmon', exact: true })
       .click();
     await expect(page).toHaveURL(/\?recipe=/);
 
@@ -436,7 +419,7 @@ test.describe('mobile navigation', () => {
 
     await page.setViewportSize({ width: portrait.height, height: portrait.width });
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Food at home' })).toBeVisible();
 
     // Landscape on a phone is still narrower than the sidebar breakpoint, so
     // the bar is still the navigation — and it must not have grown a sideways
@@ -458,10 +441,7 @@ test.describe('mobile navigation', () => {
     const { width, height } = page.viewportSize();
 
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
-    await page
-      .getByRole('button', { name: /add item/i })
-      .first()
-      .click();
+    await page.getByRole('button', { name: 'Add food' }).first().click();
 
     const modal = page.locator('.modal.show');
     await expect(modal).toBeVisible();
@@ -515,7 +495,7 @@ test.describe('mobile navigation', () => {
       );
 
       // And every tab is still the thing under your thumb, not the banner.
-      const labels = ['Home', 'Inventory', 'Recipes', 'Plan', 'Shopping'];
+      const labels = ['Week', 'Recipes', 'Shopping', 'Food', 'Events'];
       const underThumb = {};
 
       for (const label of labels) {
@@ -554,12 +534,9 @@ test.describe('mobile navigation', () => {
 test.describe('tap targets that only exist once you open something', () => {
   test('inside the add-item modal', async ({ authedPage: page }) => {
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Food at home' })).toBeVisible();
 
-    await page
-      .getByRole('button', { name: /add item/i })
-      .first()
-      .click();
+    await page.getByRole('button', { name: 'Add food' }).first().click();
     await expect(page.locator('.modal.show')).toBeVisible();
 
     expect(await undersizedTargets(page, MIN_TOUCH_TARGET)).toEqual([]);
@@ -567,15 +544,12 @@ test.describe('tap targets that only exist once you open something', () => {
 
   test('and the modal keeps its submit button clear of the bar', async ({ authedPage: page }) => {
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
-    await page
-      .getByRole('button', { name: /add item/i })
-      .first()
-      .click();
+    await page.getByRole('button', { name: 'Add food' }).first().click();
 
     const modal = page.locator('.modal.show');
     await expect(modal).toBeVisible();
 
-    const submit = modal.getByRole('button', { name: 'Add Item' });
+    const submit = modal.getByRole('button', { name: 'Add it' });
     await submit.scrollIntoViewIfNeeded();
     const box = await submit.boundingBox();
 
@@ -589,7 +563,7 @@ test.describe('tap targets that only exist once you open something', () => {
       [box.x + box.width / 2, box.y + box.height / 2]
     );
 
-    expect(hit).toBe('Add Item');
+    expect(hit).toBe('Add it');
   });
 
   test('on a recipe, the servings stepper and the ½× 1× 2× 3× sizes', async ({
@@ -598,12 +572,12 @@ test.describe('tap targets that only exist once you open something', () => {
     // The scaling control only appears on an open recipe, which the
     // page-level sweep of /recipes never reaches.
     await page.goto('/recipes', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Recipes' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Cookbook' })).toBeVisible();
     await page.getByRole('button', { name: 'All recipes' }).click();
     await page
       .locator('.recipe-card')
       .filter({ hasText: 'Seeded Sheet Pan Salmon' })
-      .getByRole('button', { name: 'View' })
+      .getByRole('button', { name: 'Seeded Sheet Pan Salmon', exact: true })
       .click();
     await expect(page.getByRole('group', { name: 'Scale the recipe' })).toBeVisible();
     await page.getByRole('button', { name: 'Make 2×' }).click();
@@ -614,7 +588,7 @@ test.describe('tap targets that only exist once you open something', () => {
 
   test('in the CSV import preview, rows and all', async ({ authedPage: page }) => {
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Food at home' })).toBeVisible();
 
     const modal = await openCSVPreview(page);
     await expect(modal.getByText('40 ready to import')).toBeVisible();
@@ -628,7 +602,7 @@ test.describe('tap targets that only exist once you open something', () => {
     // The error state is rendered by different code from the happy path and is
     // the one a cook meets on their worst spreadsheet, so it gets measured too.
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Food at home' })).toBeVisible();
 
     const rows = Array.from({ length: 12 }, (_, i) => `,${i + 1},ea,Nowhere At All`);
     const modal = await openCSVPreview(page, [HEADER, ...rows].join('\n'), 'broken.csv');
@@ -659,7 +633,7 @@ test.describe('csv import on a phone', () => {
   // out, where measuring scrollWidth only reports that something does.
   test('keeps the preview inside the screen', async ({ authedPage: page }) => {
     await page.goto('/inventory', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: 'Inventory' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Food at home' })).toBeVisible();
 
     const modal = await openCSVPreview(page);
     await expect(modal.getByText('40 ready to import')).toBeVisible();
@@ -670,44 +644,31 @@ test.describe('csv import on a phone', () => {
 });
 
 test.describe('filters on a phone', () => {
-  // The library's four dropdowns and its tag list used to fill the screen
-  // before a single recipe appeared. Folded away by default, they cost one tap
-  // and give the page back to the recipes.
-  test('start folded away, so the recipes are what you see first', async ({ authedPage: page }) => {
+  // The library's filters used to fill the screen before a single recipe
+  // appeared. Kept in a sheet, they cost one tap and give the page back.
+  test('stay out of the way, so the books are what you see first', async ({ authedPage: page }) => {
     await page.goto('/recipes', { waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('heading', { name: /recipes/i }).first()).toBeVisible();
 
-    const toggle = page.getByRole('button', { name: /filters/i });
-    await expect(toggle).toBeVisible();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByRole('button', { name: 'Filters' })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Search is the one control worth permanent space, so it stays out.
-    await expect(page.getByRole('textbox', { name: 'Search recipes' })).toBeVisible();
-    await expect(page.getByLabel('Filter by difficulty')).not.toBeVisible();
+    await expect(page.getByLabel('Search recipes')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Your cookbooks' })).toBeInViewport();
   });
 
   test('open on a tap, and the controls inside are reachable with a thumb', async ({
     authedPage: page,
   }) => {
     await page.goto('/recipes', { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Filters' }).click();
 
-    const toggle = page.getByRole('button', { name: /filters/i });
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByRole('group', { name: 'Difficulty' })).toBeVisible();
+    await expect(sheet.getByRole('group', { name: 'Free of' })).toBeVisible();
 
-    await expect(page.getByLabel('Filter by difficulty')).toBeVisible();
-    await expect(page.getByLabel('Sort recipes')).toBeVisible();
-
-    // Opening the panel must not push anything off the side of the screen.
+    // Opening it must not push anything off the side of the screen.
     expect(await overflowsHorizontally(page)).toBe(false);
     expect(await undersizedTargets(page, MIN_TOUCH_TARGET)).toEqual([]);
-  });
-
-  test('the toggle itself is big enough to hit', async ({ authedPage: page }) => {
-    await page.goto('/recipes', { waitUntil: 'domcontentloaded' });
-
-    const box = await page.getByRole('button', { name: /filters/i }).boundingBox();
-    expect(box).not.toBeNull();
-    expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET);
   });
 });

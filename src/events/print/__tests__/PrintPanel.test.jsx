@@ -100,3 +100,21 @@ it('someone who can only look sees the cards but no way to change them', () => {
   expect(screen.queryByText('Add a card')).toBeNull();
   expect(screen.getByRole('button', { name: 'Print cards' })).toBeEnabled();
 });
+
+it('says which dishes contain alcohol, on their cards and on the menu', () => {
+  open({
+    menu: [
+      menu[0],
+      {
+        line: { recipeId: 'r3' },
+        label: 'Sangria',
+        recipe: { ingredients: ['1 bottle red wine', '2 oranges'] },
+      },
+    ],
+  });
+  // Both faces of its tent, and nobody else's.
+  expect(onPaper().getAllByText(/^Contains: .*alcohol/)).toHaveLength(2);
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  expect(onPaper().getAllByText('Contains alcohol')).toHaveLength(1);
+  expect(onPaper().getByText('Contains alcohol').closest('.ep-item')).toHaveTextContent('Sangria');
+});

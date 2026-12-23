@@ -38,11 +38,12 @@ const addRecipe = async (page, name, { servings = '2' } = {}) => {
 
   // It then opens on its own page; the specs carry on from the list.
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
-  await page.getByRole('button', { name: /back to recipes/i }).click();
+  await expect(page).toHaveURL(/\?recipe=/);
+  await page.goto('/recipes', { waitUntil: 'domcontentloaded' });
   await showAllRecipes(page);
 };
 
-/** Shows every recipe on its own card, rather than grouped into dishes. */
+/** Shows every recipe on its own card, rather than as books on shelves. */
 const showAllRecipes = async (page) => {
   const all = page.getByRole('button', { name: 'All recipes' });
   await all.click();
@@ -62,17 +63,49 @@ const expectStored = async (name, shouldExist) => {
 /** The card for a named recipe. */
 const cardFor = (page, name) => page.locator('.recipe-card').filter({ hasText: name });
 
+/** Picks something from a card's "More" menu. */
+const fromCardMenu = async (page, name, choice) => {
+  await cardFor(page, name)
+    .getByRole('button', { name: `More for ${name}` })
+    .click();
+  await cardFor(page, name).getByRole('button', { name: choice, exact: true }).click();
+};
+
+/** Opens a recipe from its card. */
+const openRecipe = (page, name) =>
+  cardFor(page, name).getByRole('button', { name, exact: true }).click();
+
 test.describe('recipes', () => {
   test.beforeEach(async ({ authedPage }) => {
     await authedPage.goto('/recipes', { waitUntil: 'domcontentloaded' });
-    await expect(authedPage.getByRole('heading', { name: 'Recipes' })).toBeVisible();
-    // The cards these specs drive are the recipes', not the dishes'.
+    await expect(authedPage.getByRole('heading', { name: 'Cookbook' })).toBeVisible();
+    // The cards these specs drive are the recipes', not the books'.
     await showAllRecipes(authedPage);
   });
 
   test('lists the seeded recipes', async ({ authedPage: page }) => {
     await expect(page.getByText('Seeded Sheet Pan Salmon')).toBeVisible();
     await expect(page.getByText('Seeded Grandma Chili')).toBeVisible();
+  });
+
+  test('takes a book off the shelf, turns to a recipe and puts the book back', async ({
+    authedPage: page,
+  }) => {
+    await page.getByRole('button', { name: 'Books', exact: true }).click();
+    const shelves = page.getByRole('region', { name: 'Your cookbooks' });
+    const spines = shelves.getByRole('button', { name: /, \d+ recipes?$/ });
+    await spines.first().click();
+    await expect(page).toHaveURL(/[?&]book=/);
+
+    // A book opens at its contents; a recipe there turns to its page.
+    await expect(page.getByRole('heading', { name: 'Contents' }).first()).toBeVisible();
+    await page.locator('.cb-contents button').first().click();
+    await expect(page).toHaveURL(/recipe=/);
+    await expect(page.getByRole('list', { name: 'Ingredients' }).first()).toBeVisible();
+
+    await page.locator('.cb-top__back').click();
+    await expect(shelves).toBeVisible();
+    await expect(page).not.toHaveURL(/book=|recipe=/);
   });
 
   test('filters the library by search term', async ({ authedPage: page }) => {
@@ -83,7 +116,7 @@ test.describe('recipes', () => {
   });
 
   test('opens a recipe into a shareable full view', async ({ authedPage: page }) => {
-    await cardFor(page, 'Seeded Sheet Pan Salmon').getByRole('button', { name: 'View' }).click();
+    await openRecipe(page, 'Seeded Sheet Pan Salmon');
 
     await expect(page.getByRole('heading', { name: 'Seeded Sheet Pan Salmon' })).toBeVisible();
     await expect(page.getByText('Heat the oven to 220C.')).toBeVisible();
@@ -121,9 +154,7 @@ test.describe('recipes', () => {
     await addRecipe(page, name);
     await expectStored(name, true);
 
-    await cardFor(page, name)
-      .getByRole('button', { name: `I cooked ${name}` })
-      .click();
+    await fromCardMenu(page, name, 'I cooked this');
 
     await expect
       .poll(async () => (await recipeByName(name))?.timesCooked, { timeout: 10_000 })
@@ -136,9 +167,7 @@ test.describe('recipes', () => {
     await addRecipe(page, name, { servings: '2' });
     await expectStored(name, true);
 
-    await cardFor(page, name)
-      .getByRole('button', { name: `Edit ${name}` })
-      .click();
+    await fromCardMenu(page, name, 'Edit');
 
     const modal = page.locator('.modal.show');
     await expect(modal).toBeVisible();
@@ -160,9 +189,7 @@ test.describe('recipes', () => {
     await addRecipe(page, name);
     await expectStored(name, true);
 
-    await cardFor(page, name)
-      .getByRole('button', { name: `Delete ${name}` })
-      .click();
+    await fromCardMenu(page, name, 'Delete');
 
     const confirm = page.locator('.modal.show');
     await expect(confirm).toBeVisible();
@@ -186,8 +213,10 @@ test.describe('recipes', () => {
     const card = cardFor(page, 'Seeded Grandma Chili');
 
     await expect(card).toHaveCount(1);
-    await expect(card.getByRole('button', { name: /^Delete / })).toHaveCount(0);
-    await expect(card.getByRole('button', { name: /^Edit / })).toHaveCount(0);
+    await card.getByRole('button', { name: 'More for Seeded Grandma Chili' }).click();
+    await expect(card.getByRole('button', { name: 'I cooked this' })).toBeVisible();
+    await expect(card.getByRole('button', { name: 'Delete', exact: true })).toHaveCount(0);
+    await expect(card.getByRole('button', { name: 'Edit', exact: true })).toHaveCount(0);
   });
 
   test('shows the legacy sync dashboard without starting a sync', async ({ authedPage: page }) => {
@@ -219,7 +248,7 @@ test.describe('recipes', () => {
     await expect(page.getByText('Seeded Grandma Chili')).not.toBeVisible();
     await favorites.click();
 
-    await cardFor(page, name).getByRole('button', { name: 'View' }).click();
+    await openRecipe(page, name);
     await page.getByRole('button', { name: /Add a note/ }).click();
     await page.getByLabel(/Our notes/).fill('Brought to Halloween 2004, big hit');
     await page.getByRole('button', { name: 'Save note' }).click();

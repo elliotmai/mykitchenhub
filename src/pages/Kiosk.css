@@ -217,7 +217,7 @@
 .kiosk__day-meal {
   display: block;
   font-family: var(--mkh-font-display);
-  font-size: calc(2 * var(--u));
+  font-size: calc(2.1 * var(--u));
   line-height: 1.2;
   text-wrap: balance;
 }
@@ -283,7 +283,7 @@
   align-items: center;
   gap: 12px;
   min-height: calc(4.4 * var(--u));
-  font-size: calc(2.1 * var(--u));
+  font-size: calc(2 * var(--u));
   line-height: 1.25;
 }
 
