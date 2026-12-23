@@ -182,3 +182,61 @@ it('passes the account calls through to Supabase', async () => {
   mockAuth.updateUser.mockResolvedValueOnce({ data: {}, error: { code: 'weak_password' } });
   await expect(auth.updatePassword({}, 'x')).rejects.toMatchObject({ code: 'auth/weak-password' });
 });
+
+describe('the first answer about who is signed in', () => {
+  const unsubscribe = jest.fn();
+  const listen = () => {
+    const next = jest.fn();
+    const stop = auth.onAuthStateChanged(auth.getAuth(), next);
+    return { next, stop };
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+
+  beforeEach(() => {
+    mockAuth.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe } } });
+  });
+
+  // supabase-js throws (instead of saying "nobody") when the saved session has
+  // run out and carries no refresh token, and then never sends its first event.
+  it('is "nobody" when the saved session cannot be read or renewed', async () => {
+    mockAuth.getSession.mockRejectedValueOnce(new Error('Auth session missing!'));
+    const { next } = listen();
+    await settle();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next).toHaveBeenCalledWith(null);
+  });
+
+  it('comes from Supabase alone when the session reads fine', async () => {
+    const { next } = listen();
+    await settle();
+    expect(next).not.toHaveBeenCalled();
+    mockAuth.onAuthStateChange.mock.calls[0][0]('INITIAL_SESSION', { user: sbUser });
+    await settle();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next.mock.calls[0][0].uid).toBe('u-1');
+  });
+
+  it('never signs out someone Supabase already reported', async () => {
+    let fail;
+    mockAuth.getSession.mockReturnValueOnce(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      })
+    );
+    const { next } = listen();
+    mockAuth.onAuthStateChange.mock.calls[0][0]('SIGNED_IN', { user: sbUser });
+    await settle();
+    fail(new Error('Auth session missing!'));
+    await settle();
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing once nobody is listening', async () => {
+    mockAuth.getSession.mockRejectedValueOnce(new Error('Auth session missing!'));
+    const { next, stop } = listen();
+    stop();
+    await settle();
+    expect(next).not.toHaveBeenCalled();
+    expect(unsubscribe).toHaveBeenCalled();
+  });
+});

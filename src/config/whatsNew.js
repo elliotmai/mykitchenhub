@@ -23,6 +23,7 @@ export const WHATS_NEW = [
       'Food at home shows how full things are. Tap a food to use, refill, replace, toss or freeze it, and every one can be undone.',
       'The shopping list is grouped by store. Add your stores, send each item to one, and it remembers. When you are home, Put it away fills the kitchen.',
       'Events, spending, HelloFresh and the fridge display each have a clear way in and a clear way out. Printed cards and menus say when a dish contains alcohol.',
+      'No more endless “Loading...”. If your sign-in has run out you go straight to the sign-in page, and a slow connection gives you a Try again button.',
     ],
   },
   {
