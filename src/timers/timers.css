@@ -93,6 +93,11 @@ body:has(.kiosk) .kitchen-timer-add {
   box-shadow: var(--mkh-shadow-lg);
 }
 
+.kitchen-timer-alarm__card h2 {
+  color: inherit;
+  text-wrap: balance;
+}
+
 .kitchen-timer-alarm__bell {
   margin-bottom: var(--mkh-spacing-md);
   animation: kitchen-timer-ring 1s ease-in-out infinite;

@@ -3,7 +3,7 @@
 // wide screen (navItems.js). display:none above the breakpoint.
 
 import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useKitchen } from '../Auth/HouseholdGate';
 import { isNavItemActive, navItemsFor } from './navItems';
 import './MobileNav.css';
@@ -19,9 +19,11 @@ const MobileNav = ({ alertCount = 0 }) => {
           const count = item.counts === 'alerts' ? alertCount : 0;
           return (
             <li key={item.path} className="mobile-nav__item">
-              <NavLink
+              {/* Not a NavLink: that only marks its own address, and Food is also lit on the use-it-up page. */}
+              <Link
                 to={item.path}
                 className={`mobile-nav__link ${lit ? 'mobile-nav__link--active' : ''}`}
+                aria-current={lit ? 'page' : undefined}
               >
                 <span className="mobile-nav__icon-wrap">
                   <item.icon size={23} strokeWidth={2} aria-hidden="true" />
@@ -32,7 +34,7 @@ const MobileNav = ({ alertCount = 0 }) => {
                   ) : null}
                 </span>
                 <span className="mobile-nav__label">{item.short || item.label}</span>
-              </NavLink>
+              </Link>
             </li>
           );
         })}

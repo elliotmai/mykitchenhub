@@ -376,7 +376,7 @@ test.describe('mobile navigation', () => {
       // count badge inside the link, so reading the whole thing says "2Food"
       // on a kitchen with food going off.
       const marked = await bar
-        .locator('.mobile-nav__link--active .mobile-nav__label')
+        .locator('[aria-current="page"] .mobile-nav__label')
         .evaluateAll((labels) => labels.map((l) => l.textContent.trim()));
 
       // One entry per route rather than an assertion per route: a failure then

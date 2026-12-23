@@ -46,10 +46,11 @@ const Navbar = ({ alertCount = 0 }) => {
             const lit = isNavItemActive(item, pathname);
             const count = item.counts === 'alerts' ? alertCount : 0;
             return (
-              <NavLink
+              <Link
                 key={item.path}
                 to={item.path}
                 className={`app-navbar__tab ${lit ? 'app-navbar__tab--active' : ''}`}
+                aria-current={lit ? 'page' : undefined}
               >
                 <item.icon size={20} aria-hidden="true" />
                 {item.label}
@@ -59,7 +60,7 @@ const Navbar = ({ alertCount = 0 }) => {
                     <span className="visually-hidden"> to use soon</span>
                   </span>
                 ) : null}
-              </NavLink>
+              </Link>
             );
           })}
         </nav>

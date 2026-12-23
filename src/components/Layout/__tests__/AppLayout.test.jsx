@@ -17,6 +17,12 @@ import {
 } from '../../../test-utils';
 import { asDocs, makeItem, makeLocation, daysFromNow } from '../../../test-utils/factories';
 
+let mockKitchen = { active: null, shares: [], own: 'h1' };
+jest.mock('../../Auth/HouseholdGate', () => ({
+  ...jest.requireActual('../../Auth/HouseholdGate'),
+  useKitchen: () => mockKitchen,
+}));
+
 const UID = 'test-uid';
 
 const LOCATIONS = [makeLocation({ id: 'loc-fridge', label: 'Main Fridge', type: 'fridge' })];
@@ -83,5 +89,30 @@ describe('AppLayout top bar', () => {
 
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
     expect(screen.queryByRole('button', { name: /menu/i })).not.toBeInTheDocument();
+  });
+});
+
+describe('AppLayout What’s New', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => {
+    mockKitchen = { active: null, shares: [], own: 'h1' };
+  });
+
+  it('tells the household what changed', async () => {
+    await renderLayout();
+
+    expect(await screen.findByText("What's new")).toBeInTheDocument();
+  });
+
+  it('is not shown to an event partner, whose pages it does not match', async () => {
+    mockKitchen = {
+      active: { shareId: 's1', kind: 'partner', household: 'h2' },
+      shares: [],
+      own: null,
+    };
+    renderWithProviders(<AppLayout />, { route: '/events' });
+
+    expect(await screen.findAllByRole('link', { name: 'Events' })).not.toHaveLength(0);
+    expect(screen.queryByText("What's new")).not.toBeInTheDocument();
   });
 });

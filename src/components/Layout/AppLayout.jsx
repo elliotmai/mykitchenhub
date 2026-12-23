@@ -11,6 +11,7 @@ import Navbar from './Navbar';
 import MobileNav from './MobileNav';
 import Footer from './Footer';
 import { WhatsNew } from '../Common';
+import { useKitchen } from '../Auth/HouseholdGate';
 import './AppLayout.css';
 
 /**
@@ -22,6 +23,7 @@ import './AppLayout.css';
 const AppLayout = () => {
   const { counts } = useWasteAlerts();
   const alertCount = counts.total;
+  const { active: partnerKitchen } = useKitchen();
   const navigate = useNavigate();
 
   // On the fridge tablet only, drift back to the board once everyone has walked
@@ -46,8 +48,8 @@ const AppLayout = () => {
 
       <MobileNav alertCount={alertCount} />
 
-      {/* Accumulating "What's New" popup */}
-      <WhatsNew />
+      {/* Not for an event partner: it names the pages they do not have. */}
+      {!partnerKitchen && <WhatsNew />}
     </div>
   );
 };

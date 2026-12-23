@@ -208,11 +208,12 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
+  flex: none;
   min-height: 46px;
   white-space: nowrap;
 }
 
-.week-meal__main {
+.week-meal__acts .week-meal__main {
   flex: 0 1 150px;
 }
 
