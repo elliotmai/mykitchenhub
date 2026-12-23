@@ -22,7 +22,7 @@ const setup = (overrides = {}, props = {}) => {
 describe('favorite', () => {
   it('stars a recipe and shows when it is a favorite', async () => {
     const { user, onToggleFavorite, recipe } = setup();
-    const star = screen.getByRole('button', { name: 'Add to favorites' });
+    const star = screen.getByRole('button', { name: 'Favorite Chili' });
     expect(star).toHaveAttribute('aria-pressed', 'false');
     await user.click(star);
     expect(onToggleFavorite).toHaveBeenCalledWith(recipe);
@@ -30,7 +30,7 @@ describe('favorite', () => {
 
   it('reads as a favorite when it is one', () => {
     setup({ favorite: true });
-    expect(screen.getByRole('button', { name: 'Favorite' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Favorite Chili' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
@@ -73,7 +73,7 @@ describe('rename', () => {
     await user.click(screen.getByRole('button', { name: 'Rename Chili' }));
     await user.type(screen.getByLabelText('Recipe name'), 'x{Escape}');
     expect(onRename).not.toHaveBeenCalled();
-    expect(screen.getByRole('heading', { name: 'Chili' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Chili', level: 1 })).toBeInTheDocument();
   });
 });
 
@@ -105,7 +105,6 @@ describe('our notes', () => {
   it('offers nothing to add when it cannot save', () => {
     render(<RecipeDetail recipe={makeRecipe({ name: 'Chili' })} onBack={jest.fn()} />);
     expect(screen.queryByRole('button', { name: /Add a note/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /favorites/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Rename/ })).not.toBeInTheDocument();
   });
 });

@@ -11,7 +11,7 @@ jest.mock('recharts', () => require('../../../test-utils/rechartsMock')());
 
 import ChartFrame from '../ChartFrame';
 import TopItemsChart, { truncateName, tooltipItemName } from '../TopItemsChart';
-import SpendTrendChart, { LastPointLabel } from '../SpendTrendChart';
+import SpendTrendChart, { MonthLabel, labeledMonths } from '../SpendTrendChart';
 import StoreChart, { tooltipStoreName } from '../StoreChart';
 import FrequentItemsTable from '../FrequentItemsTable';
 
@@ -173,15 +173,15 @@ describe('TopItemsChart', () => {
     render(<TopItemsChart items={[]} />);
 
     expect(
-      screen.getByText(/add a few items to your inventory and your regulars will show up/i)
+      screen.getByText(/add some food at home and your regulars show up/i)
     ).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('shows a dash in the table for an item with no recorded price', () => {
+  it('says so in the table for an item with no recorded price', () => {
     render(<TopItemsChart items={[item({ averagePrice: null })]} />);
 
-    expect(screen.getByRole('cell', { name: '—' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'No price' })).toBeInTheDocument();
   });
 
   it('gives two long names their own row instead of stacking them on one', () => {
@@ -242,25 +242,27 @@ describe('TopItemsChart', () => {
 // SpendTrendChart
 // ---------------------------------------------------------------------------
 
-describe('LastPointLabel', () => {
-  it('labels only the final point', () => {
-    const { container } = render(
+describe('MonthLabel', () => {
+  const label = (props) =>
+    render(
       <svg>
-        <LastPointLabel x={10} y={20} value={12.5} index={2} lastIndex={2} />
+        <MonthLabel x={10} y={20} width={40} value={12.5} index={2} labeled={[2]} {...props} />
       </svg>
-    );
+    ).container.querySelector('text');
 
-    expect(container.querySelector('text')).toHaveTextContent('$12.50');
+  it('writes the amount over the months that get one', () => {
+    expect(label()).toHaveTextContent('$13');
   });
 
-  it('renders nothing for the points in between', () => {
-    const { container } = render(
-      <svg>
-        <LastPointLabel x={10} y={20} value={12.5} index={0} lastIndex={2} />
-      </svg>
-    );
+  it('leaves the other months, and a month with nothing in it, bare', () => {
+    expect(label({ index: 0 })).toBeNull();
+    expect(label({ value: 0 })).toBeNull();
+  });
 
-    expect(container.querySelector('text')).toBeNull();
+  it('picks the latest month and the one that cost most', () => {
+    expect(labeledMonths([{ spend: 4 }, { spend: 30 }, { spend: 12 }])).toEqual([2, 1]);
+    expect(labeledMonths([{ spend: 4 }, { spend: 30 }])).toEqual([1]);
+    expect(labeledMonths([])).toEqual([]);
   });
 });
 
@@ -270,20 +272,20 @@ describe('SpendTrendChart', () => {
     { key: '2026-08', label: 'Aug', spend: 3, purchases: 1 },
   ];
 
-  it('plots one line and tabulates the months behind it', () => {
+  it('plots a bar per month and tabulates the months behind it', () => {
     const { container } = render(<SpendTrendChart months={months} />);
 
-    expect(container.querySelectorAll('.recharts-line')).toHaveLength(1);
+    expect(container.querySelectorAll('.recharts-bar-rectangle')).toHaveLength(2);
 
     const table = screen.getByRole('table');
     expect(within(table).getByRole('rowheader', { name: 'Jul' })).toBeInTheDocument();
     expect(within(table).getByRole('cell', { name: '$15.50' })).toBeInTheDocument();
   });
 
-  it('explains the blank rather than drawing a flat zero line', () => {
+  it('explains the blank rather than drawing nothing', () => {
     render(<SpendTrendChart months={[]} />);
 
-    expect(screen.getByText(/record a price when you add an item/i)).toBeInTheDocument();
+    expect(screen.getByText(/write a price when you add food/i)).toBeInTheDocument();
   });
 });
 
@@ -311,7 +313,7 @@ describe('StoreChart', () => {
   it('asks for store names when none were recorded', () => {
     render(<StoreChart stores={[]} />);
 
-    expect(screen.getByText(/note the store when you add an item/i)).toBeInTheDocument();
+    expect(screen.getByText(/say which store when you put food away/i)).toBeInTheDocument();
   });
 
   it('tells two branches of the same chain apart on the axis', () => {
@@ -361,7 +363,7 @@ describe('StoreChart', () => {
     const table = screen.getByRole('table');
     expect(within(table).getByRole('cell', { name: '$0.00' })).toBeInTheDocument();
     expect(within(table).getByRole('cell', { name: '3' })).toBeInTheDocument();
-    expect(within(table).getByRole('cell', { name: '—' })).toBeInTheDocument();
+    expect(within(table).getByRole('cell', { name: 'No price' })).toBeInTheDocument();
   });
 });
 
@@ -388,7 +390,7 @@ describe('FrequentItemsTable', () => {
   it('renders an empty state rather than a headers-only table', () => {
     render(<FrequentItemsTable items={[]} />);
 
-    expect(screen.getByText(/nothing tracked yet/i)).toBeInTheDocument();
+    expect(screen.getByText(/add food at home and this fills in/i)).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });
