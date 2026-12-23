@@ -40,6 +40,8 @@ import {
   stepNeeds,
 } from './cookPlan';
 import ScaleControl from './ScaleControl';
+import { fractionText, stepText } from '../../utils/amounts';
+import { minutesLabel } from '../../utils/minutes';
 import './CookMode.css';
 
 /** "Brown the beef: Cook it for 8 minutes" → a title and the rest, when the prefix is a short heading. */
@@ -245,7 +247,7 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
   if (page === 0) {
     const facts = [
       recipe.prepTime || recipe.cookTime
-        ? `${(Number(recipe.prepTime) || 0) + (Number(recipe.cookTime) || 0)} min`
+        ? minutesLabel((Number(recipe.prepTime) || 0) + (Number(recipe.cookTime) || 0))
         : null,
       asWritten
         ? recipe.servingsText || (recipe.servings ? `Serves ${recipe.servings}` : null)
@@ -254,7 +256,7 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
     card = (
       <div className="cook-mode-body cook-mode-body--gather">
         <div className="cook-mode-main">
-          <span className="cook-mode-stepno">{facts.join(' · ') || 'Ingredients'}</span>
+          <span className="cook-mode-stepno">{facts.join(', ') || 'Ingredients'}</span>
           <h2 className="cook-mode-title">{recipe.name}</h2>
           <p className="cook-mode-text">
             {steps.length
@@ -289,7 +291,7 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
                   <span className="cook-mode-check" aria-hidden="true">
                     {gathered.includes(n) && <Check size={16} />}
                   </span>
-                  {line}
+                  <span>{fractionText(line)}</span>
                 </button>
               </li>
             ))}
@@ -311,7 +313,7 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
               Step {first + 1} of {steps.length}
             </span>
             {title && <h2 className="cook-mode-title">{title}</h2>}
-            <p className="cook-mode-text cook-mode-step">{body}</p>
+            <p className="cook-mode-text cook-mode-step">{stepText(body)}</p>
             <div className="cook-mode-timer">{timer(first)}</div>
           </div>
           {firstNeeds.length > 0 && (
@@ -327,11 +329,11 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
         <div className="cook-mode-body cook-mode-body--parallel">
           <section className="cook-mode-wait" aria-label={`Step ${first + 1}`}>
             <span className="cook-mode-stepno">
-              <Hourglass size={16} aria-hidden="true" /> Step {first + 1} of {steps.length} · Start
+              <Hourglass size={16} aria-hidden="true" /> Step {first + 1} of {steps.length}. Start
               this, then keep going
             </span>
             {title && <h2 className="cook-mode-title">{title}</h2>}
-            <p className="cook-mode-text cook-mode-step">{body}</p>
+            <p className="cook-mode-text cook-mode-step">{stepText(body)}</p>
             <StepIngredients items={firstNeeds} compact />
             <div className="cook-mode-timer">{timer(first)}</div>
           </section>
@@ -410,10 +412,10 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
         {card}
         {upNext && (
           <div className="cook-mode-next" aria-label="Up next">
-            <span className="cook-mode-next-label">Up next · {upNext.label}</span>
+            <span className="cook-mode-next-label">Up next, {upNext.label.toLowerCase()}</span>
             <span className="cook-mode-next-text">
               {upNext.title && <strong>{upNext.title}. </strong>}
-              {upNext.body}
+              {stepText(upNext.body)}
             </span>
           </div>
         )}
@@ -425,7 +427,8 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
         </Button>
         {page < last ? (
           <Button variant="primary" onClick={() => go(page + 1)}>
-            {page === 0 ? 'Start step 1' : 'Next step'} <ArrowRight size={18} />
+            {page === 0 ? 'Start step 1' : 'Next step'}
+            <ArrowRight size={18} aria-hidden="true" />
           </Button>
         ) : onCooked && !logged ? (
           <Button variant="primary" disabled={logging} onClick={logCook}>

@@ -710,7 +710,7 @@ const useMealPlan = () => {
         return { success: false, error: 'Servings must be greater than 0.' };
 
       try {
-        await addDoc(collection(db, 'users', user.uid, 'mealPlanEntries'), {
+        const ref = await addDoc(collection(db, 'users', user.uid, 'mealPlanEntries'), {
           date,
           mealType,
           recipeId,
@@ -727,7 +727,7 @@ const useMealPlan = () => {
           // A dish planned as itself: the recipe is chosen when cooking.
           ...(dishId ? { dishId } : {}),
         });
-        return { success: true };
+        return { success: true, id: ref?.id ?? null };
       } catch (err) {
         console.error('Error scheduling meal:', err);
         return {

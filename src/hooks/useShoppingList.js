@@ -257,11 +257,11 @@ const useShoppingList = () => {
       if (!document) return { success: false, error: 'Give the item a name.' };
 
       try {
-        await addDoc(collection(db, 'users', user.uid, 'shoppingItems'), {
+        const ref = await addDoc(collection(db, 'users', user.uid, 'shoppingItems'), {
           ...document,
           createdAt: serverTimestamp(),
         });
-        return { success: true };
+        return { success: true, id: ref?.id ?? null };
       } catch (err) {
         console.error('Error adding shopping item:', err);
         return {

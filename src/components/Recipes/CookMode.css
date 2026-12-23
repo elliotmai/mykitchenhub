@@ -356,6 +356,18 @@
   padding-right: min(220px, 30vw);
 }
 
+@media (max-width: 575.98px) {
+  .cook-mode-nav {
+    gap: 8px;
+    padding-right: 64px;
+  }
+
+  .cook-mode-nav .btn {
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+}
+
 .cook-mode-nav .btn {
   min-height: 56px;
   font-size: var(--mkh-font-size-lg);

@@ -1,116 +1,129 @@
 // src/pages/RecipeDetail.jsx
-// Full view of a single recipe — Phase 4.1.
+// A recipe, in the book it came from — `/recipes?recipe=<id>`, or
+// `/recipes?book=<id>` for a book opened at its contents.
 //
-// Reached from the library as `/recipes?recipe=<id>`, which keeps the app's
-// seven top-level routes exactly as they are while still giving the detail view
-// its own shareable URL.
+// The page itself is small: a way back, the open book (src/cookbook), and what
+// to do with the recipe on show. Handwritten cards come out of the tin as
+// cards instead. Turning a page changes the address too, so a link always
+// opens the recipe that was on the table.
 //
-// The ingredient list marks what is already in the kitchen. Matching is on the
-// normalized name, the same field the inventory writes, so "Chicken Breast" in
-// the fridge lights up "chicken breast" in a recipe. An ingredient the kitchen
-// does not have but can make — buttermilk, with milk and a lemon in — says what
-// it is made from instead (src/utils/homemade.js).
-//
-// The servings control above the list rescales every amount for the screen
-// only (src/utils/recipeScale.js): salt and spice are scaled back past 2×,
-// eggs stay whole, and baking gets a warning outside ½×–2×. Cook mode opens
-// at the same size.
+// The servings control rescales every amount for the screen only
+// (src/utils/recipeScale.js): salt and spice are scaled back past 2×, eggs
+// stay whole, and baking gets a warning outside ½×–2×. Cook mode opens at the
+// same size.
 
-import { tagLabel } from '../utils/tags';
-import React, { useState } from 'react';
-import { Card, Badge, Button, Row, Col, Alert, ListGroup, Spinner } from 'react-bootstrap';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Alert, Button, Spinner } from 'react-bootstrap';
 import {
   ArrowLeft,
-  Clock,
-  Users,
+  Bookmark,
+  CalendarPlus,
   ChefHat,
-  Pencil,
-  Trash2,
-  Check,
-  UtensilsCrossed,
-  Play,
+  ChevronLeft,
+  ChevronRight,
+  List,
+  MoreHorizontal,
+  RefreshCw,
 } from 'lucide-react';
 
-import { totalTime, instructionSteps, normalizeName, SOURCE_LABELS } from '../hooks/useRecipes';
-import StepTimer from '../timers/StepTimer';
-import { MoveToDish } from '../dishes/DishView';
 import CookMode from '../components/Recipes/CookMode';
-import { describeMakeFrom, makeFrom, stockKeys } from '../utils/homemade';
-import { ingredientKey } from '../utils/ingredientMeasure';
-import { recipeKind, scaleRecipe } from '../utils/recipeScale';
-import {
-  describeStandIn,
-  ingredientRole,
-  satisfies,
-  standInFor,
-} from '../utils/ingredientOntology';
-import StepNeeds from '../components/Recipes/StepNeeds';
-import ScaleControl from '../components/Recipes/ScaleControl';
-import { FavoriteButton, OurNotes, RecipeTitle } from '../components/Recipes/RecipePersonal';
+import OpenBook from '../cookbook/OpenBook';
+import RecipeMenuSheet from '../cookbook/RecipeMenuSheet';
+import { ContentsPage, IngredientsPage, MethodPage, TitlePage } from '../cookbook/RecipePages';
+import TinCard from '../cookbook/TinCard';
+import { cardImage } from '../cookbook/RecipeTin';
+import { TIN, shelveRecipes } from '../cookbook/books';
+import { baseServings, servingsFactor } from '../utils/recipeScale';
+import '../cookbook/Cookbook.css';
 
-/** "https://www.example.com/x" → "example.com", or null for anything that isn't an http(s) URL. */
-const hostOf = (url) => {
-  try {
-    const parsed = new URL(url);
-    return /^https?:$/.test(parsed.protocol) ? parsed.hostname.replace(/^www\./, '') : null;
-  } catch {
-    return null;
-  }
-};
+const NOTHING = [];
 
 /**
- * RecipeDetail
- *
- * @param {object}   recipe          - recipes/{id} document, or null when missing
- * @param {boolean}  loading
- * @param {array}    inventoryNames  - normalized names currently in the kitchen
- * @param {array}    inventoryItems  - the inventory documents, for staples and
- *                                     for what can be made from them
- * @param {function} onBack          - () => void
- * @param {function} onCook          - (recipe) => void — logs a cook ("I cooked this")
- * @param {function} onEdit          - (recipe) => void
- * @param {function} onDelete        - (recipe) => void
- * @param {function} onRename        - (recipe, name) => Promise — any recipe can be renamed
- * @param {function} onToggleFavorite - (recipe) => void
- * @param {function} onSaveNotes     - (recipe, text) => Promise — "Our notes"
+ * @param {object}   recipe     - recipes/{id} document; null when missing
+ * @param {object}   [book]     - the book it is in (from shelveRecipes)
+ * @param {boolean}  [contents] - a book opened with no recipe picked yet
+ * @param {string}   [backLabel]
+ * @param {number}   [servings] - open it scaled to this many (from a planned meal)
+ * @param {boolean}  [kitchen]  - false for someone who shares only events and recipes
+ * @param {object}   [arrival]  - ref describing the spine it came off the shelf from
+ * @param {function} onBack     - (shut) => void; `shut` says where the closed book lies
+ * @param {function} [onShow]   - (recipeId | null) => void, when a page is turned
+ * @param {function} [onPutOnDay]   - (recipe, servings) => void
+ * @param {function} [onAddMissing] - (rows, recipe, factor) => Promise
  */
 const RecipeDetail = ({
   recipe,
+  book: bookProp = null,
+  contents = false,
   loading = false,
-  inventoryNames = [],
-  inventoryItems = [],
+  inventoryNames = NOTHING,
+  inventoryItems = NOTHING,
+  backLabel = 'Back to the shelf',
+  servings = null,
+  kitchen = true,
+  mayDelete,
+  arrival = null,
   onBack,
+  onShow,
   onCook,
   onEdit,
   onDelete,
   dish = null,
   onOpenDish,
-  dishes = [],
+  dishes = NOTHING,
   onMoveDish,
   onMoveNewDish,
   onUseAsCover,
   onRename,
   onToggleFavorite,
   onSaveNotes,
+  onPutOnDay,
+  onAddMissing,
 }) => {
-  // Cook mode, opened by the Cook button: the recipe as step-by-step cards.
   const [cooking, setCooking] = useState(false);
-  // The size on show, for this recipe only: opening another starts at 1×.
-  const [scale, setScale] = useState({ id: null, factor: 1 });
+  const [menu, setMenu] = useState(false);
+  const [turned, setTurned] = useState(false);
+  // The size on show for each recipe looked at; the rest are as written.
+  const [sizes, setSizes] = useState({});
+  const openBook = useRef(null);
+  const opened = useRef({ id: recipe?.id ?? null, servings });
+
+  const ownBook = useMemo(
+    () => (!bookProp && recipe ? shelveRecipes([recipe]).bookOf(recipe.id) : null),
+    [bookProp, recipe]
+  );
+  const book = bookProp || ownBook;
+
+  const sizeOf = useCallback(
+    (r) => {
+      if (!r) return 1;
+      if (sizes[r.id]) return sizes[r.id];
+      return r.id === opened.current.id && opened.current.servings
+        ? servingsFactor(r, opened.current.servings)
+        : 1;
+    },
+    [sizes]
+  );
+  const resize = (r, factor) => setSizes((prev) => ({ ...prev, [r.id]: factor }));
+
+  const leave = async () => {
+    const shut = await openBook.current?.close();
+    onBack?.(shut || null);
+  };
 
   if (loading) {
     return (
-      <div className="d-flex align-items-center justify-content-center py-5 text-muted gap-2">
+      <div className="cb-loading">
         <Spinner size="sm" /> Loading recipe…
       </div>
     );
   }
 
-  if (!recipe) {
+  if (!recipe && !(contents && book)) {
     return (
-      <div className="recipe-detail">
-        <Button variant="link" className="px-0 mb-3" onClick={onBack}>
-          <ArrowLeft size={16} className="me-1" /> Back to recipes
+      <div className="cb-gone">
+        <Button variant="link" className="px-0 mb-3" onClick={() => onBack?.(null)}>
+          <ArrowLeft size={18} aria-hidden="true" /> {backLabel}
         </Button>
         <Alert variant="warning">
           That recipe is no longer in the library. It may have been deleted.
@@ -119,367 +132,214 @@ const RecipeDetail = ({
     );
   }
 
-  const minutes = totalTime(recipe);
-  const steps = instructionSteps(recipe.instructions);
-  const ingredients = Array.isArray(recipe.ingredients) ? recipe.ingredients : [];
-  const factor = scale.id === recipe.id ? scale.factor : 1;
-  const scaled = scaleRecipe(recipe, { factor });
-  const setFactor = (next) => setScale({ id: recipe.id, factor: next });
-  const tags = Array.isArray(recipe.tags) ? recipe.tags : [];
-  const have = new Set(inventoryNames.map(normalizeName));
-  const stock = stockKeys(inventoryItems);
-  // Exactly, or a kind of it: heavy cream in the fridge is cream for a recipe.
-  const stockList = [...stock];
-  const inStock = (key) => stock.has(key) || stockList.some((have) => satisfies(have, key));
-  const { baking } = recipeKind(recipe);
-  const isMine = recipe.source === 'user-created';
-  const sourceHost = hostOf(recipe.sourceUrl);
-  const scans = (Array.isArray(recipe.scans) ? recipe.scans : [])
-    .filter((x) => x && typeof x.url === 'string')
-    .sort((a, b) => (a.page ?? 0) - (b.page ?? 0));
+  const factor = sizeOf(recipe);
+  const mayEdit = recipe?.source === 'user-created';
+  const isCard = book?.id === TIN && recipe;
+
+  const ingredientsFor = (r, extra = {}) => (
+    <IngredientsPage
+      recipe={r}
+      kitchen={kitchen}
+      items={inventoryItems}
+      names={inventoryNames}
+      factor={sizeOf(r)}
+      onFactor={(f) => resize(r, f)}
+      onAddMissing={onAddMissing}
+      onRename={onRename}
+      {...extra}
+    />
+  );
+  const methodFor = (r, extra = {}) => (
+    <MethodPage
+      recipe={r}
+      factor={sizeOf(r)}
+      kitchen={kitchen}
+      onSaveNotes={onSaveNotes}
+      {...extra}
+    />
+  );
+
+  const renderPage = (page) => {
+    if (page.type === 'title') return <TitlePage book={book} />;
+    if (page.type === 'contents') return <ContentsPage book={book} onPick={(id) => onShow?.(id)} />;
+    const r = book.recipes.find((x) => x.id === page.id);
+    if (!r) return null;
+    return page.type === 'ingredients' ? ingredientsFor(r) : methodFor(r);
+  };
+
+  const actions = (
+    <>
+      <Button
+        variant="light"
+        className={`cb-round cb-mark${recipe?.favorite ? ' is-on' : ''}`}
+        aria-pressed={Boolean(recipe?.favorite)}
+        aria-label={recipe ? `Favorite ${recipe.name}` : 'Favorite'}
+        title={recipe?.favorite ? 'Take it out of favorites' : 'Add to favorites'}
+        onClick={() => onToggleFavorite?.(recipe)}
+      >
+        <Bookmark size={20} aria-hidden="true" fill={recipe?.favorite ? 'currentColor' : 'none'} />
+      </Button>
+      {onPutOnDay && (
+        <Button
+          variant="primary"
+          className="cb-actions__main"
+          onClick={() => onPutOnDay(recipe, Math.round(baseServings(recipe) * factor) || 1)}
+        >
+          <CalendarPlus size={18} aria-hidden="true" />
+          {kitchen ? 'Put on a day' : 'Add to a menu'}
+        </Button>
+      )}
+      <Button variant="light" className="cb-actions__cook" onClick={() => setCooking(true)}>
+        <ChefHat size={18} aria-hidden="true" /> Cook
+      </Button>
+    </>
+  );
+
+  const top = (more) => (
+    <div className="cb-top">
+      <Button variant="link" className="cb-top__back" onClick={leave}>
+        <ArrowLeft size={18} aria-hidden="true" /> {backLabel}
+      </Button>
+      <span />
+      {more}
+      {recipe && (
+        <Button
+          variant="link"
+          className="cb-round cb-round--bare"
+          aria-label={`More for ${recipe.name}`}
+          onClick={() => setMenu(true)}
+        >
+          <MoreHorizontal size={22} aria-hidden="true" />
+        </Button>
+      )}
+    </div>
+  );
+
+  const step = (dir) => {
+    const list = book.recipes;
+    const i = list.findIndex((r) => r.id === recipe.id) + dir;
+    if (list[i]) {
+      setTurned(false);
+      onShow?.(list[i].id);
+    }
+  };
 
   return (
-    <div className="recipe-detail">
-      <Button variant="link" className="px-0 mb-2" onClick={onBack}>
-        <ArrowLeft size={16} className="me-1" /> Back to recipes
-      </Button>
-
-      <Card style={{ borderRadius: 'var(--mkh-radius-lg)', border: '1px solid var(--mkh-border)' }}>
-        {recipe.imageUrl ? (
-          <Card.Img
-            variant="top"
-            src={recipe.imageUrl}
-            alt={recipe.name}
-            style={{ maxHeight: 280, objectFit: 'cover' }}
+    <div className={`cb-table${isCard ? ' cb-table--deep' : ''}`}>
+      {isCard ? (
+        <>
+          {top(
+            <Button variant="link" className="cb-top__link" onClick={() => setTurned((t) => !t)}>
+              <RefreshCw size={18} aria-hidden="true" />
+              {cardImage(recipe)
+                ? turned
+                  ? 'Handwriting'
+                  : 'Typed'
+                : turned
+                  ? 'Ingredients'
+                  : 'Method'}
+            </Button>
+          )}
+          <TinCard
+            recipe={recipe}
+            turned={turned}
+            ingredients={ingredientsFor(recipe, { photo: false })}
+            method={methodFor(recipe, { heading: !cardImage(recipe) })}
           />
-        ) : null}
-        {recipe.imageUrl && dish && onUseAsCover && dish.coverRecipeId !== recipe.id && (
-          <div className="px-3 pt-2">
+          <div className="cb-actions">
             <Button
-              variant="link"
-              size="sm"
-              className="p-0"
-              onClick={() => onUseAsCover(dish, recipe)}
+              variant="light"
+              className="cb-round"
+              aria-label="Card before"
+              disabled={book.recipes[0]?.id === recipe.id}
+              onClick={() => step(-1)}
             >
-              Use as dish cover
+              <ChevronLeft size={22} aria-hidden="true" />
+            </Button>
+            {actions}
+            <Button
+              variant="light"
+              className="cb-round"
+              aria-label="Next card"
+              disabled={book.recipes[book.recipes.length - 1]?.id === recipe.id}
+              onClick={() => step(1)}
+            >
+              <ChevronRight size={22} aria-hidden="true" />
             </Button>
           </div>
-        )}
-
-        <Card.Body>
-          <div className="d-flex justify-content-between align-items-start gap-3 flex-wrap mb-2">
-            <div className="flex-grow-1 min-w-0">
-              <RecipeTitle recipe={recipe} onRename={onRename} />
-              <small className="text-muted">
-                From {SOURCE_LABELS[recipe.source] ?? recipe.source}
-                {recipe.importedFrom === 'pestle' && ' · imported from Pestle'}
-                {!sourceHost && recipe.sourceName && ` · ${recipe.sourceName}`}
-                {sourceHost && (
-                  <>
-                    {' · '}
-                    <a href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer">
-                      {sourceHost}
-                    </a>
-                  </>
-                )}
-              </small>
-              {dish && onOpenDish && (
-                <div>
-                  <Button variant="link" size="sm" className="p-0" onClick={() => onOpenDish(dish)}>
-                    {dish.recipes.length > 1
-                      ? `One of ${dish.recipes.length} ${dish.name} recipes`
-                      : `Dish: ${dish.name}`}
-                  </Button>
-                </div>
-              )}
-              {onMoveDish && dishes.length > 0 && (
-                <div className="mt-1" style={{ maxWidth: '18rem' }}>
-                  <MoveToDish
-                    recipe={recipe}
-                    dish={dish}
-                    dishes={dishes}
-                    onMove={onMoveDish}
-                    onMoveNew={onMoveNewDish}
-                  />
-                </div>
-              )}
-            </div>
-
-            <div className="d-flex gap-2 flex-wrap">
-              <Button
-                variant="primary"
-                className="d-flex align-items-center gap-2"
-                onClick={() => setCooking(true)}
-              >
-                <Play size={16} /> Cook
-              </Button>
-              <FavoriteButton recipe={recipe} onToggle={onToggleFavorite} look="button" />
+        </>
+      ) : (
+        <OpenBook
+          key={book.id}
+          ref={openBook}
+          book={book}
+          recipeId={recipe?.id ?? null}
+          renderPage={renderPage}
+          isBookmarked={(id) => Boolean(book.recipes.find((r) => r.id === id)?.favorite)}
+          onShow={onShow}
+          arrival={arrival}
+          pageVersion={`${factor}:${inventoryItems.length}:${recipe?.updatedAt ? String(recipe.updatedAt.seconds ?? recipe.updatedAt) : ''}`}
+          top={({ contents: toContents, at }) =>
+            top(
+              at ? (
+                <Button variant="link" className="cb-top__link" onClick={toContents}>
+                  <List size={18} aria-hidden="true" /> Contents
+                </Button>
+              ) : null
+            )
+          }
+        >
+          {({ first, last, turn }) => (
+            <div className="cb-actions">
               <Button
                 variant="light"
-                className="d-flex align-items-center gap-2"
-                onClick={() => onCook?.(recipe)}
+                className="cb-round"
+                aria-label="Page before"
+                disabled={first}
+                onClick={() => turn(-1)}
               >
-                <ChefHat size={16} /> I cooked this
+                <ChevronLeft size={22} aria-hidden="true" />
               </Button>
-              {isMine && (
-                <Button
-                  variant="light"
-                  className="d-flex align-items-center gap-2"
-                  onClick={() => onEdit?.(recipe)}
-                >
-                  <Pencil size={16} /> Edit
-                </Button>
-              )}
-              {isMine && (
-                <Button
-                  variant="light"
-                  className="d-flex align-items-center gap-2"
-                  style={{ color: 'var(--mkh-danger-text)' }}
-                  onClick={() => onDelete?.(recipe)}
-                >
-                  <Trash2 size={16} /> Delete
-                </Button>
-              )}
-            </div>
-          </div>
-
-          {recipe.description && <p className="mb-3">{recipe.description}</p>}
-
-          <OurNotes recipe={recipe} onSave={onSaveNotes} />
-
-          {/* Facts strip */}
-          <div className="d-flex gap-3 flex-wrap mb-3 text-muted">
-            {minutes !== null && (
-              <span className="d-flex align-items-center gap-1">
-                <Clock size={14} /> {minutes} min total
-              </span>
-            )}
-            <span className="d-flex align-items-center gap-1">
-              <Users size={14} /> {recipe.servingsText || `Serves ${recipe.servings ?? 1}`}
-            </span>
-            <span className="d-flex align-items-center gap-1">
-              <ChefHat size={14} /> Cooked {recipe.timesCooked ?? 0}×
-            </span>
-            <Badge bg="light" text="dark" style={{ border: '1px solid var(--mkh-border)' }}>
-              {recipe.difficulty ?? 'easy'}
-            </Badge>
-          </div>
-
-          {tags.length > 0 && (
-            <div className="d-flex gap-2 flex-wrap mb-3">
-              {tags.map((tag) => (
-                <Badge
-                  key={tag}
-                  bg="light"
-                  text="dark"
-                  style={{
-                    borderRadius: 'var(--mkh-radius-full)',
-                    border: '1px solid var(--mkh-border)',
-                  }}
-                >
-                  {tagLabel(tag)}
-                </Badge>
-              ))}
+              {recipe ? actions : <span className="cb-actions__hint">Pick a recipe</span>}
+              <Button
+                variant="light"
+                className="cb-round"
+                aria-label="Next page"
+                disabled={last}
+                onClick={() => turn(1)}
+              >
+                <ChevronRight size={22} aria-hidden="true" />
+              </Button>
             </div>
           )}
+        </OpenBook>
+      )}
 
-          <Row className="g-4">
-            {/* Ingredients */}
-            <Col xs={12} md={5}>
-              <h2 className="h5 mb-2">Ingredients</h2>
-              {ingredients.length > 0 && (
-                <ScaleControl
-                  baseServings={scaled.baseServings}
-                  factor={factor}
-                  onChange={setFactor}
-                  notes={scaled.notes}
-                />
-              )}
-              {ingredients.length === 0 ? (
-                <p className="text-muted">No ingredients recorded.</p>
-              ) : (
-                <ListGroup variant="flush" data-testid="recipe-ingredients">
-                  {ingredients.map((ingredient, index) => {
-                    const key = normalizeName(ingredient.normalized ?? ingredient.name);
-                    const name = ingredient.normalized || ingredient.name;
-                    const inKitchen = have.has(key) || inStock(ingredientKey(name));
-                    const made = inKitchen ? null : makeFrom(name, inStock, (k) => stock.has(k));
-                    // Nothing to make it from: something else that does the
-                    // job, judged by what this ingredient does in this recipe.
-                    const swap =
-                      inKitchen || made
-                        ? null
-                        : standInFor(name, inStock, {
-                            baking,
-                            role: ingredientRole(name, { baking, dishName: recipe.name }),
-                          });
-                    // At 1× the line is shown exactly as saved.
-                    const line = factor === 1 ? null : scaled.lines[index];
-                    return (
-                      <ListGroup.Item
-                        key={`${key}-${index}`}
-                        className="d-flex justify-content-between align-items-center gap-2 px-0"
-                      >
-                        <span className="min-w-0">
-                          {/* At 1× an import reads as written ("½ tsp salt");
-                              scaled, the amount is rebuilt in cook's measures. */}
-                          {line?.line ||
-                            ingredient.text ||
-                            [ingredient.quantity, ingredient.unit, ingredient.name]
-                              .filter(Boolean)
-                              .join(' ')}
-                          {line?.grams && <span className="scaled-extra">{line.grams}</span>}
-                          {line?.note && <span className="scaled-extra">{line.note}</span>}
-                          {line?.adjusted && !line.note && (
-                            <span className="scaled-extra">Scaled back. Taste and add more.</span>
-                          )}
-                          {made && (
-                            <small className="d-block text-muted" data-testid="make-from-how">
-                              {made.how}
-                            </small>
-                          )}
-                          {swap && (
-                            <small className="d-block text-muted" data-testid="stand-in">
-                              Or use your {describeStandIn(swap)}.{swap.note ? ` ${swap.note}` : ''}
-                            </small>
-                          )}
-                        </span>
-                        {inKitchen && (
-                          <Badge
-                            bg="light"
-                            text="dark"
-                            className="d-flex align-items-center gap-1"
-                            style={{ border: '1px solid var(--mkh-border)' }}
-                          >
-                            <Check size={12} /> In your kitchen
-                          </Badge>
-                        )}
-                        {made && (
-                          <Badge
-                            bg="light"
-                            text="dark"
-                            className="d-flex align-items-center gap-1 flex-shrink-0 text-wrap text-end"
-                            style={{ border: '1px solid var(--mkh-border)' }}
-                            data-testid="make-from"
-                          >
-                            <Check size={12} /> Make it: {describeMakeFrom(made)}
-                          </Badge>
-                        )}
-                        {swap && (
-                          <Badge
-                            bg="light"
-                            text="dark"
-                            className="flex-shrink-0 text-wrap text-end"
-                            style={{ border: '1px solid var(--mkh-border)' }}
-                            data-testid="stand-in-badge"
-                          >
-                            {swap.badge}
-                          </Badge>
-                        )}
-                      </ListGroup.Item>
-                    );
-                  })}
-                </ListGroup>
-              )}
-            </Col>
+      {menu && recipe && (
+        <RecipeMenuSheet
+          recipe={recipe}
+          dish={dish}
+          dishes={dishes}
+          kitchen={kitchen}
+          mayEdit={mayEdit}
+          mayDelete={mayDelete}
+          onHide={() => setMenu(false)}
+          onCook={onCook}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onOpenDish={onOpenDish}
+          onMoveDish={onMoveDish}
+          onMoveNewDish={onMoveNewDish}
+          onUseAsCover={onUseAsCover}
+        />
+      )}
 
-            {/* Method */}
-            <Col xs={12} md={7}>
-              <h2 className="h5 mb-2">Method</h2>
-              {steps.length === 0 ? (
-                <div className="text-muted d-flex align-items-center gap-2">
-                  <UtensilsCrossed size={16} />
-                  No instructions yet — the legacy sync will fill these in.
-                </div>
-              ) : (
-                <ol className="ps-3 mb-0">
-                  {steps.map((step, index) => (
-                    <li key={`step-${index}`} className="mb-2">
-                      {step}
-                      <StepNeeds
-                        step={step}
-                        recipe={recipe}
-                        index={index}
-                        factor={factor}
-                        lines={scaled.lines}
-                      />
-                      <div>
-                        <StepTimer
-                          recipeId={recipe.id}
-                          recipeName={recipe.name}
-                          index={index}
-                          text={step}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
-
-              {recipe.timesAsWritten && Object.keys(recipe.timesAsWritten).length > 0 && (
-                <p
-                  className="mt-3 mb-0 text-muted"
-                  style={{ fontSize: 'var(--mkh-font-size-small)' }}
-                >
-                  As written:{' '}
-                  {Object.entries(recipe.timesAsWritten)
-                    .map(([k, v]) => `${k} ${v}`)
-                    .join(' · ')}
-                </p>
-              )}
-              {recipe.notes && (
-                <>
-                  <h2 className="h5 mt-4 mb-2">Notes</h2>
-                  <p className="mb-0" style={{ whiteSpace: 'pre-line' }}>
-                    {recipe.notes}
-                  </p>
-                </>
-              )}
-            </Col>
-          </Row>
-
-          {scans.length > 0 && (
-            <section className="mt-4" aria-label="Original scan">
-              <h2 className="h5 mb-2">Original scan</h2>
-              <div className="d-flex flex-column gap-3">
-                {scans.map((scan, i) => (
-                  <a
-                    key={scan.url}
-                    href={scan.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="d-block"
-                  >
-                    <img
-                      src={scan.url}
-                      alt={
-                        scans.length > 1
-                          ? `${recipe.name}, page ${i + 1} of ${scans.length} of the original`
-                          : `${recipe.name}, the original`
-                      }
-                      loading="lazy"
-                      decoding="async"
-                      style={{
-                        width: '100%',
-                        maxWidth: 720,
-                        borderRadius: 'var(--mkh-radius-md)',
-                        border: '1px solid var(--mkh-border)',
-                      }}
-                    />
-                  </a>
-                ))}
-              </div>
-            </section>
-          )}
-        </Card.Body>
-      </Card>
-
-      {cooking && (
+      {cooking && recipe && (
         <CookMode
           recipe={recipe}
           initialFactor={factor}
           onClose={() => setCooking(false)}
-          onCooked={onCook}
+          onCooked={kitchen ? onCook : undefined}
         />
       )}
     </div>

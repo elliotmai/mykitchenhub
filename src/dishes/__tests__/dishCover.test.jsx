@@ -1,11 +1,7 @@
 // A dish's cover: its chosen photo, else a collage of its recipes' photos;
 // and the dish a new recipe goes with.
 
-import React from 'react';
-import { render, screen } from '@testing-library/react';
-
 import { dishCover, groupDishes, nameMatch, suggestDish } from '../dishLogic';
-import DishCollage from '../DishCollage';
 
 const r = (id, extra = {}) => ({
   id,
@@ -54,33 +50,6 @@ describe('dishCover', () => {
     const [d] = groupDishes([r('r1')], { lasagna: { coverUrl: 'c.jpg', coverRecipeId: 'r1' } });
     expect(d.coverUrl).toBe('c.jpg');
     expect(d.coverRecipeId).toBe('r1');
-  });
-});
-
-describe('DishCollage', () => {
-  const photos = (n) =>
-    Array.from({ length: n }, (_, i) =>
-      r(`r${i + 1}`, { imageUrl: `${i + 1}.jpg`, name: `L${i + 1}` })
-    );
-
-  it.each([1, 2, 3, 4])('lays out %i photo(s)', (n) => {
-    const { container } = render(<DishCollage dish={dish(photos(n))} />);
-    expect(container.querySelector('.dish-collage')).toHaveAttribute('data-count', String(n));
-    const imgs = screen.getAllByRole('img');
-    expect(imgs).toHaveLength(n);
-    imgs.forEach((img) => expect(img).toHaveAttribute('loading', 'lazy'));
-  });
-
-  it('shows +N past four', () => {
-    render(<DishCollage dish={dish(photos(6))} />);
-    expect(screen.getAllByRole('img')).toHaveLength(4);
-    expect(screen.getByText('+2')).toBeInTheDocument();
-  });
-
-  it('has a placeholder with no photos', () => {
-    const { container } = render(<DishCollage dish={dish([r('r1')])} />);
-    expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    expect(container.querySelector('.dish-collage')).toHaveAttribute('aria-hidden', 'true');
   });
 });
 

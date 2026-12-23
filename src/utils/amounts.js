@@ -125,4 +125,74 @@ export const amountLeft = (quantity, unit) => {
   return unitOf(unit) ? text : `${text} left`;
 };
 
+const GLYPHS = { '1/2': '½', '1/4': '¼', '3/4': '¾', '1/3': '⅓', '2/3': '⅔', '1/8': '⅛' };
+const DECIMALS = [
+  [0.125, '⅛'],
+  [0.25, '¼'],
+  [0.33, '⅓'],
+  [0.5, '½'],
+  [0.66, '⅔'],
+  [0.75, '¾'],
+];
+
+/** "1 1/2 cups" and "1.5 cups" → "1½ cups". Anything else is left alone. */
+export const fractionText = (text) =>
+  String(text ?? '')
+    .replace(
+      /(^|[^\d/])(?:(\d+)[ -])?([123])\s?[/⁄]\s?([2348])(?![\d/])/g,
+      (all, pre, whole, a, b) => {
+        const glyph = GLYPHS[`${a}/${b}`];
+        return glyph ? `${pre}${whole ?? ''}${glyph}` : all;
+      }
+    )
+    .replace(/(^|[^\d.])(\d*)\.(\d{1,4})(?![\d.])/g, (all, pre, whole, rest) => {
+      const value = Number(`0.${rest}`);
+      const near = DECIMALS.find(([n]) => Math.abs(n - value) < 0.011);
+      return near ? `${pre}${Number(whole) ? whole : ''}${near[1]}` : all;
+    });
+
+const METRIC =
+  /^(\d+(?:\.\d+)?)\s*(kg|kilograms?|kilos?|g|grams?|ml|milliliters?|millilitres?|l|liters?|litres?)\.?$/i;
+
+/** The amount on a recipe line, as an American kitchen reads it: "450 g" → "1 lb". */
+export const recipeAmount = (amount) => {
+  const text = String(amount ?? '').trim();
+  const metric = METRIC.exec(text);
+  if (metric) {
+    const word = metric[2].toLowerCase();
+    const unit = word.startsWith('k')
+      ? 'kg'
+      : word.startsWith('g')
+        ? 'g'
+        : word.startsWith('m')
+          ? 'ml'
+          : 'l';
+    return amountText(Number(metric[1]), unit);
+  }
+  const tidy = fractionText(
+    text
+      .replace(/\s+units?$/i, '')
+      .replace(/\bteaspoons?\b/gi, 'tsp')
+      .replace(/\btablespoons?\b/gi, 'tbsp')
+      .replace(/\bounces?\b/gi, 'oz')
+      .replace(/\bpounds?\b/gi, 'lb')
+  );
+  // "2 clove" → "2 cloves"
+  const [, count, word] = /^(\d+[½¼¾⅓⅔⅛]?)\s([a-z]+)$/i.exec(tidy) || [];
+  return word && count !== '1' && PLURALS.includes(word.toLowerCase()) && !/^0/.test(count)
+    ? `${count} ${plural(word)}`
+    : tidy;
+};
+
+/**
+ * A recipe step as it is read: fractions as one character, and no bullets left
+ * over from a card that packed several sentences into one step.
+ */
+export const stepText = (text) =>
+  fractionText(
+    String(text ?? '')
+      .replace(/^\s*[•·]\s*/, '')
+      .replace(/\s*[•·]\s+/g, ' ')
+  );
+
 export default amountText;

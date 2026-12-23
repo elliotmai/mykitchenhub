@@ -1,54 +1,203 @@
 // src/components/Recipes/RecipeList.jsx
-// The recipe library: search, tag and difficulty filters, sorting, and the
-// card grid. All filtering happens in memory — the whole library is already
-// streamed by useRecipes, and a cook with a few hundred recipes gets an
-// instant response instead of a round trip per keystroke.
+// The cookbook's front page: the shelves and the recipe tin, the plates of
+// dishes, or every recipe in one list, under one search box. All filtering
+// happens in memory: the whole library is already streamed by useRecipes, and
+// a cook with a few hundred recipes gets an instant response instead of a
+// round trip per keystroke.
 
-import { tagLabel } from '../../utils/tags';
-import React, { useState, useMemo } from 'react';
-import { Row, Col, Form, InputGroup, Button, Spinner } from 'react-bootstrap';
-import { Search, Plus, X, BookOpen, RefreshCw, Star } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Button, Form, Spinner } from 'react-bootstrap';
+import { Plus, Search, SlidersHorizontal, Star, X } from 'lucide-react';
 
-import { FilterPanel, ChipFilter } from '../Common';
-
+import Sheet from '../Common/Sheet';
+import BookShelves from '../../cookbook/BookShelves';
+import RecipeTin from '../../cookbook/RecipeTin';
+import { TIN, shelveRecipes } from '../../cookbook/books';
+import DishTable from '../../dishes/DishTable';
 import RecipeCard from './RecipeCard';
-import DishCard from '../../dishes/DishCard';
 import {
-  collectTags,
   filterRecipes,
+  normalizeName,
   sortRecipes,
   SORT_MODES,
   DIFFICULTIES,
   RECIPE_SOURCES,
   SOURCE_LABELS,
 } from '../../hooks/useRecipes';
+import { FREE_FROM_TAGS, MEAT_TAGS, popularTags, presentTags } from '../../utils/recipeSearch';
+import { tagLabel } from '../../utils/tags';
+import '../../cookbook/Cookbook.css';
+
+/** Everything about how the library is being looked at. The page keeps it while a recipe is open. */
+export const LIBRARY_START = {
+  view: 'books',
+  search: '',
+  tags: [],
+  book: '',
+  source: '',
+  difficulty: '',
+  maxMinutes: '',
+  sort: 'newest',
+  favorites: false,
+  allBooks: false,
+  allDishes: false,
+  shown: 60,
+};
+const PAGE = 60;
+const TOP_TAGS = 6;
 
 const TIME_FILTERS = [
-  { value: '', label: 'Any time' },
+  { value: '', label: 'Any' },
   { value: '15', label: 'Under 15 min' },
   { value: '30', label: 'Under 30 min' },
   { value: '60', label: 'Under 1 hour' },
 ];
 
+const Chip = ({ on, onClick, children, ...rest }) => (
+  <button type="button" className="cb-chip" aria-pressed={on} onClick={onClick} {...rest}>
+    {children}
+  </button>
+);
+
+const ChipSet = ({ title, options, isOn, onPick }) =>
+  options.length === 0 ? null : (
+    <>
+      <h3>{title}</h3>
+      <div className="cb-chipset" role="group" aria-label={title}>
+        {options.map(({ value, label }) => (
+          <Chip key={value} on={isOn(value)} onClick={() => onPick(value)}>
+            {label}
+          </Chip>
+        ))}
+      </div>
+    </>
+  );
+
+const tagOption = (tag) => ({ value: tag, label: tagLabel(tag) });
+/** "dairy-free" under "Free of" is just "Dairy". */
+const freeOption = (tag) => ({ value: tag, label: tagLabel(tag).replace(/[ -]free$/i, '') });
+
+const FilterSheet = ({ recipes, books, state, set, toggleTag, count, onHide, onClear }) => {
+  const others = useMemo(() => popularTags(recipes), [recipes]);
+  const [all, setAll] = useState(false);
+  const picked = (tag) => state.tags.includes(tag);
+  const pickOne = (key) => (value) => set({ [key]: state[key] === value ? '' : value });
+  const shownTags = all ? others : others.filter((t, i) => i < 14 || picked(t));
+
+  return (
+    <Sheet
+      show
+      onHide={onHide}
+      title="Filter recipes"
+      footer={
+        <>
+          <Button variant="light" onClick={onClear}>
+            Clear
+          </Button>
+          <Button variant="primary" onClick={onHide}>
+            Show {count} {count === 1 ? 'recipe' : 'recipes'}
+          </Button>
+        </>
+      }
+    >
+      <ChipSet
+        title="Free of"
+        options={presentTags(recipes, FREE_FROM_TAGS).map(freeOption)}
+        isOn={picked}
+        onPick={toggleTag}
+      />
+      <ChipSet
+        title="Meat"
+        options={presentTags(recipes, MEAT_TAGS).map(tagOption)}
+        isOn={picked}
+        onPick={toggleTag}
+      />
+      <ChipSet
+        title="Time"
+        options={TIME_FILTERS}
+        isOn={(v) => state.maxMinutes === v}
+        onPick={(v) => set({ maxMinutes: v })}
+      />
+      <ChipSet
+        title="Difficulty"
+        options={DIFFICULTIES.map(tagOption)}
+        isOn={(v) => state.difficulty === v}
+        onPick={pickOne('difficulty')}
+      />
+      <ChipSet title="Kind" options={shownTags.map(tagOption)} isOn={picked} onPick={toggleTag} />
+      {others.length > shownTags.length && (
+        <Button variant="link" className="px-0" onClick={() => setAll(true)}>
+          Show all {others.length}
+        </Button>
+      )}
+      <Form.Label className="sheet__label" htmlFor="library-book">
+        Book
+      </Form.Label>
+      <Form.Select
+        id="library-book"
+        value={state.book}
+        onChange={(e) => set({ book: e.target.value })}
+      >
+        <option value="">Any book</option>
+        {books.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.title}
+          </option>
+        ))}
+      </Form.Select>
+      <Form.Label className="sheet__label" htmlFor="library-source">
+        How it was added
+      </Form.Label>
+      <Form.Select
+        id="library-source"
+        value={state.source}
+        onChange={(e) => set({ source: e.target.value })}
+      >
+        <option value="">Any way</option>
+        {RECIPE_SOURCES.map((s) => (
+          <option key={s} value={s}>
+            {SOURCE_LABELS[s]}
+          </option>
+        ))}
+      </Form.Select>
+      <Form.Label className="sheet__label" htmlFor="library-sort">
+        Order
+      </Form.Label>
+      <Form.Select
+        id="library-sort"
+        value={state.sort}
+        onChange={(e) => set({ sort: e.target.value })}
+      >
+        {SORT_MODES.map((m) => (
+          <option key={m.value} value={m.value}>
+            {m.label}
+          </option>
+        ))}
+      </Form.Select>
+    </Sheet>
+  );
+};
+
 /**
- * RecipeList
- *
  * @param {array}    recipes     - every recipe from useRecipes
  * @param {boolean}  loading
- * @param {function} onAdd       - () => void
- * @param {function} onView      - (recipe) => void
- * @param {function} onEdit      - (recipe) => void
- * @param {function} onDelete    - (recipe) => void
- * @param {function} onCook      - (recipe) => void
+ * @param {function} onAdd
+ * @param {function} onView      - (recipe, origin) => void
+ * @param {function} [onOpenBook] - (book, spine element) => void
+ * @param {function} onEdit, onDelete, [onCook], [onToggleFavorite] - (recipe) => void
  * @param {string}   currentUid  - the signed-in cook's uid, for the delete guard
- * @param {function} onOpenSync  - () => void — opens the legacy sync dashboard
- * @param {function} onToggleFavorite - (recipe) => void — the star on each card
+ * @param {function} [onOpenSync] - opens the legacy sync dashboard
+ * @param {function} [groupDishes] - (recipes) => dishes
+ * @param {function} [onOpenDish], [onMergeDishes]
+ * @param {object}   [shelf]     - shelveRecipes(recipes), when the page has it already
+ * @param {object}   [library], {function} [onLibrary] - see LIBRARY_START
  */
 const RecipeList = ({
   recipes = [],
   loading = false,
   onAdd,
   onView,
+  onOpenBook,
   onEdit,
   onDelete,
   onCook,
@@ -56,305 +205,295 @@ const RecipeList = ({
   currentUid,
   groupDishes,
   onOpenDish,
+  onMergeDishes,
+  landedDish = null,
   onToggleFavorite,
+  shelf: shelfProp,
+  library,
+  onLibrary,
+  tinAt = 0,
+  onTinAt,
 }) => {
-  // Dishes (recipes for the same food together) when the page can group them.
-  const [byDish, setByDish] = useState(Boolean(groupDishes));
-  const [search, setSearch] = useState('');
-  const [selectedTags, setSelectedTags] = useState([]);
-  const [source, setSource] = useState('');
-  const [difficulty, setDifficulty] = useState('');
-  const [maxMinutes, setMaxMinutes] = useState('');
-  const [sortMode, setSortMode] = useState('newest');
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [own, setOwn] = useState(LIBRARY_START);
+  const state = library ?? own;
+  const change = onLibrary ?? setOwn;
+  const set = (patch) => change((prev) => ({ ...prev, shown: PAGE, ...patch }));
+  const [filtering, setFiltering] = useState(false);
+
+  const shelf = useMemo(() => shelfProp ?? shelveRecipes(recipes), [shelfProp, recipes]);
+  const allBooks = useMemo(() => (shelf.tin ? [...shelf.books, shelf.tin] : shelf.books), [shelf]);
   const favoriteCount = useMemo(() => recipes.filter((r) => r.favorite).length, [recipes]);
+  const topTags = useMemo(() => popularTags(recipes).slice(0, TOP_TAGS), [recipes]);
 
-  const allTags = useMemo(() => collectTags(recipes), [recipes]);
+  const { search, tags, source, difficulty, maxMinutes, sort, favorites, book } = state;
+  const visible = useMemo(() => {
+    const list = filterRecipes(recipes, {
+      search,
+      tags,
+      source,
+      difficulty,
+      maxMinutes: maxMinutes ? Number(maxMinutes) : null,
+      favorites,
+    });
+    return sortRecipes(book ? list.filter((r) => shelf.bookOf(r.id)?.id === book) : list, sort);
+  }, [recipes, search, tags, source, difficulty, maxMinutes, favorites, book, sort, shelf]);
 
-  const visibleRecipes = useMemo(
-    () =>
-      sortRecipes(
-        filterRecipes(recipes, {
-          search,
-          tags: selectedTags,
-          source,
-          difficulty,
-          maxMinutes: maxMinutes ? Number(maxMinutes) : null,
-          favorites: favoritesOnly,
-        }),
-        sortMode
-      ),
-    [recipes, search, selectedTags, source, difficulty, maxMinutes, sortMode, favoritesOnly]
+  const inSheet = tags.length + [source, difficulty, maxMinutes, book].filter(Boolean).length;
+  const narrowed = Boolean(search.trim()) || favorites || inSheet > 0;
+  const view = state.view === 'dishes' && !groupDishes ? 'all' : state.view;
+
+  const dishes = useMemo(
+    () => (view === 'dishes' ? groupDishes(visible) : []),
+    [view, groupDishes, visible]
   );
-
-  const visibleDishes = useMemo(
-    () => (byDish && groupDishes ? groupDishes(visibleRecipes) : []),
-    [byDish, groupDishes, visibleRecipes]
-  );
-
-  const openDish = (dish) =>
-    dish.recipes.length === 1 || !onOpenDish ? onView(dish.recipes[0]) : onOpenDish(dish);
+  const foundBooks = useMemo(() => {
+    const q = normalizeName(search);
+    return q.length < 2 ? [] : allBooks.filter((b) => normalizeName(b.title).includes(q));
+  }, [allBooks, search]);
 
   const toggleTag = (tag) =>
-    setSelectedTags((prev) =>
-      prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]
-    );
-
-  // What the collapsed panel reports. Search sits outside the panel — it is the
-  // one control worth permanent space — so it is deliberately not counted.
-  const activeFilterCount =
-    selectedTags.length + (source ? 1 : 0) + (difficulty ? 1 : 0) + (maxMinutes ? 1 : 0);
-
-  const filtersActive =
-    favoritesOnly ||
-    Boolean(search) ||
-    selectedTags.length > 0 ||
-    Boolean(source) ||
-    Boolean(difficulty) ||
-    Boolean(maxMinutes);
-
-  const clearFilters = () => {
-    setFavoritesOnly(false);
-    setSearch('');
-    setSelectedTags([]);
-    setSource('');
-    setDifficulty('');
-    setMaxMinutes('');
-  };
+    set({ tags: tags.includes(tag) ? tags.filter((t) => t !== tag) : [...tags, tag] });
+  const clear = () =>
+    set({
+      search: '',
+      tags: [],
+      source: '',
+      difficulty: '',
+      maxMinutes: '',
+      favorites: false,
+      book: '',
+    });
 
   if (loading) {
     return (
-      <div className="d-flex align-items-center justify-content-center py-5 text-muted gap-2">
+      <div className="cb-loading">
         <Spinner size="sm" /> Loading recipes…
       </div>
     );
   }
 
+  const openDish = (dish) =>
+    dish.recipes.length === 1 || !onOpenDish ? onView(dish.recipes[0]) : onOpenDish(dish);
+
+  const empty = () => {
+    if (favorites && favoriteCount === 0)
+      return (
+        <div className="cb-none">
+          <h2>No favorites yet</h2>
+          <p>Tap the star on a recipe to keep it here.</p>
+          <Button variant="outline-primary" onClick={() => set({ favorites: false })}>
+            Show all recipes
+          </Button>
+        </div>
+      );
+    return (
+      <div className="cb-none">
+        <h2>No recipes match</h2>
+        <p>Try fewer words, or take a filter off.</p>
+        <Button variant="outline-primary" onClick={clear}>
+          Clear filters
+        </Button>
+      </div>
+    );
+  };
+
+  const grid = () => (
+    <>
+      <div className="cb-results">
+        {visible.slice(0, state.shown).map((recipe) => (
+          <RecipeCard
+            key={recipe.id}
+            recipe={recipe}
+            onView={onView}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onCook={onCook}
+            currentUid={currentUid}
+            onToggleFavorite={onToggleFavorite}
+          />
+        ))}
+      </div>
+      {visible.length > state.shown && (
+        <div className="cb-foot">
+          <Button
+            variant="outline-primary"
+            onClick={() => change((prev) => ({ ...prev, shown: prev.shown + PAGE }))}
+          >
+            Show more
+          </Button>
+        </div>
+      )}
+    </>
+  );
+
+  const showShelves = view === 'books' && !narrowed;
+
   return (
     <div className="recipe-list">
-      {/* ── Header ── */}
-      <div className="page-header">
-        <div>
-          <h1 className="h3 mb-0">Recipes</h1>
-          <small className="text-muted">
-            {recipes.length} recipe{recipes.length !== 1 ? 's' : ''} in your library
-            {groupDishes &&
-              byDish &&
-              `, as ${visibleDishes.length} dish${visibleDishes.length === 1 ? '' : 'es'}`}
-          </small>
-        </div>
-        <div className="page-header__actions">
-          {onOpenSync && (
-            <Button
-              variant="link"
-              className="d-flex align-items-center gap-2 page-header__quiet"
-              onClick={onOpenSync}
-            >
-              <RefreshCw size={16} aria-hidden="true" />
-              Legacy Sync
-            </Button>
-          )}
-          <Button variant="primary" className="d-flex align-items-center gap-2" onClick={onAdd}>
-            <Plus size={18} />
+      <div className="cookbook__wrap">
+        <header className="cookbook__head">
+          <h1>Cookbook</h1>
+          <Button variant="primary" onClick={onAdd}>
+            <Plus size={18} aria-hidden="true" className="me-1" />
             Add recipe
           </Button>
-        </div>
+        </header>
+
+        {recipes.length === 0 ? (
+          <div className="cb-none">
+            <h2>No recipes yet</h2>
+            <p>
+              Add one from a link, a photo, a file or typed in. It goes on the shelf with the book
+              or site it came from.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="cookbook__bar">
+              <div className="cookbook__find">
+                <div>
+                  <Search size={18} aria-hidden="true" />
+                  <input
+                    type="search"
+                    placeholder={`Search ${recipes.length} recipes`}
+                    aria-label="Search recipes"
+                    value={search}
+                    onChange={(e) => set({ search: e.target.value })}
+                  />
+                  {search && (
+                    <button
+                      type="button"
+                      className="cookbook__clear"
+                      aria-label="Clear search"
+                      onClick={() => set({ search: '' })}
+                    >
+                      <X size={18} aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                <Button
+                  variant={inSheet ? 'primary' : 'outline-secondary'}
+                  className={
+                    inSheet ? 'd-inline-flex align-items-center gap-2' : 'cookbook__filter'
+                  }
+                  onClick={() => setFiltering(true)}
+                >
+                  <SlidersHorizontal size={18} aria-hidden="true" />
+                  {inSheet ? `Filters, ${inSheet} on` : 'Filters'}
+                </Button>
+              </div>
+              <div className="cb-seg" role="group" aria-label="Show recipes">
+                {[
+                  ['books', 'Books'],
+                  ...(groupDishes ? [['dishes', 'Dishes']] : []),
+                  ['all', 'All recipes'],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={view === value}
+                    onClick={() => set({ view: value })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="cb-chips" role="group" aria-label="Quick filters">
+              <Chip on={favorites} onClick={() => set({ favorites: !favorites })}>
+                <Star size={16} aria-hidden="true" fill={favorites ? 'currentColor' : 'none'} />
+                Favorites
+              </Chip>
+              <Chip
+                on={maxMinutes === '30'}
+                onClick={() => set({ maxMinutes: maxMinutes === '30' ? '' : '30' })}
+              >
+                Under 30 min
+              </Chip>
+              {[...topTags, ...tags.filter((t) => !topTags.includes(t))].map((tag) => (
+                <Chip key={tag} on={tags.includes(tag)} onClick={() => toggleTag(tag)}>
+                  {tagLabel(tag)}
+                </Chip>
+              ))}
+            </div>
+          </>
+        )}
       </div>
 
-      {/* ── Search: always visible, never folded away ── */}
-      <Row className="g-2 mb-2 align-items-center">
-        <Col xs={12} md={6}>
-          <InputGroup>
-            <InputGroup.Text
-              style={{ background: 'var(--mkh-bg-card)', border: '1px solid var(--mkh-border)' }}
-            >
-              <Search size={16} className="text-muted" />
-            </InputGroup.Text>
-            <Form.Control
-              type="text"
-              placeholder="Search recipes…"
-              aria-label="Search recipes"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              style={{ border: '1px solid var(--mkh-border)', borderLeft: 'none' }}
-            />
-            {search && (
-              <Button variant="light" aria-label="Clear search" onClick={() => setSearch('')}>
-                <X size={14} />
-              </Button>
+      {recipes.length > 0 && showShelves && (
+        <>
+          <BookShelves
+            books={shelf.books}
+            onOpen={(b, spine) => (onOpenBook ? onOpenBook(b, spine) : onView(b.recipes[0]))}
+            showAll={state.allBooks}
+            onShowAll={(allOn) => change((prev) => ({ ...prev, allBooks: allOn }))}
+          />
+          {shelf.tin && (
+            <RecipeTin tin={shelf.tin} onOpen={onView} startAt={tinAt} onSettle={onTinAt} />
+          )}
+        </>
+      )}
+
+      {recipes.length > 0 && !showShelves && (
+        <>
+          <div className="cookbook__wrap">
+            {foundBooks.length > 0 && (
+              <div className="cb-found">
+                {foundBooks.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    style={{ background: b.cover, color: b.ink }}
+                    onClick={() => (b.id === TIN ? onView(b.recipes[0]) : onOpenBook?.(b, null))}
+                  >
+                    {b.title} <small>{b.count}</small>
+                  </button>
+                ))}
+              </div>
             )}
-          </InputGroup>
-        </Col>
-        <Col xs="auto">
-          <Button
-            variant={favoritesOnly ? 'primary' : 'outline-secondary'}
-            aria-pressed={favoritesOnly}
-            className="d-flex align-items-center gap-2"
-            onClick={() => setFavoritesOnly((v) => !v)}
-          >
-            <Star size={16} aria-hidden="true" fill={favoritesOnly ? 'currentColor' : 'none'} />
-            Favorites
-            <span className="opacity-75">{favoriteCount}</span>
-          </Button>
-        </Col>
-        {groupDishes && (
-          <Col xs="auto">
-            <div className="btn-group" role="group" aria-label="Show recipes">
-              <Button
-                variant={byDish ? 'primary' : 'outline-secondary'}
-                aria-pressed={byDish}
-                onClick={() => setByDish(true)}
-              >
-                Dishes
-              </Button>
-              <Button
-                variant={byDish ? 'outline-secondary' : 'primary'}
-                aria-pressed={!byDish}
-                onClick={() => setByDish(false)}
-              >
-                All recipes
-              </Button>
-            </div>
-          </Col>
-        )}
-      </Row>
+            {narrowed && (
+              <p className="cb-count">
+                Showing {visible.length} of {recipes.length} recipes
+                <Button variant="link" className="px-0" onClick={clear}>
+                  Clear filters
+                </Button>
+              </p>
+            )}
+            {visible.length === 0 ? empty() : view !== 'dishes' && grid()}
+          </div>
+          {view === 'dishes' && visible.length > 0 && (
+            <DishTable
+              dishes={dishes}
+              onOpen={openDish}
+              onMerge={narrowed ? undefined : onMergeDishes}
+              landed={landedDish}
+              showAll={state.allDishes}
+              onShowAll={(allOn) => change((prev) => ({ ...prev, allDishes: allOn }))}
+            />
+          )}
+        </>
+      )}
 
-      {/* ── Everything else folds away ── */}
-      <FilterPanel activeCount={activeFilterCount} className="mb-3">
-        <Row className="g-2">
-          <Col xs={6} md={3}>
-            <Form.Select
-              aria-label="Filter by difficulty"
-              value={difficulty}
-              onChange={(e) => setDifficulty(e.target.value)}
-            >
-              <option value="">Any difficulty</option>
-              {DIFFICULTIES.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </Form.Select>
-          </Col>
-
-          <Col xs={6} md={3}>
-            <Form.Select
-              aria-label="Filter by time"
-              value={maxMinutes}
-              onChange={(e) => setMaxMinutes(e.target.value)}
-            >
-              {TIME_FILTERS.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </Form.Select>
-          </Col>
-
-          <Col xs={6} md={3}>
-            <Form.Select
-              aria-label="Sort recipes"
-              value={sortMode}
-              onChange={(e) => setSortMode(e.target.value)}
-            >
-              {SORT_MODES.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </Form.Select>
-          </Col>
-
-          <Col xs={6} md={3}>
-            <Form.Select
-              aria-label="Filter by source"
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-            >
-              <option value="">Any source</option>
-              {RECIPE_SOURCES.map((s) => (
-                <option key={s} value={s}>
-                  {SOURCE_LABELS[s]}
-                </option>
-              ))}
-            </Form.Select>
-          </Col>
-        </Row>
-
-        {/* Only the first dozen tags; the rest are behind "show more". A tag
-            that is switched on is always shown, wherever it falls in the list. */}
-        <ChipFilter
-          options={allTags}
-          selected={selectedTags}
-          onToggle={toggleTag}
-          label="Filter by tag"
-          formatLabel={tagLabel}
-          className="mt-2"
-        />
-      </FilterPanel>
-
-      {filtersActive && (
-        <div className="d-flex align-items-center gap-2 mb-3">
-          <span className="text-muted" style={{ fontSize: 'var(--mkh-font-size-small)' }}>
-            Showing {visibleRecipes.length} of {recipes.length} recipes
-          </span>
-          <Button variant="link" size="sm" className="p-0" onClick={clearFilters}>
-            Clear filters
+      {onOpenSync && view === 'all' && (
+        <div className="cb-foot">
+          <Button variant="link" onClick={onOpenSync}>
+            Legacy Sync
           </Button>
         </div>
       )}
 
-      {/* ── Grid / empty states ── */}
-      {recipes.length === 0 ? (
-        <div className="text-center py-5 text-muted">
-          <BookOpen size={56} className="mb-3 opacity-50" />
-          <h5>No recipes yet</h5>
-          <p className="mb-3">Add your first recipe and it will show up here.</p>
-          <Button variant="primary" onClick={onAdd}>
-            <Plus size={16} className="me-1" /> Add Recipe
-          </Button>
-        </div>
-      ) : visibleRecipes.length === 0 && favoritesOnly && favoriteCount === 0 ? (
-        <div className="text-center py-5 text-muted">
-          <Star size={48} className="mb-3 opacity-50" aria-hidden="true" />
-          <h6>No favorites yet</h6>
-          <p className="mb-2">Tap the star on a recipe to keep it here.</p>
-          <Button variant="link" onClick={() => setFavoritesOnly(false)}>
-            Show all recipes
-          </Button>
-        </div>
-      ) : visibleRecipes.length === 0 ? (
-        <div className="text-center py-5 text-muted">
-          <Search size={48} className="mb-3 opacity-50" />
-          <h6>No recipes match your filters</h6>
-          <Button variant="link" onClick={clearFilters}>
-            Clear filters
-          </Button>
-        </div>
-      ) : byDish && groupDishes ? (
-        <Row xs={1} sm={2} md={3} lg={4} className="g-3">
-          {visibleDishes.map((dish) => (
-            <Col key={dish.id}>
-              <DishCard dish={dish} onOpen={openDish} onToggleFavorite={onToggleFavorite} />
-            </Col>
-          ))}
-        </Row>
-      ) : (
-        <Row xs={1} sm={2} md={3} lg={4} className="g-3">
-          {visibleRecipes.map((recipe) => (
-            <Col key={recipe.id}>
-              <RecipeCard
-                recipe={recipe}
-                onView={onView}
-                onEdit={onEdit}
-                onDelete={onDelete}
-                onCook={onCook}
-                currentUid={currentUid}
-                onToggleFavorite={onToggleFavorite}
-              />
-            </Col>
-          ))}
-        </Row>
+      {filtering && (
+        <FilterSheet
+          recipes={recipes}
+          books={allBooks}
+          state={state}
+          set={set}
+          toggleTag={toggleTag}
+          count={visible.length}
+          onHide={() => setFiltering(false)}
+          onClear={clear}
+        />
       )}
     </div>
   );

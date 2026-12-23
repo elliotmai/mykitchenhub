@@ -32,21 +32,13 @@ import { serveDate } from './CookingTimeline';
 import DayNotes from './DayNotes';
 import LeftoversPanel from './LeftoversPanel';
 import { MealTypeIcon, entrySourceNote, mealTypeLabel } from './mealDisplay';
+import { minutesLabel } from '../../utils/minutes';
 
 const SITTINGS = ['breakfast', 'lunch', 'dinner', 'snack'];
 /** Dinner first, because that is the meal people open a plan to see. */
 const FOCUS_ORDER = ['dinner', 'lunch', 'breakfast', 'snack'];
 
 const clock = (date) => date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-
-/** "35 min", "1 hr 10 min", or null. */
-export const minutesLabel = (minutes) => {
-  const total = Math.round(Number(minutes) || 0);
-  if (total <= 0) return null;
-  if (total < 60) return `${total} min`;
-  const m = total % 60;
-  return `${Math.floor(total / 60)} hr${m ? ` ${m} min` : ''}`;
-};
 
 export const recipeMinutes = (recipe) =>
   (Number(recipe?.prepTime) || 0) + (Number(recipe?.cookTime) || 0);
