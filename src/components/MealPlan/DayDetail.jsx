@@ -119,6 +119,7 @@ const Hero = ({
   onPlace,
   onSaveLeftovers,
   onFinishLeftovers,
+  onFreezeLeftovers,
 }) => {
   const [cooking, setCooking] = useState(false);
   const cooked = entry.status === 'cooked';
@@ -320,6 +321,7 @@ const Hero = ({
             suggested={leftoverSuggested}
             onSave={onSaveLeftovers}
             onFinish={onFinishLeftovers}
+            onFreeze={onFreezeLeftovers}
           />
         )}
       </div>
@@ -389,6 +391,7 @@ const DayDetail = ({
   onSaveNote,
   onSaveLeftovers,
   onFinishLeftovers,
+  onFreezeLeftovers,
 }) => {
   if (!day) return null;
   const main = focusMeal(entries, selectedId);
@@ -465,6 +468,7 @@ const DayDetail = ({
           onPlace={onPlace}
           onSaveLeftovers={onSaveLeftovers}
           onFinishLeftovers={onFinishLeftovers}
+          onFreezeLeftovers={onFreezeLeftovers}
         />
       ) : (
         !events.length && (

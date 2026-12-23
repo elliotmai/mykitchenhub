@@ -11,6 +11,7 @@ import { Settings, Timer } from 'lucide-react';
 import { useKitchen } from '../Auth/HouseholdGate';
 import KitchenSwitcher from '../../sharing/KitchenSwitcher';
 import { useOptionalTimers } from '../../timers/TimersProvider';
+import { isDone, timerText } from '../../timers/timerLogic';
 import { isNavItemActive, navItemsFor } from './navItems';
 import './Navbar.css';
 import '../../pwa-safe-area.css';
@@ -26,6 +27,10 @@ const Navbar = ({ alertCount = 0 }) => {
   const { pathname } = useLocation();
   const items = navItemsFor(active);
   const timers = useOptionalTimers();
+  // The one that rings first is the one worth seeing from any page.
+  const running = (timers?.timers || [])
+    .filter((t) => !isDone(t, timers.now))
+    .sort((a, b) => a.endsAt - b.endsAt);
 
   return (
     <header className="app-navbar">
@@ -64,12 +69,18 @@ const Navbar = ({ alertCount = 0 }) => {
           {timers?.available ? (
             <button
               type="button"
-              className="app-navbar__icon-btn"
-              aria-label="Start a timer"
-              title="Start a timer"
+              className={`app-navbar__icon-btn${running.length ? ' app-navbar__timer' : ''}`}
+              aria-label={
+                running.length
+                  ? `Timers. ${running[0].label}, ${timerText(running[0], timers.now)} left`
+                  : 'Start a timer'
+              }
+              title={running.length ? 'Timers' : 'Start a timer'}
               onClick={() => timers.setAdding(true)}
             >
-              <Timer size={22} aria-hidden="true" />
+              <Timer size={running.length ? 18 : 22} aria-hidden="true" />
+              {running.length ? <b>{timerText(running[0], timers.now)}</b> : null}
+              {running.length > 1 ? <span aria-hidden="true">+{running.length - 1}</span> : null}
             </button>
           ) : null}
           <NavLink to="/settings" className="app-navbar__icon-btn" aria-label="Settings">

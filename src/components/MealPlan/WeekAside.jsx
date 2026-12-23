@@ -6,7 +6,8 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, PartyPopper } from 'lucide-react';
 
-import { getExpirationLabel, getExpirationStatus } from '../../hooks/useInventory';
+import { eatBy } from '../../food/foodWords';
+import { getExpirationStatus } from '../../hooks/useInventory';
 import { amountLeft, amountText } from '../../utils/amounts';
 import BatchCookingTips from './BatchCookingTips';
 import './Week.css';
@@ -127,7 +128,7 @@ export const buildUrgentAlerts = (items = [], max = 5) => {
       id: item.id,
       name: item.name || 'Unnamed item',
       expired: getExpirationStatus(item.expiresAt) === 'expired',
-      detail: getExpirationLabel(item.expiresAt),
+      detail: eatBy(item),
     }));
 };
 

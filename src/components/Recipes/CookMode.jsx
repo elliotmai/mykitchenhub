@@ -40,7 +40,7 @@ import {
   stepNeeds,
 } from './cookPlan';
 import ScaleControl from './ScaleControl';
-import { fractionText, stepText } from '../../utils/amounts';
+import { fractionText, recipeAmount, stepText } from '../../utils/amounts';
 import { minutesLabel } from '../../utils/minutes';
 import './CookMode.css';
 
@@ -53,8 +53,12 @@ export const splitStep = (text) => {
   return { title: null, body: String(text).trim() };
 };
 
-/** The smallest the text shrinks to before the card is allowed to scroll. */
-const MIN_FIT = 0.6;
+/**
+ * The smallest the text shrinks to before the card is allowed to scroll. A
+ * propped-up tablet should never need touching; a phone is in the hand, where
+ * a scroll beats tiny print.
+ */
+const minFit = () => (window.innerWidth < 576 ? 0.85 : 0.6);
 
 /**
  * Shrinks a card's text (the --cook-fit scale its CSS multiplies every size
@@ -75,17 +79,21 @@ const useFitToCard = (ref, key) => {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    const least = minFit();
     let fit = 1;
     el.style.setProperty('--cook-fit', String(fit));
     el.classList.remove('cook-mode-card--overflow');
-    while (el.scrollHeight > el.clientHeight + 1 && fit > MIN_FIT) {
-      fit = Math.max(MIN_FIT, Math.round((fit - 0.05) * 100) / 100);
+    while (el.scrollHeight > el.clientHeight + 1 && fit > least) {
+      fit = Math.max(least, Math.round((fit - 0.05) * 100) / 100);
       el.style.setProperty('--cook-fit', String(fit));
     }
     // Still too much even small: let it scroll rather than cut words off.
     if (el.scrollHeight > el.clientHeight + 1) el.classList.add('cook-mode-card--overflow');
   }, [ref, key, tick]);
 };
+
+/** "units tomato" → "tomato": the amount already says how many. */
+const bareName = (name) => fractionText(String(name ?? '').replace(/^units? /i, ''));
 
 /** The ingredients one step needs, amounts first. */
 const StepIngredients = ({ items, compact = false }) => {
@@ -94,7 +102,7 @@ const StepIngredients = ({ items, compact = false }) => {
     <ul className={`cook-mode-needs${compact ? ' cook-mode-needs--compact' : ''}`}>
       {items.map(({ amount, name }, n) => (
         <li key={`${name}-${n}`}>
-          {amount && <strong>{amount}</strong>} {name}
+          {amount && <strong>{recipeAmount(amount)}</strong>} {bareName(name)}
         </li>
       ))}
     </ul>
@@ -280,21 +288,26 @@ const CookMode = ({ recipe, onClose, onCooked, initialFactor = 1 }) => {
               : 'No ingredients recorded'}
           </h3>
           <ul className="cook-mode-gather">
-            {ingredients.map((line, n) => (
-              <li key={`${line}-${n}`}>
-                <button
-                  type="button"
-                  className={gathered.includes(n) ? 'done' : ''}
-                  aria-pressed={gathered.includes(n)}
-                  onClick={() => toggleGathered(n)}
-                >
-                  <span className="cook-mode-check" aria-hidden="true">
-                    {gathered.includes(n) && <Check size={16} />}
-                  </span>
-                  <span>{fractionText(line)}</span>
-                </button>
-              </li>
-            ))}
+            {ingredients.map((line, n) => {
+              const { amount, name } = partsOf(n);
+              return (
+                <li key={`${line}-${n}`}>
+                  <button
+                    type="button"
+                    className={gathered.includes(n) ? 'done' : ''}
+                    aria-pressed={gathered.includes(n)}
+                    onClick={() => toggleGathered(n)}
+                  >
+                    <span className="cook-mode-check" aria-hidden="true">
+                      {gathered.includes(n) && <Check size={16} />}
+                    </span>
+                    <span>
+                      {amount && <strong>{recipeAmount(amount)}</strong>} {bareName(name || line)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </aside>
       </div>

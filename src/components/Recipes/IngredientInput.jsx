@@ -81,7 +81,12 @@ const IngredientInput = ({ ingredients = [], onChange, suggestions = [] }) => {
   }, [suggestions]);
 
   const patchRow = (index, field, value) => {
-    const next = rows.map((row, i) => (i === index ? { ...row, [field]: value } : row));
+    const next = rows.map((row, i) => {
+      if (i !== index) return row;
+      // Changed, so the recipe's original wording of the line no longer holds.
+      const { text: _was, ...rest } = row;
+      return { ...rest, [field]: value };
+    });
     onChange?.(next);
   };
 

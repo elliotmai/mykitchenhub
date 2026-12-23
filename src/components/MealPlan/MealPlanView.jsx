@@ -737,6 +737,7 @@ const MealPlanView = () => {
             onSaveNote={handleSaveNote}
             onSaveLeftovers={handleSaveLeftovers}
             onFinishLeftovers={handleFinishLeftovers}
+            onFreezeLeftovers={handleFreeze}
           />
           <WeekAside
             toCheck={toCheck}

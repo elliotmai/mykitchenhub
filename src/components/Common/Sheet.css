@@ -65,3 +65,26 @@
   font-size: 0.9375rem;
   font-weight: 600;
 }
+
+/* A tag that can be taken off, in the forms. */
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding-left: 14px;
+  border-radius: var(--mkh-radius-full);
+  background: var(--mkh-bg-hover);
+  color: var(--mkh-text-primary);
+  font-size: var(--mkh-font-size-small);
+  font-weight: 600;
+}
+
+.tag-chip button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+  color: var(--mkh-text-secondary);
+}

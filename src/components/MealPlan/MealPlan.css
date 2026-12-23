@@ -1378,7 +1378,7 @@
 
 .leftovers__action {
   min-height: 48px;
-  border-radius: var(--mkh-radius-full);
+  border-radius: var(--mkh-radius-md);
   font-weight: 600;
 }
 

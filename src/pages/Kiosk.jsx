@@ -29,29 +29,20 @@ import { recipePhoto } from '../cookbook/RecipePages';
 import { sortedDays } from '../events/eventLogic';
 import useEvents from '../events/useEvents';
 import FoodPicture from '../food/FoodPicture';
-import { dayWord } from '../food/foodWords';
+import { eatBy } from '../food/foodWords';
 import { leftoverTrails, weekdayOf } from '../utils/leftovers';
 import useWakeLock from '../hooks/useWakeLock';
-import { getDaysUntilExpiration } from '../hooks/useInventory';
 import { useOptionalTimers } from '../timers/TimersProvider';
 
 import './Kiosk.css';
 
 const MEAL_ORDER = ['breakfast', 'lunch', 'dinner', 'snack'];
 
-const upperFirst = (text) => text && text[0].toUpperCase() + text.slice(1);
-
 /** From across a kitchen "Pork bulgogi bowls" is enough, without its "with carrots, …". */
 const shortDish = (name) => {
   const text = String(name || '');
   return text.length > 30 ? text.replace(/\s+with\s.*$/i, '') : text;
 };
-
-/** "Today", "Friday", or "Past its date". */
-const eatBy = (item) =>
-  getDaysUntilExpiration(item.expiresAt) < 0
-    ? 'Past its date'
-    : upperFirst(dayWord(item.expiresAt));
 
 /**
  * Type something onto the list without leaving the fridge.

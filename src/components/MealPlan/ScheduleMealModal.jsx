@@ -20,6 +20,7 @@ import { collection, doc, getDocs, query, updateDoc, where } from '../../backend
 import { db } from '../../services/firebase';
 import { MEAL_TYPES, fromDayKey, shiftDayKey, toDayKey } from '../../hooks/useMealPlan';
 import { groupDishes } from '../../dishes/dishLogic';
+import { minutesLabel } from '../../utils/minutes';
 import { tagLabel } from '../../utils/tags';
 import {
   FREE_FROM_TAGS,
@@ -102,15 +103,9 @@ const shortDayLabel = (key) =>
 
 const capitalize = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-/** "35 min", "1 h 10", or null. */
-const timeLabel = (recipe) => {
-  const total = (Number(recipe?.prepTime) || 0) + (Number(recipe?.cookTime) || 0);
-  if (!total) return null;
-  if (total < 60) return `${total} min`;
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return m ? `${h} h ${m}` : `${h} h`;
-};
+/** "35 min", "1 hr 10 min", or null. */
+const timeLabel = (recipe) =>
+  minutesLabel((Number(recipe?.prepTime) || 0) + (Number(recipe?.cookTime) || 0));
 
 /** The meat tags on a recipe, for the row's second line. */
 const meatOf = (recipe) =>

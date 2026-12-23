@@ -143,3 +143,20 @@
     font-variant-numeric: tabular-nums;
   }
 }
+
+a.app-navbar__icon-btn:hover {
+  color: inherit;
+}
+
+/* A running timer: the clock turns into its countdown. */
+.app-navbar__icon-btn.app-navbar__timer {
+  display: inline-flex;
+  align-items: center;
+  width: auto;
+  gap: 6px;
+  padding: 0 12px;
+  background: var(--mkh-accent);
+  color: var(--mkh-deeper);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}

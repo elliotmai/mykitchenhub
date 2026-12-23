@@ -24,6 +24,15 @@ export const soonLine = (item, within = 5) => {
   return `Use by ${dayWord(item.expiresAt)}`;
 };
 
+/** By when, on its own in a list: "Today", "Friday", "Past its date". */
+export const eatBy = (item) => {
+  const days = getDaysUntilExpiration(item?.expiresAt);
+  if (days === null) return '';
+  if (days < 0) return 'Past its date';
+  const word = dayWord(item.expiresAt);
+  return word[0].toUpperCase() + word.slice(1);
+};
+
 /** "carrots, milk and parsley" */
 export const andList = (names) =>
   names.length < 2

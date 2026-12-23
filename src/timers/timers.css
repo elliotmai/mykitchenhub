@@ -13,14 +13,6 @@
   pointer-events: none;
 }
 
-/* Clear of the bottom tab bar on phones and tablets (MobileNav.css), which
-   it otherwise sat on top of, covering "More". */
-@media (max-width: 991.98px) {
-  .kitchen-timer-tray {
-    bottom: calc(56px + var(--mkh-spacing-md) + var(--safe-bottom));
-  }
-}
-
 .kitchen-timer-tray > * {
   pointer-events: auto;
 }
@@ -72,7 +64,9 @@
   min-height: 48px;
 }
 
-/* Where the top bar has the clock, the tray does not need one too. */
+/* Where the top bar has the clock, it counts down and lists them, so nothing
+   floats over the page. */
+body:has(.app-navbar):not(:has(.cook-mode)) .kitchen-timer-chip,
 body:has(.app-navbar):not(:has(.cook-mode)) .kitchen-timer-add,
 body:has(.kiosk) .kitchen-timer-add {
   display: none;
@@ -128,5 +122,61 @@ body:has(.kiosk) .kitchen-timer-add {
   align-items: center;
   gap: var(--mkh-spacing-xs);
   margin-top: var(--mkh-spacing-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Cook mode fills the screen: its timers sit in the top bar, beside Close,
+   where they never cover a step. */
+body:has(.cook-mode) .kitchen-timer-tray {
+  top: max(var(--mkh-spacing-md), var(--safe-top));
+  right: calc(max(var(--mkh-spacing-md), var(--safe-right)) + 60px);
+  bottom: auto;
+  flex-direction: row;
+  align-items: center;
+  max-width: calc(100vw - 92px);
+}
+
+body:has(.cook-mode) .kitchen-timer-chip {
+  min-height: 48px;
+}
+
+body:has(.cook-mode) .kitchen-timer-chip__label {
+  max-width: 9rem;
+}
+
+@media (max-width: 767.98px) {
+  body:has(.cook-mode) .kitchen-timer-chip__label {
+    display: none;
+  }
+
+  body:has(.cook-mode) .kitchen-timer-tray {
+    gap: 6px;
+  }
+
+  body:has(.cook-mode) .kitchen-timer-chip {
+    padding-inline: 12px;
+  }
+}
+
+.kitchen-timer-list {
+  margin: 0 0 var(--mkh-spacing-md);
+  padding: 0;
+  list-style: none;
+}
+
+.kitchen-timer-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--mkh-border);
+}
+
+.kitchen-timer-list span {
+  flex: 1;
+  min-width: 0;
+}
+
+.kitchen-timer-list b {
   font-variant-numeric: tabular-nums;
 }

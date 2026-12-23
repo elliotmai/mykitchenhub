@@ -220,6 +220,15 @@ const numberOrNull = (value) => {
 };
 
 /**
+ * The line as the recipe words it: what it came with ("1 onion, diced"), or
+ * just the name when no amount was given, so "Salt" never reads "1 Salt".
+ */
+const lineText = ({ text, quantity, name }) => {
+  if (String(text ?? '').trim()) return { text: String(text).trim() };
+  return quantity === '' || quantity == null ? { text: String(name).trim() } : {};
+};
+
+/**
  * Turn the Add/Edit form's state into a document the security rules accept.
  * Exported so tests can assert the shape without going through Firestore.
  *
@@ -234,6 +243,7 @@ export const buildRecipeDocument = (input = {}, source = 'user-created') => {
       quantity: Number(i.quantity) > 0 ? Number(i.quantity) : 1,
       unit: String(i.unit ?? '').trim(),
       normalized: normalizeName(i.name),
+      ...lineText(i),
     }));
 
   const instructions = instructionSteps(input.instructions);
