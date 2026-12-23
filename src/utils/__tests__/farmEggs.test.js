@@ -24,8 +24,8 @@ describe('farmEggs (app side)', () => {
   });
 
   it('says where the eggs come from and how many came in today', () => {
-    expect(farmLine(item, TODAY)).toBe('From Galaxy Farm · 6 collected today');
-    expect(farmLine(item, '2026-11-26')).toMatch(/^From Galaxy Farm · last collected /);
+    expect(farmLine(item, TODAY)).toBe('From Galaxy Farm, 6 collected today');
+    expect(farmLine(item, '2026-11-26')).toMatch(/^From Galaxy Farm, last collected /);
     expect(farmLine({ name: 'Milk' }, TODAY)).toBeNull();
   });
 

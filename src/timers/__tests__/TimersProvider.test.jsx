@@ -147,7 +147,7 @@ it('shows a tray error when a timer could not start, and closes the form', async
   fireEvent.click(screen.getByRole('button', { name: '1 min' }));
   expect(await screen.findByText(/Could not start that timer/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  expect(screen.queryByLabelText('Minutes')).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByLabelText('Minutes')).not.toBeInTheDocument());
 });
 
 it('ticks once a second on its own clock while timers exist', async () => {

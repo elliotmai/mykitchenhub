@@ -19,6 +19,7 @@ const mockShoppingList = {
 
 const mockShowError = jest.fn();
 const mockShowInfo = jest.fn();
+const mockAddToast = jest.fn();
 
 jest.mock('../../../hooks/useShoppingList', () => ({
   __esModule: true,
@@ -27,7 +28,7 @@ jest.mock('../../../hooks/useShoppingList', () => ({
 
 jest.mock('../../Common', () => ({
   __esModule: true,
-  useToast: () => ({ showError: mockShowError, showInfo: mockShowInfo, showSuccess: jest.fn() }),
+  useToast: () => ({ addToast: mockAddToast, showError: mockShowError, showInfo: mockShowInfo, showSuccess: jest.fn() }),
 }));
 
 const render = () => renderHook(() => useShoppingListActions());
@@ -125,7 +126,9 @@ describe('onRemoveItem', () => {
     await act(async () => {
       await result.current.onRemoveItem({ id: 'a', name: 'Milk' });
     });
-    expect(mockShowInfo).toHaveBeenCalledWith(expect.stringContaining('Milk'));
+    expect(mockAddToast).toHaveBeenCalledWith(
+      expect.objectContaining({ message: expect.stringContaining('Milk') })
+    );
   });
 
   it('reports a refusal instead', async () => {
@@ -135,7 +138,7 @@ describe('onRemoveItem', () => {
       await result.current.onRemoveItem({ id: 'a', name: 'Milk' });
     });
     expect(mockShowError).toHaveBeenCalledWith('Firestore said no');
-    expect(mockShowInfo).not.toHaveBeenCalled();
+    expect(mockAddToast).not.toHaveBeenCalled();
   });
 });
 

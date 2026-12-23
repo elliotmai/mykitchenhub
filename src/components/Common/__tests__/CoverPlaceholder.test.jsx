@@ -12,7 +12,7 @@ describe('CoverPlaceholder', () => {
 
   it('gives the same name the same tint every time', () => {
     expect(tintFor('Chili')).toBe(tintFor('Chili'));
-    expect(['sage', 'saffron', 'tomato', 'sky']).toContain(tintFor('Chili'));
+    expect(['sage', 'celery', 'tomato', 'sky']).toContain(tintFor('Chili'));
   });
 
   it('is hidden from screen readers, since the name is right under it', () => {

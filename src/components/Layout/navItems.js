@@ -9,7 +9,12 @@ import { BookOpen, CalendarDays, PartyPopper, Refrigerator, ShoppingBasket } fro
 
 const EVENTS = { path: '/events', icon: PartyPopper, label: 'Events' };
 const RECIPES = { path: '/recipes', icon: BookOpen, label: 'Recipes' };
-const SHOPPING = { path: '/shopping-list', icon: ShoppingBasket, label: 'Shopping' };
+const SHOPPING = {
+  path: '/shopping-list',
+  icon: ShoppingBasket,
+  label: 'Shopping',
+  alsoActive: ['/analytics'],
+};
 
 /** Five is the ceiling: a sixth on a 360px screen leaves each under 44px. */
 export const NAV_ITEMS = [

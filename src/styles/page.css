@@ -242,3 +242,7 @@
     font-size: 0.9375rem;
   }
 }
+
+input::placeholder {
+  text-overflow: ellipsis;
+}

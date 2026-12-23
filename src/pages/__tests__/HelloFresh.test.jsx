@@ -63,25 +63,24 @@ describe('the page itself', () => {
     await seedListeners();
 
     expect(screen.getByRole('heading', { name: 'HelloFresh' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /photo/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /link/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /by hand/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Photo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Link' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'By hand' })).toBeInTheDocument();
   });
 
   it('opens on the photo route', async () => {
     renderPage();
     await seedListeners();
 
-    expect(
-      screen.getByRole('heading', { name: /photograph the recipe card/i })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Photo' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText(/photograph the front of the recipe card/i)).toBeInTheDocument();
   });
 
   it('switches to the link route', async () => {
     const { user } = renderPage();
     await seedListeners();
 
-    await user.click(screen.getByRole('tab', { name: /link/i }));
+    await user.click(screen.getByRole('button', { name: 'Link' }));
 
     expect(await screen.findByLabelText(/hellofresh recipe link/i)).toBeInTheDocument();
   });
@@ -90,7 +89,7 @@ describe('the page itself', () => {
     renderPage();
     await seedListeners();
 
-    expect(await screen.findByRole('heading', { name: /no deliveries yet/i })).toBeInTheDocument();
+    expect(await screen.findByText(/no deliveries yet/i)).toBeInTheDocument();
   });
 });
 
@@ -125,7 +124,7 @@ describe('importing a recipe', () => {
     const { user } = renderPage();
     await seedListeners();
 
-    await user.click(screen.getByRole('tab', { name: /link/i }));
+    await user.click(screen.getByRole('button', { name: 'Link' }));
     await user.type(await screen.findByLabelText(/hellofresh recipe link/i), RECIPE_URL);
     await user.click(screen.getByRole('button', { name: 'Import' }));
 
@@ -142,7 +141,7 @@ describe('importing a recipe', () => {
     const { user } = renderPage();
     await seedListeners();
 
-    await user.click(screen.getByRole('tab', { name: /link/i }));
+    await user.click(screen.getByRole('button', { name: 'Link' }));
     await user.type(await screen.findByLabelText(/hellofresh recipe link/i), RECIPE_URL);
     await user.click(screen.getByRole('button', { name: 'Import' }));
     await user.click(await screen.findByRole('button', { name: /save recipe/i }));
@@ -191,7 +190,7 @@ describe('importing a recipe', () => {
     const { user } = renderPage();
     await seedListeners();
 
-    await user.click(screen.getByRole('tab', { name: /by hand/i }));
+    await user.click(screen.getByRole('button', { name: 'By hand' }));
     await user.click(await screen.findByRole('button', { name: /start a blank recipe/i }));
 
     expect(await screen.findByText(/check this over before saving/i)).toBeInTheDocument();
@@ -220,7 +219,7 @@ describe('importing a recipe', () => {
     renderPage();
     await seedListeners({ recipes: [makeHelloFreshRecipe(), makeHelloFreshRecipe()] });
 
-    expect(await screen.findByText(/2 hellofresh recipes imported so far/i)).toBeInTheDocument();
+    expect(await screen.findByText(/2 hellofresh recipes are in your book/i)).toBeInTheDocument();
   });
 });
 
@@ -274,7 +273,7 @@ describe('logging a delivery', () => {
       )
     );
 
-    expect(await screen.findByText(/delivery logged/i)).toBeInTheDocument();
+    expect(await screen.findByText(/delivery saved/i)).toBeInTheDocument();
   });
 
   it('shows the deliveries already logged', async () => {
@@ -293,7 +292,7 @@ describe('logging a delivery', () => {
     });
 
     expect(await screen.findByText(/3 meals/i)).toBeInTheDocument();
-    expect(screen.getByText(/12 ingredients added/i)).toBeInTheDocument();
+    expect(screen.getByText(/12 ingredients put away/i)).toBeInTheDocument();
   });
 
   it('asks before removing a delivery from the history', async () => {

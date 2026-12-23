@@ -1,11 +1,8 @@
 // The shell every signed-in page renders inside.
 //
-// The alert count is the thing worth testing here. App.jsx rendered
-// <AppLayout alertCount={0} /> — a literal zero that had been there since the
-// layout was written, so the bell badge, the sidebar banner and the bottom-bar
-// badge could never appear however much food was going off (roadmap 9.4).
-// The layout now works it out itself, from the same hook the waste alerts page
-// uses, so the three of them cannot disagree.
+// The alert count is the thing worth testing here. The layout works it out
+// itself, from the same hook the Use it up page reads, so the top bar, the
+// bottom tabs and that page cannot disagree.
 
 import React from 'react';
 
@@ -30,7 +27,7 @@ const LOCATIONS = [makeLocation({ id: 'loc-fridge', label: 'Main Fridge', type: 
  * @param {Array} items - inventory documents to deliver to the listener
  */
 const renderLayout = async ({ items = [] } = {}) => {
-  const view = renderWithProviders(<AppLayout />, { route: '/dashboard' });
+  const view = renderWithProviders(<AppLayout />, { route: '/meal-plan' });
 
   await waitFor(() => expect(fs.__listenerCount(`users/${UID}/inventory`)).toBeGreaterThan(0));
 
@@ -49,35 +46,42 @@ const KITCHEN_WITH_TWO_URGENT = [
   makeItem({ id: 'c', name: 'Rice', locationType: 'pantry', expiresAt: daysFromNow(300) }),
 ];
 
+/** The top bar and the bottom tabs, which both count food going off. */
+const foodLinks = () => screen.getAllByRole('link', { name: /Food/ });
+
 describe('AppLayout alert count', () => {
-  it('badges the bell with how much food is about to go off', async () => {
+  it('counts what is about to go off on Food at home, in both bars', async () => {
     await renderLayout({ items: KITCHEN_WITH_TWO_URGENT });
 
-    const bell = await screen.findByRole('button', { name: /2 items going off/i });
-    expect(within(bell).getByText('2')).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Food at home 2 to use soon/ })).toHaveAttribute(
+      'href',
+      '/inventory'
+    );
+    expect(foodLinks()).toHaveLength(2);
+    foodLinks().forEach((link) => expect(within(link).getByText('2')).toBeInTheDocument());
   });
 
-  it('tells the sidebar the same number', async () => {
-    await renderLayout({ items: KITCHEN_WITH_TWO_URGENT });
-
-    expect(await screen.findByText(/2 items expiring soon/i)).toBeInTheDocument();
-  });
-
-  it('shows no badge at all when nothing is going off', async () => {
+  it('shows no count at all when nothing is going off', async () => {
     await renderLayout({
       items: [makeItem({ id: 'c', name: 'Rice', expiresAt: daysFromNow(300) })],
     });
 
-    const bell = screen.getByRole('button', { name: 'Waste alerts' });
-    expect(within(bell).queryByText(/\d/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/expiring soon/i)).not.toBeInTheDocument();
+    foodLinks().forEach((link) => expect(link).not.toHaveTextContent(/\d/));
+  });
+});
+
+describe('AppLayout top bar', () => {
+  it('keeps the place for Hive’s own button, first in the bar', async () => {
+    const { container } = await renderLayout();
+
+    const bar = container.querySelector('.app-navbar__container');
+    expect(bar.firstElementChild).toHaveAttribute('data-hive-slot');
   });
 
-  it('says "item", not "items", for a single one', async () => {
-    await renderLayout({
-      items: [makeItem({ id: 'a', name: 'Old Yogurt', expiresAt: daysFromNow(-1) })],
-    });
+  it('has one way to Settings, and no menu to open', async () => {
+    await renderLayout();
 
-    expect(await screen.findByText(/1 item expiring soon/i)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.queryByRole('button', { name: /menu/i })).not.toBeInTheDocument();
   });
 });

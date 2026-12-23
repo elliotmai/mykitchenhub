@@ -19,7 +19,7 @@ const field = () => screen.getByLabelText(/hellofresh recipe link/i);
 it('asks for the link with an example of what one looks like', () => {
   setup();
 
-  expect(screen.getByRole('heading', { name: /paste the recipe link/i })).toBeInTheDocument();
+  expect(field()).toBeInTheDocument();
   expect(screen.getByPlaceholderText(/hellofresh\.com\/recipes/i)).toBeInTheDocument();
 });
 
@@ -86,7 +86,7 @@ it('suggests the photo route when a page has no recipe data on it', () => {
 it('offers the manual fallback for a recipe with no link', async () => {
   const { onManualEntry, user } = setup();
 
-  await user.click(screen.getByRole('button', { name: /no link\? enter it by hand/i }));
+  await user.click(screen.getByRole('button', { name: /enter it by hand/i }));
 
   expect(onManualEntry).toHaveBeenCalled();
 });

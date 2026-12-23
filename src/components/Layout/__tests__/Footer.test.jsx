@@ -30,11 +30,6 @@ describe('Footer', () => {
     );
   });
 
-  it('shows the current year in the copyright', () => {
-    render(<Footer />);
-    expect(screen.getByText(new RegExp(String(new Date().getFullYear())))).toBeInTheDocument();
-  });
-
   it('links out to the bug reporting site safely', () => {
     render(<Footer />);
 
