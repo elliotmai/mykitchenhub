@@ -200,9 +200,7 @@ const GeneratePlanModal = ({ show, onHide, onGenerate, weekDays, entriesByDay, p
     >
       <Form onSubmit={submit}>
         <Modal.Header closeButton={!busy}>
-          <Modal.Title id="plan-modal-title" style={{ fontSize: 'var(--mkh-font-size-lg)' }}>
-            Plan my week
-          </Modal.Title>
+          <Modal.Title id="plan-modal-title">Plan my week</Modal.Title>
         </Modal.Header>
 
         <Modal.Body className="d-flex flex-column gap-4">
@@ -244,7 +242,7 @@ const GeneratePlanModal = ({ show, onHide, onGenerate, weekDays, entriesByDay, p
                         <span className="plan-day__label">
                           <strong>{day.label}</strong>{' '}
                           <span className="text-muted">
-                            {day.dayOfMonth} {day.monthLabel}
+                            {day.monthLabel} {day.dayOfMonth}
                           </span>
                         </span>
                       }

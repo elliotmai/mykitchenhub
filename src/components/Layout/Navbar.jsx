@@ -1,15 +1,16 @@
 // src/components/Layout/Navbar.jsx
 // The top bar: Hive's button, the name, the five places (wide screens only)
-// and the gear.
+// a kitchen timer and the gear.
 //
 // There is no sidebar: inside Hive it stood next to Hive's own. On phones and
 // tablets the same five places are the bottom tabs (MobileNav).
 
 import React from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Settings } from 'lucide-react';
+import { Settings, Timer } from 'lucide-react';
 import { useKitchen } from '../Auth/HouseholdGate';
 import KitchenSwitcher from '../../sharing/KitchenSwitcher';
+import { useOptionalTimers } from '../../timers/TimersProvider';
 import { isNavItemActive, navItemsFor } from './navItems';
 import './Navbar.css';
 import '../../pwa-safe-area.css';
@@ -24,6 +25,7 @@ const Navbar = ({ alertCount = 0 }) => {
   const { active } = useKitchen();
   const { pathname } = useLocation();
   const items = navItemsFor(active);
+  const timers = useOptionalTimers();
 
   return (
     <header className="app-navbar">
@@ -59,6 +61,17 @@ const Navbar = ({ alertCount = 0 }) => {
 
         <div className="app-navbar__right">
           <KitchenSwitcher className="app-navbar__switcher" />
+          {timers?.available ? (
+            <button
+              type="button"
+              className="app-navbar__icon-btn"
+              aria-label="Start a timer"
+              title="Start a timer"
+              onClick={() => timers.setAdding(true)}
+            >
+              <Timer size={22} aria-hidden="true" />
+            </button>
+          ) : null}
           <NavLink to="/settings" className="app-navbar__icon-btn" aria-label="Settings">
             <Settings size={22} aria-hidden="true" />
           </NavLink>

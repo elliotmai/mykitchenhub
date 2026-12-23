@@ -65,10 +65,12 @@ const Toast = ({
   message,
   duration = DEFAULT_DURATION,
   action = null,
+  actions = null,
   onClose,
 }) => {
   const config = TOAST_VARIANTS[variant] || TOAST_VARIANTS.info;
   const IconComponent = config.icon;
+  const buttons = actions || (action ? [action] : []);
 
   return (
     <BSToast
@@ -78,39 +80,34 @@ const Toast = ({
       autohide={duration > 0}
       className={`toast-notification ${config.className}`}
     >
-      <BSToast.Header closeButton={false} className="toast-notification__header">
-        <div className="toast-notification__icon">
-          <IconComponent size={18} />
-        </div>
-        <strong className="toast-notification__title me-auto">
-          {title || config.defaultTitle}
-        </strong>
+      <span className="toast-notification__icon">
+        <IconComponent size={20} aria-hidden="true" />
+      </span>
+      <div className="toast-notification__body">
+        <span className={message ? 'visually-hidden' : ''}>{title || config.defaultTitle}</span>
+        {message}
+      </div>
+      {buttons.map((button) => (
         <button
+          key={button.label}
           type="button"
-          className="toast-notification__close"
-          onClick={() => onClose(id)}
-          aria-label="Close"
+          className="toast-notification__action"
+          onClick={() => {
+            onClose(id);
+            button.onClick();
+          }}
         >
-          <X size={16} />
+          {button.label}
         </button>
-      </BSToast.Header>
-      {(message || action) && (
-        <BSToast.Body className="toast-notification__body">
-          {message}
-          {action && (
-            <button
-              type="button"
-              className="toast-notification__action"
-              onClick={() => {
-                onClose(id);
-                action.onClick();
-              }}
-            >
-              {action.label}
-            </button>
-          )}
-        </BSToast.Body>
-      )}
+      ))}
+      <button
+        type="button"
+        className="toast-notification__close"
+        onClick={() => onClose(id)}
+        aria-label="Close"
+      >
+        <X size={18} />
+      </button>
     </BSToast>
   );
 };
@@ -125,7 +122,7 @@ const Toast = ({
  *   <App />
  * </ToastProvider>
  */
-export const ToastProvider = ({ children, position = 'top-end', maxToasts = 5 }) => {
+export const ToastProvider = ({ children, position = 'bottom-center', maxToasts = 3 }) => {
   const [toasts, setToasts] = useState([]);
 
   const removeToast = useCallback((id) => {
@@ -133,12 +130,12 @@ export const ToastProvider = ({ children, position = 'top-end', maxToasts = 5 })
   }, []);
 
   const addToast = useCallback(
-    ({ variant, title, message, duration, action }) => {
+    ({ variant, title, message, duration, action, actions }) => {
       const id = `toast-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
 
       setToasts((prev) => {
         // Keep only the most recent toasts
-        const newToasts = [...prev, { id, variant, title, message, duration, action }];
+        const newToasts = [...prev, { id, variant, title, message, duration, action, actions }];
         if (newToasts.length > maxToasts) {
           return newToasts.slice(-maxToasts);
         }

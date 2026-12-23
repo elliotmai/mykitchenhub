@@ -369,3 +369,36 @@ export const leftoverNotes = ({
 
   return notes;
 };
+
+/**
+ * Which planned meals eat what an earlier one made: the same dish later in the
+ * week, within its fridge life. The week board draws these as trails.
+ *
+ * @param {Array} entries - the week's meals
+ * @returns {Array<{ from: string, to: string, servings: number, done: boolean }>}
+ */
+export const leftoverTrails = (entries = []) => {
+  const meals = entries
+    .filter((e) => e && e.date && e.status !== 'skipped')
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const taken = new Set();
+  const trails = [];
+  meals.forEach((first, i) => {
+    if (taken.has(first.id)) return;
+    const life = leftoverLife(first.recipeName, { servings: first.servings });
+    if (!life.keeps) return;
+    const lastDay = addDays(first.date, life.days);
+    meals.slice(i + 1).forEach((later) => {
+      if (taken.has(later.id) || later.date <= first.date || later.date > lastDay) return;
+      if (!sameDish(first, later)) return;
+      taken.add(later.id);
+      trails.push({
+        from: first.id,
+        to: later.id,
+        servings: Math.max(1, Math.round(Number(later.servings) || 1)),
+        done: later.status === 'cooked',
+      });
+    });
+  });
+  return trails;
+};

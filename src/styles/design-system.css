@@ -441,9 +441,9 @@ a:hover {
 .btn-outline-secondary.active,
 .btn-check:checked + .btn-outline-primary,
 .btn-check:checked + .btn-outline-secondary {
-  background-color: var(--mkh-primary-soft) !important;
+  background-color: var(--mkh-primary) !important;
   border-color: var(--mkh-primary) !important;
-  color: var(--mkh-primary-active) !important;
+  color: #fff !important;
 }
 
 .btn-outline-danger {
@@ -592,13 +592,16 @@ a:hover {
 }
 
 .modal-header {
+  align-items: center;
   border-bottom: 1px solid var(--mkh-border-light);
-  padding: var(--mkh-spacing-lg);
+  padding: 12px var(--mkh-spacing-lg);
 }
 
 .modal-title {
+  margin: 0;
   font-family: var(--mkh-font-display);
-  font-size: var(--mkh-h2-size);
+  font-size: 1.375rem;
+  line-height: 1.2;
   font-weight: 400;
 }
 
@@ -910,6 +913,7 @@ a:hover {
 .list-group-item.active {
   background-color: var(--mkh-primary);
   border-color: var(--mkh-primary);
+  color: #fff;
 }
 
 .page-link {

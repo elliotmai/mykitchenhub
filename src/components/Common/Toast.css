@@ -1,226 +1,102 @@
-/* ==========================================================================
-   Toast Notification Component Styles
-   ========================================================================== */
+/* What just happened, and the way back: a dark bar at the foot of the page,
+   above the phone's tabs, where it covers nothing you were looking at. */
 
-/* --------------------------------------------------------------------------
-   Container
-   -------------------------------------------------------------------------- */
 .toast-container {
   z-index: var(--mkh-z-toast);
-  padding: var(--mkh-spacing-md);
+  width: auto !important;
+  max-width: 100%;
+  padding: 0 12px calc(20px + var(--safe-bottom, 0px));
 }
 
-/* --------------------------------------------------------------------------
-   Toast Base Styles
-   -------------------------------------------------------------------------- */
-.toast-notification {
-  background-color: var(--mkh-bg-card);
-  border: none;
-  border-radius: var(--mkh-radius-lg);
-  box-shadow: var(--mkh-shadow-lg);
-  overflow: hidden;
-  min-width: 300px;
-  max-width: 400px;
-  animation: slideInRight var(--mkh-transition-slow);
+@media (max-width: 991.98px) {
+  .toast-container {
+    width: 100% !important;
+    padding-bottom: calc(68px + var(--safe-bottom, 0px));
+  }
 }
 
-.toast-notification__header {
+.toast-notification.toast {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--mkh-spacing-sm);
-  padding: var(--mkh-spacing-sm) var(--mkh-spacing-md);
-  background-color: transparent;
-  border-bottom: none;
+  gap: 2px 10px;
+  width: 100%;
+  max-width: 620px;
+  margin: 8px auto 0;
+  padding: 7px 7px 7px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--mkh-deep);
+  color: #fff;
+  box-shadow: 0 10px 28px rgb(15 42 31 / 34%);
+  font-size: 1rem;
+  animation: toast-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .toast-notification__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--mkh-radius-full);
-  flex-shrink: 0;
+  flex: none;
+  display: grid;
+  color: var(--mkh-accent);
 }
 
-.toast-notification__title {
-  font-size: var(--mkh-font-size-small);
-  font-weight: var(--mkh-font-weight-semibold);
-  color: var(--mkh-text-primary);
-}
-
-.toast-notification__close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  padding: var(--mkh-spacing-xs);
-  border-radius: var(--mkh-radius-sm);
-  color: var(--mkh-text-muted);
-  cursor: pointer;
-  transition: all var(--mkh-transition-fast);
-}
-
-.toast-notification__close:hover {
-  background-color: var(--mkh-bg-hover);
-  color: var(--mkh-text-primary);
+.toast--error .toast-notification__icon,
+.toast--warning .toast-notification__icon {
+  color: #ffb4a3;
 }
 
 .toast-notification__body {
-  padding: 0 var(--mkh-spacing-md) var(--mkh-spacing-md);
-  padding-left: calc(var(--mkh-spacing-md) + 28px + var(--mkh-spacing-sm));
-  font-size: var(--mkh-font-size-small);
-  color: var(--mkh-text-secondary);
-  line-height: 1.5;
+  flex: 1 1 160px;
+  min-width: 0;
+  padding: 9px 0;
+  line-height: 1.35;
 }
 
-/* An optional one-tap follow-up, such as Undo. */
+.toast-notification__action,
+.toast-notification__close {
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  color: #fff;
+  font-weight: 600;
+}
+
 .toast-notification__action {
-  display: inline-flex;
-  align-items: center;
-  min-height: 36px;
-  margin-left: var(--mkh-spacing-sm);
-  padding: 0 var(--mkh-spacing-sm);
-  border: 1px solid var(--mkh-primary);
-  border-radius: var(--mkh-radius-md);
-  background: transparent;
-  color: var(--mkh-primary);
-  font-weight: var(--mkh-font-weight-semibold);
-  cursor: pointer;
+  padding: 0 14px;
+  background: rgb(255 255 255 / 14%);
+  white-space: nowrap;
 }
 
-.toast-notification__action:hover,
-.toast-notification__action:focus-visible {
-  background: var(--mkh-primary);
-  color: var(--mkh-text-inverse);
+.toast-notification__close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  background: none;
+  color: var(--mkh-on-deep-soft);
 }
 
-/* --------------------------------------------------------------------------
-   Variant: Success
-   -------------------------------------------------------------------------- */
-.toast--success {
-  border-left: 4px solid var(--mkh-success-text);
+.toast-notification :focus-visible {
+  outline-color: var(--mkh-accent);
 }
 
-.toast--success .toast-notification__icon {
-  background-color: var(--mkh-success);
-  color: var(--mkh-success-text);
-}
-
-/* --------------------------------------------------------------------------
-   Variant: Error
-   -------------------------------------------------------------------------- */
-.toast--error {
-  border-left: 4px solid var(--mkh-danger-text);
-}
-
-.toast--error .toast-notification__icon {
-  background-color: var(--mkh-danger);
-  color: var(--mkh-danger-text);
-}
-
-/* --------------------------------------------------------------------------
-   Variant: Warning
-   -------------------------------------------------------------------------- */
-.toast--warning {
-  border-left: 4px solid var(--mkh-warning-text);
-}
-
-.toast--warning .toast-notification__icon {
-  background-color: var(--mkh-warning);
-  color: var(--mkh-warning-text);
-}
-
-/* --------------------------------------------------------------------------
-   Variant: Info
-   -------------------------------------------------------------------------- */
-.toast--info {
-  border-left: 4px solid var(--mkh-info-text);
-}
-
-.toast--info .toast-notification__icon {
-  background-color: var(--mkh-info);
-  color: var(--mkh-info-text);
-}
-
-/* --------------------------------------------------------------------------
-   Animation: Slide Out (on close)
-   -------------------------------------------------------------------------- */
-.toast-notification.hide {
-  animation: slideOutRight var(--mkh-transition-base) forwards;
-}
-
-@keyframes slideOutRight {
-  from {
-    transform: translateX(0);
-    opacity: 1;
+@media (hover: hover) {
+  .toast-notification__action:hover {
+    background: rgb(255 255 255 / 24%);
   }
-  to {
-    transform: translateX(100%);
+
+  .toast-notification__close:hover {
+    color: #fff;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(16px);
     opacity: 0;
   }
 }
 
-/* --------------------------------------------------------------------------
-   Stacking
-   -------------------------------------------------------------------------- */
-.toast-container .toast:not(:last-child) {
-  margin-bottom: var(--mkh-spacing-sm);
-}
-
-/* --------------------------------------------------------------------------
-   Responsive
-   -------------------------------------------------------------------------- */
-@media (max-width: 576px) {
-  .toast-container {
-    padding: var(--mkh-spacing-sm);
-    left: var(--mkh-spacing-sm) !important;
-    right: var(--mkh-spacing-sm) !important;
-    width: auto !important;
-  }
-
-  .toast-notification {
-    min-width: auto;
-    max-width: none;
-    width: 100%;
-  }
-}
-
-/* --------------------------------------------------------------------------
-   Progress Bar (optional - for timed toasts)
-   -------------------------------------------------------------------------- */
-.toast-notification__progress {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 3px;
-  background-color: currentColor;
-  opacity: 0.3;
-  animation: toast-progress linear forwards;
-}
-
-.toast--success .toast-notification__progress {
-  background-color: var(--mkh-success-text);
-}
-
-.toast--error .toast-notification__progress {
-  background-color: var(--mkh-danger-text);
-}
-
-.toast--warning .toast-notification__progress {
-  background-color: var(--mkh-warning-text);
-}
-
-.toast--info .toast-notification__progress {
-  background-color: var(--mkh-info-text);
-}
-
-@keyframes toast-progress {
-  from {
-    width: 100%;
-  }
-  to {
-    width: 0%;
+@media (prefers-reduced-motion: reduce) {
+  .toast-notification.toast {
+    animation: none;
   }
 }

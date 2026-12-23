@@ -18,8 +18,6 @@
 .settings-nav__heading {
   font-size: var(--mkh-font-size-tiny);
   font-weight: var(--mkh-font-weight-semibold);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   color: var(--mkh-text-muted);
   padding: 0 var(--mkh-spacing-sm);
   margin-bottom: var(--mkh-spacing-xs);
@@ -52,6 +50,7 @@
 .settings-nav__item[aria-current='true'] {
   background: var(--mkh-primary);
   font-weight: var(--mkh-font-weight-semibold);
+  color: #fff;
 }
 
 .settings-nav__badge {

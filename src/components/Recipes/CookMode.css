@@ -275,8 +275,6 @@
 .cook-mode-next-label {
   font-size: calc(var(--mkh-font-size-small) * var(--cook-fit));
   font-weight: var(--mkh-font-weight-semibold);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--mkh-text-muted);
 }
 

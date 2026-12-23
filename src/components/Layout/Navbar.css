@@ -62,7 +62,10 @@
   place-items: center;
   width: 44px;
   height: 44px;
+  padding: 0;
+  border: 0;
   border-radius: var(--mkh-radius-md);
+  background: none;
   color: inherit;
   transition: background-color var(--mkh-transition-fast);
 }

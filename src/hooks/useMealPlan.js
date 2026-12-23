@@ -91,6 +91,7 @@ export const buildWeekDays = (weekStart, today = toDayKey(new Date())) =>
     return {
       key,
       label: DAY_LABELS[i],
+      fullLabel: date.toLocaleDateString('en-US', { weekday: 'long' }),
       dayOfMonth: date.getDate(),
       monthLabel: date.toLocaleDateString(undefined, { month: 'short' }),
       isToday: key === today,
@@ -1084,6 +1085,32 @@ const useMealPlan = () => {
     [user?.uid, weekStart, plan]
   );
 
+  /** A line about the day itself ("Eli works late"), kept on the week's document. */
+  const setDayNote = useCallback(
+    async (dayKey, text) => {
+      if (!user?.uid) return { success: false, error: 'Not authenticated' };
+      const dayNotes = { ...(plan?.dayNotes || {}), [dayKey]: String(text ?? '').trim() };
+      const planRef = doc(db, 'users', user.uid, 'mealPlans', weekStart);
+      try {
+        if (plan) await updateDoc(planRef, { dayNotes });
+        else {
+          await setDoc(planRef, {
+            weekStart,
+            source: 'manual',
+            status: 'active',
+            createdAt: serverTimestamp(),
+            dayNotes,
+          });
+        }
+        return { success: true };
+      } catch (err) {
+        console.error('Error saving the day note:', err);
+        return { success: false, error: friendlyError(err, { action: 'save that note' }) };
+      }
+    },
+    [user?.uid, weekStart, plan]
+  );
+
   const goToWeek = useCallback((offsetWeeks) => {
     setWeekStart((current) => shiftDayKey(current, offsetWeeks * 7));
   }, []);
@@ -1109,6 +1136,7 @@ const useMealPlan = () => {
     inventoryItems,
     amountsToCheck,
     confirmAmount,
+    updateInventoryItem: updateItem,
     loading,
     error,
     generating,
@@ -1119,6 +1147,7 @@ const useMealPlan = () => {
     restoreMeal,
     markCooked,
     generatePlan,
+    setDayNote,
     goToWeek,
     goToDate,
     goToThisWeek,

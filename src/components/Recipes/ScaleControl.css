@@ -64,7 +64,7 @@
 
 .scale-control__factor[aria-pressed='true'] {
   background: var(--mkh-primary);
-  color: var(--mkh-text-primary);
+  color: #fff;
   font-weight: var(--mkh-font-weight-semibold);
 }
 

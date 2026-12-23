@@ -61,7 +61,7 @@ const EditDeliveryModal = ({ show, onHide, onSave, delivery }) => {
     <Modal show={show} onHide={onHide} centered scrollable>
       <Form onSubmit={submit}>
         <Modal.Header closeButton>
-          <Modal.Title style={{ fontSize: 'var(--mkh-font-size-lg)' }}>Edit delivery</Modal.Title>
+          <Modal.Title>Edit delivery</Modal.Title>
         </Modal.Header>
 
         <Modal.Body className="d-flex flex-column gap-3">

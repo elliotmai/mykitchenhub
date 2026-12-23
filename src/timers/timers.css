@@ -60,13 +60,21 @@
   box-shadow: var(--mkh-shadow-md);
 }
 
-.kitchen-timer-form {
-  width: min(20rem, calc(100vw - 2 * var(--mkh-spacing-md)));
-  padding: var(--mkh-spacing-md);
-  border: 1px solid var(--mkh-border);
-  border-radius: var(--mkh-radius-lg);
-  background: var(--mkh-bg-card);
-  box-shadow: var(--mkh-shadow-lg);
+.kitchen-timer-quick {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.kitchen-timer-quick .btn,
+.sheet .input-group .btn {
+  min-height: 48px;
+}
+
+/* Where the top bar has the clock, the tray does not need one too. */
+body:has(.app-navbar):not(:has(.cook-mode)) .kitchen-timer-add {
+  display: none;
 }
 
 .kitchen-timer-alarm {
@@ -77,14 +85,14 @@
   align-items: center;
   justify-content: center;
   padding: var(--mkh-spacing-md);
-  background: rgba(44, 62, 80, 0.55);
+  background: rgb(15 42 31 / 60%);
 }
 
 .kitchen-timer-alarm__card {
   width: min(26rem, 100%);
   padding: var(--mkh-spacing-xl) var(--mkh-spacing-lg);
   border-radius: var(--mkh-radius-xl);
-  background: #b03a2e;
+  background: var(--mkh-danger-solid);
   color: var(--mkh-text-inverse);
   text-align: center;
   box-shadow: var(--mkh-shadow-lg);

@@ -221,7 +221,7 @@ const App = () => {
     <ErrorBoundary showDetails={process.env.NODE_ENV === 'development'}>
       <BrowserRouter>
         <AuthProvider>
-          <ToastProvider position="top-end">
+          <ToastProvider>
             <TimersProvider>
               <AppRoutes />
             </TimersProvider>
