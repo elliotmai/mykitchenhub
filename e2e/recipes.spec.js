@@ -10,9 +10,11 @@
 const { test, expect } = require('./fixtures');
 const { recipesHaveRecipe, recipeByName } = require('./kitchen-db');
 
-/** Fills and submits the Add Recipe modal. */
+/** Opens the one Add sheet, chooses to type it, then fills and submits the form. */
 const addRecipe = async (page, name, { servings = '2' } = {}) => {
-  await page.getByRole('button', { name: 'Add Recipe' }).first().click();
+  await page.getByRole('button', { name: 'Add recipe' }).first().click();
+  await page.getByRole('button', { name: 'Type it in myself' }).click();
+  await expect(page.getByPlaceholder('e.g. Sheet Pan Salmon')).toBeVisible();
 
   const modal = page.locator('.modal.show');
   await expect(modal).toBeVisible();

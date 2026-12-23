@@ -207,3 +207,57 @@ export async function recipeFromScreenshot(image, declaredType) {
     },
   ]);
 }
+
+const MAX_PARTS = 6;
+const MAX_PDF_BYTES = 12 * 1024 * 1024;
+const b64Bytes = (data) => Math.floor((data.replace(/=+$/, '').length * 3) / 4);
+const stripData = (value) => {
+  const m = String(value ?? '')
+    .trim()
+    .match(/^data:([a-z]+\/[a-z0-9.+-]+);base64,(.*)$/is);
+  return m
+    ? { type: m[1].toLowerCase(), data: m[2] }
+    : { type: '', data: String(value ?? '').trim() };
+};
+
+/**
+ * Anything the cook gave the one Add button, in one read: typed or pasted
+ * text, photos, and PDFs, together. Returns { recipe | null, warnings }.
+ * `images` and `pdfs` are base64 or data: URLs.
+ */
+export async function recipeFromParts({ text = '', sourceUrl = '', images = [], pdfs = [] } = {}) {
+  const body = String(text ?? '')
+    .trim()
+    .slice(0, 20_000);
+  const content = [];
+  for (const item of (Array.isArray(images) ? images : []).slice(0, MAX_PARTS)) {
+    const { type, data } = stripData(item?.image ?? item);
+    const mediaType = (type || String(item?.mediaType ?? 'image/jpeg')).toLowerCase();
+    if (!data || !/^[A-Za-z0-9+/]+=*$/.test(data))
+      throw new AiError('A picture could not be read. Try another one.', 'invalid-argument');
+    if (!IMAGE_TYPES.includes(mediaType))
+      throw new AiError('Use JPEG, PNG, WebP or GIF pictures.', 'invalid-argument');
+    if (b64Bytes(data) > MAX_IMAGE_BYTES)
+      throw new AiError('A picture is too large. Try a smaller one.', 'invalid-argument');
+    content.push({ type: 'image', source: { type: 'base64', media_type: mediaType, data } });
+  }
+  for (const item of (Array.isArray(pdfs) ? pdfs : []).slice(0, 2)) {
+    const { data } = stripData(item?.pdf ?? item);
+    if (!data || !/^[A-Za-z0-9+/]+=*$/.test(data))
+      throw new AiError('A PDF could not be read.', 'invalid-argument');
+    if (b64Bytes(data) > MAX_PDF_BYTES)
+      throw new AiError('A PDF is too large. Try fewer pages.', 'invalid-argument');
+    content.push({
+      type: 'document',
+      source: { type: 'base64', media_type: 'application/pdf', data },
+    });
+  }
+  if (!content.length && body.length < 15) return { recipe: null, warnings: [] };
+  content.push({
+    type: 'text',
+    text: `${sourceUrl ? `Found at ${sourceUrl}\n\n` : ''}${
+      body ? `Text from the cook:\n${body}` : 'Read the recipe in what is attached.'
+    }\n\nIf this is a description or idea rather than a full recipe (for example "my grandma's chili"), write a sensible recipe for it and say in warnings that you filled it in.`,
+  });
+  return ask(content);
+}
