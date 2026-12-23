@@ -24,6 +24,7 @@ export const WHATS_NEW = [
       'The shopping list is grouped by store. Add your stores, send each item to one, and it remembers. When you are home, Put it away fills the kitchen.',
       'Events, spending, HelloFresh and the fridge display each have a clear way in and a clear way out. Printed cards and menus say when a dish contains alcohol.',
       'No more endless “Loading...”. If your sign-in has run out you go straight to the sign-in page, and a slow connection gives you a Try again button.',
+      'Share a recipe: the three dots on any recipe now have Share, which sends a PDF of it with a link back to it in KitchenHub.',
     ],
   },
   {
