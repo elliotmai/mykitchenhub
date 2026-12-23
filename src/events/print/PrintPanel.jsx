@@ -2,7 +2,7 @@
 // "Print tents and menu" for one event day. A look comes from a ready-made
 // list or from the person's own words (AI); the cards come from the day's
 // menu and can be reworded, left out or added to. Loaded only when opened
-// (EventCard.jsx): the fonts and decorations are its weight, not the app's.
+// (EventView.jsx): the fonts and decorations are its weight, not the app's.
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -128,7 +128,8 @@ const CardFields = ({ card, fun, onChange, onRemove }) => {
   );
 };
 
-const PrintPanel = ({ onHide, event, day, menu, canEdit, onSave }) => {
+/** @param {array} otherMenus - [{ day, menu }] for the event's other days */
+const PrintPanel = ({ onHide, event, day, menu, otherMenus = [], canEdit, onSave }) => {
   const saved = event.printables?.[day.id];
   const [state, setState] = useState(() => openPrintables(saved, menu));
   const [view, setView] = useState('tents');
@@ -218,14 +219,18 @@ const PrintPanel = ({ onHide, event, day, menu, canEdit, onSave }) => {
     save();
   };
 
-  const sheets = { title, cards: printed, theme, fun, showCourse };
+  // Every card of the event is one size, so the other days' cards count too.
+  const otherCards = otherMenus.flatMap((other) =>
+    mergeCards(event.printables?.[other.day.id]?.cards, other.menu).filter((c) => !c.hidden)
+  );
+  const sheets = { title, cards: printed, otherCards, theme, fun, showCourse };
   const empty = printed.length === 0;
 
   return (
     <Modal show onHide={close} fullscreen="lg-down" size="xl" scrollable aria-labelledby="ep-title">
       <Modal.Header closeButton>
         <Modal.Title id="ep-title" as="h2" className="h5 mb-0">
-          Tents and menu for {title}
+          Cards and menu for {title}
         </Modal.Title>
       </Modal.Header>
       <Modal.Body>
@@ -351,7 +356,7 @@ const PrintPanel = ({ onHide, event, day, menu, canEdit, onSave }) => {
                 disabled={empty}
               >
                 <Printer size={18} aria-hidden="true" />
-                {view === 'menu' ? 'Print menu' : 'Print tents'}
+                {view === 'menu' ? 'Print menu' : 'Print cards'}
               </Button>
             </div>
             {empty ? (

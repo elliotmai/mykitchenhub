@@ -13,6 +13,13 @@
     width: 100% !important;
     padding-bottom: calc(68px + var(--safe-bottom, 0px));
   }
+
+  /* A panel's own buttons are at the foot, so the word comes in above it. */
+  body:has(.sheet.show) .toast-container {
+    top: 0 !important;
+    bottom: auto !important;
+    padding-top: calc(4px + var(--safe-top, 0px));
+  }
 }
 
 .toast-notification.toast {

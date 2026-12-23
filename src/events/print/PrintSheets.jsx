@@ -9,7 +9,7 @@ import { Diamond } from 'lucide-react';
 
 import MOTIF_PATHS from './motifs.json';
 import { BODY_FONTS, DISPLAY_FONTS } from './printTheme';
-import { byCourse, cardName, chunk } from './printCards';
+import { byCourse, cardName, chunk, hasAlcohol } from './printCards';
 
 const themeVars = (t, alternate = false) => ({
   '--b': alternate ? t.bg2 : t.bg,
@@ -197,6 +197,7 @@ const Menu = ({ title, cards, theme, fun, showCourse }) => (
               {g.cards.map((c) => (
                 <div key={c.key} className="ep-item">
                   {cardName(c, fun)}
+                  {hasAlcohol(c) && <small>Contains alcohol</small>}
                 </div>
               ))}
             </div>
@@ -224,26 +225,34 @@ const shrink = (max, min, step, apply, fits) => {
 };
 
 /**
- * Size the words to the card: a dish name on one line if it fits at a fair
- * size, else wrapped, with the small lines shrinking last. Menus the same.
+ * Size the words. Every card of an event is one set: one name size and one
+ * small-print size, the largest at which the longest of them still fits, so
+ * nothing on the table looks more important than its neighbor. Menus shrink
+ * to their page.
  */
 export function fitText(root) {
-  root.querySelectorAll('.ep-face').forEach((face) => {
-    const max = Number(face.dataset.size);
-    const box = face.querySelector('.ep-text');
-    const name = face.querySelector('.ep-name');
-    const set = (k) => (v) => face.style.setProperty(k, v);
+  const faces = [...root.querySelectorAll('.ep-face')];
+  if (faces.length) {
+    const max = Number(faces[0].dataset.size);
+    const parts = faces.map((face) => [
+      face.querySelector('.ep-text'),
+      face.querySelector('.ep-name'),
+    ]);
+    const set = (k) => (v) => faces.forEach((face) => face.style.setProperty(k, v));
     const fits = () =>
-      box.scrollHeight <= box.clientHeight + 1 &&
-      box.scrollWidth <= box.clientWidth + 1 &&
-      name.scrollWidth <= box.clientWidth + 1;
+      parts.every(
+        ([box, name]) =>
+          box.scrollHeight <= box.clientHeight + 1 &&
+          box.scrollWidth <= box.clientWidth + 1 &&
+          name.scrollWidth <= box.clientWidth + 1
+      );
     set('--small')(1);
-    name.style.whiteSpace = 'nowrap';
-    if (shrink(max, max * 0.55, 0.01, set('--fs'), fits)) return;
-    name.style.whiteSpace = '';
-    if (shrink(max * 0.8, 0.17, 0.01, set('--fs'), fits)) return;
-    shrink(1, 0.6, 0.05, set('--small'), fits);
-  });
+    if (!shrink(max, 0.24, 0.01, set('--fs'), fits)) {
+      set('--small')(0.85);
+      if (!shrink(max, 0.17, 0.01, set('--fs'), fits))
+        shrink(0.85, 0.6, 0.05, set('--small'), fits);
+    }
+  }
   root.querySelectorAll('.ep-list').forEach((list) => {
     shrink(
       1,
@@ -266,10 +275,33 @@ export const fontsReady = (theme) =>
       ]).catch(() => {})
     : Promise.resolve();
 
-const PrintSheets = ({ view, title, cards, theme, fun, showCourse, className = '', ...rest }) => {
+/** The event's other days, laid out unseen so their cards count when sizing. */
+const Unseen = ({ cards, ...look }) => (
+  <div className="ep-unseen" aria-hidden="true">
+    <div className="ep-paper ep-landscape">
+      <div className="ep-page">
+        {cards.map((card, i) => (
+          <Face key={i} card={card} index={i} {...look} />
+        ))}
+      </div>
+    </div>
+  </div>
+);
+
+const PrintSheets = ({
+  view,
+  title,
+  cards,
+  otherCards = [],
+  theme,
+  fun,
+  showCourse,
+  className = '',
+  ...rest
+}) => {
   const ref = useRef(null);
   // Measuring is the slow part: only when something on the paper has changed.
-  const onPaper = JSON.stringify([view, title, cards, theme, fun, showCourse]);
+  const onPaper = JSON.stringify([view, title, cards, otherCards, theme, fun, showCourse]);
   useLayoutEffect(() => {
     const root = ref.current;
     let live = true;
@@ -294,6 +326,7 @@ const PrintSheets = ({ view, title, cards, theme, fun, showCourse, className = '
   const look = { cards, theme, fun, showCourse };
   return (
     <div ref={ref} className={`ep-sheets ${className}`} {...rest}>
+      {view !== 'menu' && otherCards.length > 0 && <Unseen {...look} cards={otherCards} />}
       {view === 'menu' && <Menu title={title} {...look} />}
       {view === 'table' && <Standing {...look} />}
       {view === 'tents' && <Tents {...look} />}

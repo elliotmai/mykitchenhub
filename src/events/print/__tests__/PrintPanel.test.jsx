@@ -85,7 +85,7 @@ it('asks for a check when nothing was recognized, and prints no Contains line', 
 it('prints only the paper, then puts the page back, and saves nothing unchanged', async () => {
   window.print = jest.fn(() => expect(document.body).toHaveClass('ep-printing'));
   const { onSave } = open();
-  fireEvent.click(screen.getByRole('button', { name: 'Print tents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Print cards' }));
   await waitFor(() => expect(window.print).toHaveBeenCalled());
   act(() => {
     window.dispatchEvent(new Event('afterprint'));
@@ -98,5 +98,5 @@ it('someone who can only look sees the cards but no way to change them', () => {
   open({ canEdit: false });
   expect(screen.queryByLabelText('Describe the theme')).toBeNull();
   expect(screen.queryByText('Add a card')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Print tents' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'Print cards' })).toBeEnabled();
 });

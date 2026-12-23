@@ -5,12 +5,11 @@
 // (kind 'partner') or one event's guests (kind 'event').
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Button, Form, InputGroup } from 'react-bootstrap';
+import { Alert, Button } from 'react-bootstrap';
 import { Copy, Link2, Mail, X } from 'lucide-react';
 
 import { inviteByEmail, joinUrl, setSharing, shareLink, sharingPeople } from '../backend/sharing';
-
-const SMALL = { fontSize: 'var(--mkh-font-size-small)' };
+import './ShareControls.css';
 
 const ShareControls = ({ kind, eventId = '', what }) => {
   const [link, setLink] = useState('');
@@ -62,37 +61,36 @@ const ShareControls = ({ kind, eventId = '', what }) => {
   };
 
   return (
-    <div className="d-flex flex-column gap-2" style={SMALL}>
-      <span className="text-muted">
+    <div className="share">
+      <p>
         People who open the link and sign in with a Hive account (or make one) can {what}. They
         don’t join your household.
-      </span>
+      </p>
       {link ? (
-        <InputGroup size="sm">
-          <Form.Control
+        <div className="share__row">
+          <input
+            className="form-control"
             readOnly
             value={link}
             aria-label="Invite link"
             onFocus={(e) => e.target.select()}
           />
-          <Button variant="outline-secondary" onClick={copy} aria-label="Copy the link">
-            <Copy size={14} />
+          <Button onClick={copy}>
+            <Copy size={18} aria-hidden="true" /> Copy
           </Button>
-          <Button variant="outline-secondary" onClick={() => makeLink(true)}>
-            New link
-          </Button>
-        </InputGroup>
+        </div>
       ) : (
-        <Button
-          size="sm"
-          variant="outline-primary"
-          className="align-self-start d-flex align-items-center gap-1"
-          onClick={() => makeLink(false)}
-        >
-          <Link2 size={14} aria-hidden="true" /> Get the invite link
+        <Button className="share__link" onClick={() => makeLink(false)}>
+          <Link2 size={18} aria-hidden="true" /> Get the invite link
         </Button>
       )}
-      <Form
+      {link && (
+        <button type="button" className="share__again" onClick={() => makeLink(true)}>
+          Make a new link and stop the old one
+        </button>
+      )}
+      <form
+        className="share__row"
         onSubmit={(e) => {
           e.preventDefault();
           act(
@@ -104,55 +102,58 @@ const ShareControls = ({ kind, eventId = '', what }) => {
           );
         }}
       >
-        <InputGroup size="sm">
-          <Form.Control
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="name@example.com"
-            aria-label="Invite by email"
-          />
-          <Button type="submit" variant="outline-secondary" disabled={!email.includes('@')}>
-            <Mail size={14} aria-hidden="true" /> Invite
-          </Button>
-        </InputGroup>
-      </Form>
+        <input
+          className="form-control"
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="name@example.com"
+          aria-label="Invite by email"
+        />
+        <Button type="submit" variant="outline-secondary" disabled={!email.includes('@')}>
+          <Mail size={18} aria-hidden="true" /> Invite
+        </Button>
+      </form>
       {people.length > 0 && (
-        <ul className="list-unstyled mb-0 d-flex flex-column gap-1">
-          {people.map((p) => (
-            <li key={p.user_id || p.email} className="d-flex align-items-center gap-2">
-              <span className="flex-grow-1 text-truncate">
-                {p.name || p.email}
-                {p.pending && <span className="text-muted"> · invited</span>}
-              </span>
-              <Form.Select
-                size="sm"
-                style={{ width: 'auto' }}
-                value={p.can_edit ? 'edit' : 'view'}
-                onChange={(e) =>
-                  act(() => setSharing(kind, eventId, p, { canEdit: e.target.value === 'edit' }))
-                }
-                aria-label={`What ${p.name || p.email} can do`}
-              >
-                <option value="edit">Can edit</option>
-                <option value="view">View only</option>
-              </Form.Select>
-              <Button
-                size="sm"
-                variant="link"
-                className="p-0 text-muted"
-                aria-label={`Remove ${p.name || p.email}`}
-                onClick={() => act(() => setSharing(kind, eventId, p, { remove: true }))}
-              >
-                <X size={14} />
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <>
+          <h3>Shared with</h3>
+          <ul className="share__people">
+            {people.map((p) => (
+              <li key={p.user_id || p.email}>
+                <span>
+                  {p.name || p.email}
+                  {p.pending && <small>Invited, not joined yet</small>}
+                </span>
+                <select
+                  className="form-select"
+                  value={p.can_edit ? 'edit' : 'view'}
+                  onChange={(e) =>
+                    act(() => setSharing(kind, eventId, p, { canEdit: e.target.value === 'edit' }))
+                  }
+                  aria-label={`What ${p.name || p.email} can do`}
+                >
+                  <option value="edit">Can edit</option>
+                  <option value="view">View only</option>
+                </select>
+                <button
+                  type="button"
+                  aria-label={`Remove ${p.name || p.email}`}
+                  onClick={() => act(() => setSharing(kind, eventId, p, { remove: true }))}
+                >
+                  <X size={20} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
-      {note && <span className="text-success">{note}</span>}
+      {note && (
+        <p role="status" className="share__note">
+          {note}
+        </p>
+      )}
       {problem && (
-        <Alert variant="warning" className="mb-0 py-1">
+        <Alert variant="warning" className="mb-0">
           {problem}
         </Alert>
       )}

@@ -17,6 +17,31 @@ import './CookingTimeline.css';
 
 const DEFAULT_SERVE = '18:30';
 
+const FIRST_WARNINGS = 2;
+
+/** What to watch for. A big menu has one for nearly every dish, so most wait. */
+const Warnings = ({ list }) => {
+  const [all, setAll] = useState(false);
+  const more = list.length - FIRST_WARNINGS;
+  return (
+    <>
+      <ul className="cook-timeline__warnings">
+        {(all ? list : list.slice(0, FIRST_WARNINGS)).map((warning) => (
+          <li key={warning}>
+            <AlertTriangle size={16} aria-hidden="true" />
+            <span>{warning}</span>
+          </li>
+        ))}
+      </ul>
+      {more > 0 && !all && (
+        <button type="button" className="cook-timeline__more" onClick={() => setAll(true)}>
+          {more === 1 ? 'Show one more' : `Show ${more} more`}
+        </button>
+      )}
+    </>
+  );
+};
+
 const ATTENTION = {
   'hands-on': { label: 'Hands-on', Icon: Hand },
   check: { label: 'Check now and then', Icon: Timer },
@@ -116,16 +141,7 @@ const CookingTimeline = ({ show, onHide, dayKey, dayLabel, recipes = [], makeAhe
               </p>
             )}
 
-            {plan.warnings.length > 0 && (
-              <ul className="cook-timeline__warnings">
-                {plan.warnings.map((warning) => (
-                  <li key={warning}>
-                    <AlertTriangle size={16} aria-hidden="true" />
-                    <span>{warning}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {plan.warnings.length > 0 && <Warnings list={plan.warnings} />}
 
             {plan.phases.map((phase) => (
               <section key={phase.key} className="cook-timeline__phase">

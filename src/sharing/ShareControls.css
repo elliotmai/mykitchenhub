@@ -1,0 +1,95 @@
+.share {
+  display: grid;
+  gap: 12px;
+}
+
+.share p {
+  margin: 0;
+  color: var(--mkh-text-secondary);
+}
+
+.share .form-control,
+.share .form-select,
+.share .btn {
+  min-height: 46px;
+}
+
+.share__link {
+  justify-self: start;
+}
+
+.share__row {
+  display: flex;
+  gap: 8px;
+}
+
+.share__row .btn {
+  flex: none;
+}
+
+.share__row .form-control {
+  min-width: 0;
+}
+
+.share__again {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mkh-primary);
+  font-weight: 600;
+  text-align: left;
+}
+
+.share h3 {
+  margin: 8px 0 -8px;
+}
+
+.share__people {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share__people li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 60px;
+  border-bottom: 1px solid var(--mkh-border-light);
+}
+
+.share__people li > span {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.share__people small {
+  display: block;
+  color: var(--mkh-text-secondary);
+  font-weight: 400;
+}
+
+.share__people .form-select {
+  flex: none;
+  width: auto;
+}
+
+.share__people li > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: var(--mkh-text-secondary);
+}
+
+.share .share__note {
+  color: var(--mkh-primary);
+  font-weight: 600;
+}
