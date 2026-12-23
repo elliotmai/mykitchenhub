@@ -1,198 +1,121 @@
 // src/components/StorageLocations/StorageLocationsList.jsx
-// Displays all storage locations with edit and delete controls
+// The places food is kept, with a way to add, change and remove them.
 
 import React, { useState } from 'react';
-import { Button, Spinner, Alert, Badge } from 'react-bootstrap';
-import { Pencil, Trash2, Lock, Plus } from 'lucide-react';
-import AddLocationModal from './AddLocationModal';
+import { Alert, Button } from 'react-bootstrap';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
+
+import ConfirmModal from '../Common/ConfirmModal';
+import { placeIcon } from '../../food/placeIcons';
+import PlaceSheet from './PlaceSheet';
+
+const GROUPS = [
+  { type: 'fridge', heading: 'Fridges' },
+  { type: 'freezer', heading: 'Freezers' },
+  { type: 'pantry', heading: 'Cabinets and pantry' },
+];
+const groupOf = (place) => (GROUPS.some((g) => g.type === place.type) ? place.type : 'pantry');
 
 /**
- * StorageLocationsList
- *
- * @param {Array}    locations       - Array of location objects from useStorageLocations
- * @param {boolean}  loading         - True while loading from Firestore
- * @param {function} onAdd           - ({ label, type, icon, color }) => Promise<{ success, error }>
- * @param {function} onEdit          - (locationId, updates) => Promise<{ success, error }>
- * @param {function} onDelete        - (locationId) => Promise<{ success, error }>
+ * @param {Array}    locations - from useStorageLocations
+ * @param {boolean}  loading
+ * @param {function} onAdd     - ({ label, type, icon, color }) => Promise<{ success, error }>
+ * @param {function} onEdit    - (id, changes) => Promise<{ success, error }>
+ * @param {function} onDelete  - (id) => Promise<{ success, error }>
  */
 const StorageLocationsList = ({ locations, loading, onAdd, onEdit, onDelete }) => {
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [editTarget, setEditTarget] = useState(null); // location object being edited
-  const [deletingId, setDeletingId] = useState(null);
-  const [deleteError, setDeleteError] = useState('');
-  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+  // null, 'new', or the place being changed
+  const [editing, setEditing] = useState(null);
+  const [removing, setRemoving] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
 
-  // --- Handlers ---
-  const handleAddSave = (data) => onAdd(data);
-
-  const handleEditSave = async (data) => {
-    const result = await onEdit(editTarget.id, data);
-    if (result?.success) setEditTarget(null);
-    return result;
+  const remove = async () => {
+    setBusy(true);
+    const result = await onDelete(removing.id);
+    setBusy(false);
+    setRemoving(null);
+    setProblem(result?.success ? '' : result?.error || 'It could not be removed. Try again.');
   };
 
-  const handleDeleteClick = (loc) => {
-    setDeleteError('');
-    setConfirmDeleteId(loc.id);
-  };
-
-  const handleDeleteConfirm = async () => {
-    setDeletingId(confirmDeleteId);
-    setDeleteError('');
-    const result = await onDelete(confirmDeleteId);
-    setDeletingId(null);
-    if (result?.success) {
-      setConfirmDeleteId(null);
-    } else {
-      setDeleteError(result?.error || 'Could not delete location.');
-      setConfirmDeleteId(null);
-    }
-  };
-
-  if (loading) {
-    return (
-      <div className="d-flex align-items-center gap-2 py-3 text-muted">
-        <Spinner size="sm" /> Loading locations…
-      </div>
-    );
-  }
+  if (loading) return <p role="status">Loading your places…</p>;
 
   return (
-    <div>
-      {deleteError && (
-        <Alert
-          variant="warning"
-          dismissible
-          onClose={() => setDeleteError('')}
-          className="py-2 mb-3"
-        >
-          {deleteError}
+    <>
+      {problem && (
+        <Alert variant="warning" dismissible onClose={() => setProblem('')}>
+          {problem}
         </Alert>
       )}
-
-      {/* Location list */}
-      <div className="d-flex flex-column gap-2 mb-3">
-        {locations.length === 0 && (
-          <p className="text-muted fst-italic mb-0">No locations yet. Add one below.</p>
-        )}
-
-        {locations.map((loc) => (
-          <div
-            key={loc.id}
-            className="d-flex align-items-center justify-content-between rounded-3 px-3 py-2"
-            style={{
-              background: `${loc.color}12`,
-              border: `1.5px solid ${loc.color}44`,
-            }}
-          >
-            {/* Left: icon + info */}
-            <div className="d-flex align-items-center gap-3">
-              <div style={{ fontSize: '1.5rem', lineHeight: 1 }}>{loc.icon}</div>
-              <div>
-                <div className="fw-semibold" style={{ color: loc.color, lineHeight: 1.2 }}>
-                  {loc.label}
-                </div>
-                <div className="d-flex align-items-center gap-2 mt-1">
-                  <Badge
-                    bg="light"
-                    text="dark"
-                    style={{ fontSize: '0.7rem', textTransform: 'capitalize' }}
-                  >
-                    {loc.type}
-                  </Badge>
-                  {loc.itemCount > 0 && (
-                    <span style={{ fontSize: '0.75rem', color: '#6c757d' }}>
-                      {loc.itemCount} item{loc.itemCount !== 1 ? 's' : ''}
+      {!locations.length && <p>No places yet. Add the first one below.</p>}
+      {GROUPS.map(({ type, heading }) => {
+        const here = locations.filter((place) => groupOf(place) === type);
+        if (!here.length) return null;
+        return (
+          <section key={type} className="settings-places">
+            <h3>{heading}</h3>
+            <ul>
+              {here.map((place) => {
+                const Icon = placeIcon(place);
+                return (
+                  <li key={place.id}>
+                    <Icon size={24} aria-hidden="true" style={{ color: place.color }} />
+                    <span>
+                      {place.label}
+                      {place.isDefault && <small>Came with the kitchen, so it stays</small>}
                     </span>
-                  )}
-                  {loc.isDefault && (
-                    <span style={{ fontSize: '0.7rem', color: '#6c757d' }}>default</span>
-                  )}
-                </div>
-              </div>
-            </div>
+                    <button
+                      type="button"
+                      aria-label={`Change ${place.label}`}
+                      onClick={() => setEditing(place)}
+                    >
+                      <Pencil size={20} aria-hidden="true" />
+                    </button>
+                    {!place.isDefault && (
+                      <button
+                        type="button"
+                        aria-label={`Remove ${place.label}`}
+                        onClick={() => setRemoving(place)}
+                      >
+                        <Trash2 size={20} aria-hidden="true" />
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        );
+      })}
 
-            {/* Right: actions */}
-            {confirmDeleteId === loc.id ? (
-              <div className="d-flex align-items-center gap-2">
-                <span style={{ fontSize: '0.8rem', color: '#dc3545' }}>Delete?</span>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  onClick={handleDeleteConfirm}
-                  disabled={deletingId === loc.id}
-                >
-                  {deletingId === loc.id ? <Spinner size="sm" /> : 'Yes'}
-                </Button>
-                <Button size="sm" variant="light" onClick={() => setConfirmDeleteId(null)}>
-                  No
-                </Button>
-              </div>
-            ) : (
-              <div className="d-flex gap-1">
-                <Button
-                  size="sm"
-                  variant="light"
-                  className="p-1"
-                  title="Edit"
-                  onClick={() => setEditTarget(loc)}
-                >
-                  <Pencil size={15} />
-                </Button>
-
-                {loc.isDefault ? (
-                  <Button
-                    size="sm"
-                    variant="light"
-                    className="p-1"
-                    title="Default locations cannot be deleted"
-                    disabled
-                  >
-                    <Lock size={15} className="text-muted" />
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    variant="light"
-                    className="p-1 text-danger"
-                    title="Delete"
-                    onClick={() => handleDeleteClick(loc)}
-                    disabled={deletingId === loc.id}
-                  >
-                    <Trash2 size={15} />
-                  </Button>
-                )}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
-
-      {/* Add button */}
-      <Button
-        variant="outline-primary"
-        size="sm"
-        className="d-flex align-items-center gap-2"
-        onClick={() => setShowAddModal(true)}
-      >
-        <Plus size={16} /> Add Location
+      <Button className="settings-places__add" onClick={() => setEditing('new')}>
+        <Plus size={20} aria-hidden="true" /> Add a place
       </Button>
 
-      {/* Add modal */}
-      <AddLocationModal
-        show={showAddModal}
-        onHide={() => setShowAddModal(false)}
-        onSave={handleAddSave}
+      {editing && (
+        <PlaceSheet
+          place={editing === 'new' ? null : editing}
+          onHide={() => setEditing(null)}
+          onSave={(data) => {
+            if (editing === 'new') return onAdd(data);
+            // The kind stays as it was: moving food between a fridge and a
+            // freezer changes how long it keeps, so that is done food by food.
+            const { type: _kind, ...changes } = data;
+            return onEdit(editing.id, changes);
+          }}
+        />
+      )}
+      <ConfirmModal
+        show={Boolean(removing)}
+        onHide={() => setRemoving(null)}
+        onConfirm={remove}
+        loading={busy}
+        variant="danger"
+        title={removing ? `Remove ${removing.label}?` : ''}
+        message="A place with food in it can’t be removed until the food is moved."
+        confirmText="Remove"
       />
-
-      {/* Edit modal */}
-      <AddLocationModal
-        show={Boolean(editTarget)}
-        onHide={() => setEditTarget(null)}
-        onSave={handleEditSave}
-        editLocation={editTarget}
-      />
-    </div>
+    </>
   );
 };
 

@@ -16,7 +16,7 @@ import {
 import { locationName } from '../../utils/putAway';
 import FoodRow from '../../food/FoodRow';
 import Staples from '../../food/Staples';
-import { PLACE_ICONS } from '../../food/MoveSheets';
+import { placeIcon } from '../../food/placeIcons';
 import { foodKind } from '../../food/foodKind';
 import '../../food/Food.css';
 
@@ -237,34 +237,36 @@ const InventoryList = ({
       </nav>
       <div className="places">
         {KINDS.map((kind) => {
-          const Icon = PLACE_ICONS[kind];
           const here = places.filter((p) => (KINDS.includes(p.type) ? p.type : 'pantry') === kind);
           if (!here.length) return null;
           return (
             <div key={kind}>
-              {here.map((place) => (
-                <section
-                  key={place.id ?? 'none'}
-                  className="place"
-                  id={`place-${place.id}`}
-                  aria-labelledby={`place-${place.id}-title`}
-                >
-                  <h2 id={`place-${place.id}-title`}>
-                    <Icon
-                      size={24}
-                      aria-hidden="true"
-                      style={place.color ? { color: place.color } : undefined}
-                    />
-                    {locationName(place)}
-                    <small>{things(place.items.length)}</small>
-                  </h2>
-                  {place.items.length ? (
-                    <ul className="food-rows">{place.items.map((item) => row(item))}</ul>
-                  ) : (
-                    <p className="place__none">Nothing in here right now.</p>
-                  )}
-                </section>
-              ))}
+              {here.map((place) => {
+                const Icon = placeIcon(place);
+                return (
+                  <section
+                    key={place.id ?? 'none'}
+                    className="place"
+                    id={`place-${place.id}`}
+                    aria-labelledby={`place-${place.id}-title`}
+                  >
+                    <h2 id={`place-${place.id}-title`}>
+                      <Icon
+                        size={24}
+                        aria-hidden="true"
+                        style={place.color ? { color: place.color } : undefined}
+                      />
+                      {locationName(place)}
+                      <small>{things(place.items.length)}</small>
+                    </h2>
+                    {place.items.length ? (
+                      <ul className="food-rows">{place.items.map((item) => row(item))}</ul>
+                    ) : (
+                      <p className="place__none">Nothing in here right now.</p>
+                    )}
+                  </section>
+                );
+              })}
             </div>
           );
         })}

@@ -133,7 +133,7 @@ const IngredientInput = ({ ingredients = [], onChange, suggestions = [] }) => {
               >
                 {UNIT_OPTIONS.map((u) => (
                   <option key={u || 'none'} value={u}>
-                    {u || '— unit —'}
+                    {u || 'No unit'}
                   </option>
                 ))}
               </Form.Select>

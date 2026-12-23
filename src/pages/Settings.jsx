@@ -1,442 +1,275 @@
 // src/pages/Settings.jsx
-// Settings, grouped the way people look for them: your account, how the
-// kitchen plans and warns, and the household and devices around it.
+// Settings: one list of everything that isn't one of the five places in the
+// bar, and a page for each.
 //
-// Each section has its own address (/settings#meal-planning), so other
-// screens can link straight to the one they mean — "Change defaults" in
-// Plan my week does.
+// Each page has its own address (/settings#meal-planning), so other screens
+// can link straight to the one they mean, and Back goes back to the list.
+//
+// Someone planning events with this household gets their own name, password and
+// way out, and no sign that there is more.
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Form, Button, Row, Col, Alert, Spinner } from 'react-bootstrap';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
-  User,
-  Lock,
-  MapPin,
-  Bell,
-  Tv,
-  Plug,
-  Users,
-  UtensilsCrossed,
   AlarmClock,
+  ArrowLeft,
+  Bug,
+  CalendarDays,
+  ChevronRight,
+  Clock,
+  ExternalLink,
+  Home,
+  Lock,
+  LogOut,
+  Monitor,
+  PackageOpen,
+  PartyPopper,
+  Plug,
+  Receipt,
+  Refrigerator,
+  Smartphone,
+  Sparkles,
+  User,
 } from 'lucide-react';
+
 import { useAuth } from '../hooks/useAuth';
 import useStorageLocations from '../hooks/useStorageLocations';
-import { StorageLocationsList } from '../components/StorageLocations';
-import { SmsAlertSettings } from '../components/WasteAlerts';
-import { ConnectedApps } from '../components/ConnectedApps';
-import { isKioskDevice, setKioskDevice } from '../utils/kioskMode';
 import HouseholdSettings from '../components/Auth/HouseholdSettings';
 import { useKitchen } from '../components/Auth/HouseholdGate';
-import { MealPlanSettings, PrepReminderSettings, SettingsSection } from '../components/Settings';
+import { ConnectedApps } from '../components/ConnectedApps';
+import {
+  DisplaySettings,
+  MealPlanSettings,
+  NewsSettings,
+  PasswordSettings,
+  PhoneSettings,
+  PrepReminderSettings,
+  ProfileSettings,
+} from '../components/Settings';
+import { StorageLocationsList } from '../components/StorageLocations';
+import { SmsAlertSettings } from '../components/WasteAlerts';
+import KitchenSwitcher from '../sharing/KitchenSwitcher';
+import ShareControls from '../sharing/ShareControls';
 import './Settings.css';
 
-// ─── Section constants ───────────────────────────────────────────────────────
-const SECTIONS = {
-  PROFILE: 'profile',
-  PASSWORD: 'password',
-  MEAL_PLANNING: 'meal-planning',
-  PREP_REMINDERS: 'prep-reminders',
-  LOCATIONS: 'locations',
-  ALERTS: 'alerts',
-  DISPLAY: 'display',
-  APPS: 'apps',
-  HOUSEHOLD: 'household',
+const REPORT_URL = 'https://ticketbooth.netlify.app/';
+
+const Places = () => {
+  const { locations, loading, createLocation, updateLocation, deleteLocation } =
+    useStorageLocations();
+  return (
+    <StorageLocationsList
+      locations={locations}
+      loading={loading}
+      onAdd={createLocation}
+      onEdit={updateLocation}
+      onDelete={deleteLocation}
+    />
+  );
 };
 
-/** The sidebar, in groups. Each item's id is also its #address. */
-const NAV_GROUPS = [
+const Alerts = () => {
+  const { userProfile, updateUserProfile } = useAuth();
+  return <SmsAlertSettings preferences={userProfile?.preferences} onSave={updateUserProfile} />;
+};
+
+/** `id` is a page's #address; a row with `to` or `href` goes somewhere else. */
+const GROUPS = [
   {
-    heading: 'Account',
-    items: [
-      { id: SECTIONS.PROFILE, label: 'Profile', icon: User },
-      { id: SECTIONS.PASSWORD, label: 'Password', icon: Lock },
+    heading: 'The kitchen',
+    rows: [
+      {
+        id: 'meal-planning',
+        icon: CalendarDays,
+        title: 'Meal planning',
+        about: 'How many people, what to avoid',
+        lead: 'Plan my week starts from these. You can still change them each time.',
+        Page: MealPlanSettings,
+      },
+      {
+        id: 'prep-reminders',
+        icon: AlarmClock,
+        title: 'Prep reminders',
+        about: 'Thaw, prep and start-cooking alerts',
+        Page: PrepReminderSettings,
+      },
+      {
+        id: 'locations',
+        icon: Refrigerator,
+        title: 'Storage places',
+        about: 'Your fridges, freezers and cabinets',
+        Page: Places,
+      },
+      {
+        id: 'alerts',
+        icon: Clock,
+        title: 'Use-it-up alerts',
+        about: 'Food close to its date',
+        Page: Alerts,
+      },
+      {
+        to: '/hellofresh',
+        icon: PackageOpen,
+        title: 'HelloFresh',
+        about: 'Add a delivery, see past ones',
+      },
+      { to: '/analytics', icon: Receipt, title: 'Spending', about: 'What you buy, and where' },
     ],
   },
   {
-    heading: 'Kitchen',
-    items: [
-      { id: SECTIONS.MEAL_PLANNING, label: 'Meal planning', icon: UtensilsCrossed },
-      { id: SECTIONS.PREP_REMINDERS, label: 'Prep reminders', icon: AlarmClock },
-      { id: SECTIONS.LOCATIONS, label: 'Storage Locations', icon: MapPin },
-      { id: SECTIONS.ALERTS, label: 'Waste Alerts', icon: Bell },
+    heading: 'People and screens',
+    rows: [
+      {
+        id: 'household',
+        icon: Home,
+        title: 'Household',
+        about: 'Who shares this kitchen',
+        Page: HouseholdSettings,
+      },
+      {
+        id: 'event-partners',
+        icon: PartyPopper,
+        title: 'Event partners',
+        about: 'People who plan events with you',
+        lead: 'They see your events, the recipes and the shopping list for them, and nothing else.',
+        Page: () => (
+          <ShareControls
+            kind="partner"
+            what="plan all your events with you and use your recipe book"
+          />
+        ),
+      },
+      {
+        id: 'display',
+        icon: Monitor,
+        title: 'Fridge display',
+        about: 'The big screen on the fridge',
+        Page: DisplaySettings,
+      },
+      {
+        id: 'apps',
+        icon: Plug,
+        title: 'Connected apps',
+        about: 'What can read this kitchen',
+        Page: ConnectedApps,
+      },
+      {
+        id: 'phone',
+        icon: Smartphone,
+        title: 'On your phone',
+        about: 'Home screen, and sharing recipes to it',
+        Page: PhoneSettings,
+      },
     ],
   },
   {
-    heading: 'Household & devices',
-    items: [
-      { id: SECTIONS.HOUSEHOLD, label: 'Household', icon: Users },
-      { id: SECTIONS.DISPLAY, label: 'Fridge Display', icon: Tv },
-      { id: SECTIONS.APPS, label: 'Connected apps', icon: Plug },
+    heading: 'You',
+    partner: true,
+    rows: [
+      {
+        id: 'profile',
+        icon: User,
+        title: 'Profile',
+        partner: true,
+        Page: ProfileSettings,
+      },
+      { id: 'password', icon: Lock, title: 'Password', partner: true, Page: PasswordSettings },
+      { id: 'whats-new', icon: Sparkles, title: 'What’s new', Page: NewsSettings },
+      { href: REPORT_URL, icon: Bug, title: 'Report a problem', partner: true },
     ],
   },
 ];
 
-const KNOWN_SECTIONS = new Set(Object.values(SECTIONS));
-const sectionFromHash = (hash) => {
-  const id = String(hash || '').replace(/^#/, '');
-  return KNOWN_SECTIONS.has(id) ? id : SECTIONS.PROFILE;
+const RowInside = ({ icon: Icon, title, about, away }) => {
+  const Tail = away ? ExternalLink : ChevronRight;
+  return (
+    <>
+      <Icon size={24} aria-hidden="true" />
+      <span>
+        {title}
+        {about && <small>{about}</small>}
+      </span>
+      <Tail size={20} aria-hidden="true" className="settings-list__go" />
+    </>
+  );
 };
 
 const Settings = () => {
-  // Per-device, so it is read from localStorage rather than the profile: the
-  // tablet on the fridge and the phone in a pocket are the same account.
-  const [kioskDevice, setKioskDeviceState] = useState(isKioskDevice);
+  const { user, logout } = useAuth();
+  const { active, shares = [], own } = useKitchen();
+  const { hash } = useLocation();
+  const partner = Boolean(active);
 
-  const { user, userProfile, updateUserProfile, updateUserPassword } = useAuth();
-  const {
-    locations,
-    loading: locationsLoading,
-    createLocation,
-    updateLocation,
-    deleteLocation,
-  } = useStorageLocations();
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    rows: group.rows.filter((row) => !partner || row.partner),
+  })).filter((group) => group.rows.length);
+  const page = groups.flatMap((g) => g.rows).find((row) => row.id && `#${row.id}` === hash);
 
-  // ─── Active section ──────────────────────────────────────────────────────
-  const { active } = useKitchen();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [activeSection, setActiveSectionState] = useState(() => sectionFromHash(location.hash));
-
-  // Follow the address: a link to /settings#meal-planning, or Back.
   useEffect(() => {
-    setActiveSectionState(sectionFromHash(location.hash));
-  }, [location.hash]);
+    window.scrollTo(0, 0);
+  }, [page?.id]);
 
-  const setActiveSection = useCallback(
-    (id) => {
-      setActiveSectionState(id);
-      navigate({ hash: id === SECTIONS.PROFILE ? '' : id }, { replace: true });
-    },
-    [navigate]
-  );
+  if (page) {
+    const { Page } = page;
+    return (
+      <div className="settings settings--page">
+        <Link to="/settings" className="page-back">
+          <ArrowLeft size={20} aria-hidden="true" /> All settings
+        </Link>
+        <h1>{page.title}</h1>
+        {page.lead && <p className="settings__lead">{page.lead}</p>}
+        <Page {...(page.id === 'profile' ? { nameOnly: partner } : {})} />
+      </div>
+    );
+  }
 
-  // ─── Profile form state ──────────────────────────────────────────────────
-  const [displayName, setDisplayName] = useState(userProfile?.displayName || '');
-  const [phoneNumber, setPhoneNumber] = useState(userProfile?.preferences?.phoneNumber || '');
-  const [profileLoading, setProfileLoading] = useState(false);
-  const [profileSuccess, setProfileSuccess] = useState('');
-  const [profileError, setProfileError] = useState('');
+  const severalKitchens = shares.length > 1 || (own && shares.length > 0);
 
-  // ─── Password form state ─────────────────────────────────────────────────
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [pwLoading, setPwLoading] = useState(false);
-  const [pwSuccess, setPwSuccess] = useState('');
-  const [pwError, setPwError] = useState('');
-
-  // ─── Profile submit ──────────────────────────────────────────────────────
-  const handleProfileUpdate = async (e) => {
-    e.preventDefault();
-    setProfileLoading(true);
-    setProfileError('');
-    setProfileSuccess('');
-
-    const result = await updateUserProfile({
-      displayName,
-      preferences: { ...userProfile?.preferences, phoneNumber },
-    });
-
-    setProfileLoading(false);
-    if (result.success) setProfileSuccess('Profile updated successfully!');
-    else setProfileError(result.error);
-  };
-
-  // ─── Password submit ─────────────────────────────────────────────────────
-  const handlePasswordUpdate = async (e) => {
-    e.preventDefault();
-
-    if (newPassword !== confirmPassword) {
-      setPwError('Passwords do not match');
-      return;
-    }
-    if (newPassword.length < 6) {
-      setPwError('Password must be at least 6 characters');
-      return;
-    }
-
-    setPwLoading(true);
-    setPwError('');
-    setPwSuccess('');
-
-    const result = await updateUserPassword(currentPassword, newPassword);
-
-    setPwLoading(false);
-    if (result.success) {
-      setPwSuccess('Password updated successfully!');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } else {
-      setPwError(result.error);
-    }
-  };
-
-  // ─── Storage location handlers ───────────────────────────────────────────
-  const handleAddLocation = (data) => createLocation(data);
-
-  const handleEditLocation = (locationId, data) => updateLocation(locationId, data);
-
-  const handleDeleteLocation = (locationId) => deleteLocation(locationId);
-
-  // ─── Render ──────────────────────────────────────────────────────────────
   return (
-    <div className="settings-page">
-      <h1 className="h3 mb-4">Settings</h1>
-      <p className="settings-page__intro">
-        Your account, how the kitchen plans meals and warns you about food, and the devices around
-        it.
-      </p>
-
-      <Row>
-        {/* Sidebar nav: grouped on wide screens, a row of pills on phones */}
-        <Col md={3} className="mb-3 mb-md-0">
-          <nav className="settings-nav" aria-label="Settings sections">
-            {NAV_GROUPS.map((group) => (
-              <div key={group.heading} className="settings-nav__group">
-                <div className="settings-nav__heading">{group.heading}</div>
-                {group.items.map(({ id, label, icon: Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className="settings-nav__item"
-                    aria-current={activeSection === id ? 'true' : undefined}
-                    onClick={() => setActiveSection(id)}
-                  >
-                    <Icon size={16} aria-hidden="true" /> {label}
-                    {id === SECTIONS.LOCATIONS && locations.length > 0 && (
-                      <span className="settings-nav__badge">{locations.length}</span>
-                    )}
+    <div className="settings">
+      <div className="page-top">
+        <h1>Settings</h1>
+      </div>
+      <div className="settings__groups">
+        {groups.map((group) => (
+          <section key={group.heading} aria-label={group.heading}>
+            {!partner && <h2>{group.heading}</h2>}
+            <ul className="settings-list">
+              {group.rows.map((row) => (
+                <li key={row.title}>
+                  {row.href ? (
+                    <a href={row.href} target="_blank" rel="noopener noreferrer">
+                      <RowInside {...row} away />
+                    </a>
+                  ) : (
+                    <Link to={row.to || { hash: row.id }}>
+                      <RowInside {...row} />
+                    </Link>
+                  )}
+                </li>
+              ))}
+              {group.partner && (
+                <li>
+                  <button type="button" onClick={logout}>
+                    <LogOut size={24} aria-hidden="true" />
+                    <span>
+                      Sign out
+                      {user?.email && <small>{user.email}</small>}
+                    </span>
                   </button>
-                ))}
+                </li>
+              )}
+            </ul>
+            {group.partner && severalKitchens && (
+              <div className="settings__kitchen">
+                <h2>Which kitchen</h2>
+                <KitchenSwitcher />
               </div>
-            ))}
-          </nav>
-        </Col>
-
-        {/* Content panel */}
-        <Col md={9}>
-          {/* ── Profile ─────────────────────────────────────────────────── */}
-          {activeSection === SECTIONS.PROFILE && (
-            <SettingsSection
-              icon={User}
-              title="Profile"
-              description={<>Signed in as {user?.email}</>}
-            >
-              {profileSuccess && (
-                <Alert variant="success" className="py-2">
-                  {profileSuccess}
-                </Alert>
-              )}
-              {profileError && (
-                <Alert variant="danger" className="py-2">
-                  {profileError}
-                </Alert>
-              )}
-
-              <Form onSubmit={handleProfileUpdate}>
-                <Form.Group className="mb-3">
-                  <Form.Label>Display Name</Form.Label>
-                  <Form.Control
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Your name"
-                  />
-                </Form.Group>
-                <Form.Group className="mb-4">
-                  <Form.Label>
-                    Phone Number <span className="text-muted">(for SMS alerts)</span>
-                  </Form.Label>
-                  <Form.Control
-                    type="tel"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    placeholder="+1 (555) 000-0000"
-                  />
-                </Form.Group>
-                <Button type="submit" variant="primary" disabled={profileLoading}>
-                  {profileLoading ? (
-                    <>
-                      <Spinner size="sm" className="me-2" />
-                      Saving…
-                    </>
-                  ) : (
-                    'Save Changes'
-                  )}
-                </Button>
-              </Form>
-            </SettingsSection>
-          )}
-
-          {/* ── Password ────────────────────────────────────────────────── */}
-          {activeSection === SECTIONS.PASSWORD && (
-            <SettingsSection icon={Lock} title="Change Password">
-              {pwSuccess && (
-                <Alert variant="success" className="py-2">
-                  {pwSuccess}
-                </Alert>
-              )}
-              {pwError && (
-                <Alert variant="danger" className="py-2">
-                  {pwError}
-                </Alert>
-              )}
-
-              <Form onSubmit={handlePasswordUpdate}>
-                <Form.Group className="mb-3">
-                  <Form.Label>Current Password</Form.Label>
-                  <Form.Control
-                    type="password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    required
-                  />
-                </Form.Group>
-                <Form.Group className="mb-3">
-                  <Form.Label>New Password</Form.Label>
-                  <Form.Control
-                    type="password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    required
-                  />
-                </Form.Group>
-                <Form.Group className="mb-4">
-                  <Form.Label>Confirm New Password</Form.Label>
-                  <Form.Control
-                    type="password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    required
-                  />
-                </Form.Group>
-                <Button type="submit" variant="primary" disabled={pwLoading}>
-                  {pwLoading ? (
-                    <>
-                      <Spinner size="sm" className="me-2" />
-                      Updating…
-                    </>
-                  ) : (
-                    'Update Password'
-                  )}
-                </Button>
-              </Form>
-            </SettingsSection>
-          )}
-
-          {/* ── Meal planning ───────────────────────────────────────────── */}
-          {activeSection === SECTIONS.MEAL_PLANNING && (
-            <SettingsSection
-              icon={UtensilsCrossed}
-              title="Meal planning"
-              description="What “Plan my week” starts from. You can still change anything each time you plan."
-            >
-              <MealPlanSettings />
-            </SettingsSection>
-          )}
-
-          {/* ── Prep reminders ──────────────────────────────────────────── */}
-          {activeSection === SECTIONS.PREP_REMINDERS && (
-            <SettingsSection
-              icon={AlarmClock}
-              title="Prep reminders"
-              description="A phone ping when a planned dinner needs something done ahead, and when to start cooking."
-            >
-              <PrepReminderSettings />
-            </SettingsSection>
-          )}
-
-          {/* ── Storage Locations ───────────────────────────────────────── */}
-          {activeSection === SECTIONS.LOCATIONS && (
-            <SettingsSection
-              icon={MapPin}
-              title="Storage Locations"
-              description="Manage where you store food. Default locations cannot be deleted."
-            >
-              <StorageLocationsList
-                locations={locations}
-                loading={locationsLoading}
-                onAdd={handleAddLocation}
-                onEdit={handleEditLocation}
-                onDelete={handleDeleteLocation}
-              />
-            </SettingsSection>
-          )}
-
-          {/* ── Waste Alerts ────────────────────────────────────────────── */}
-          {activeSection === SECTIONS.ALERTS && (
-            <SettingsSection
-              icon={Bell}
-              title="Waste Alerts"
-              description="A daily nudge about food that is about to go off."
-            >
-              <SmsAlertSettings preferences={userProfile?.preferences} onSave={updateUserProfile} />
-            </SettingsSection>
-          )}
-
-          {/* ── Fridge Display ──────────────────────────────────────────── */}
-          {activeSection === SECTIONS.DISPLAY && (
-            <SettingsSection
-              icon={Tv}
-              title="Fridge Display"
-              description="Turn a spare tablet into a board on the fridge door."
-            >
-              <p className="text-muted">
-                The board shows what needs eating first and what is planned for tonight, in type you
-                can read from across the kitchen. It stays live on its own — there is nothing to
-                refresh.
-              </p>
-
-              <Button as={Link} to="/kiosk" variant="primary" className="mb-4">
-                Open the board
-              </Button>
-
-              <Form.Check
-                type="switch"
-                id="kiosk-device-switch"
-                label="Use this device as the fridge display"
-                checked={kioskDevice}
-                onChange={(e) => {
-                  setKioskDevice(e.target.checked);
-                  setKioskDeviceState(e.target.checked);
-                }}
-              />
-              <small className="text-muted d-block mt-2">
-                With this on, this device drifts back to the board a couple of minutes after anyone
-                stops using it — so a half-finished form is never what greets the next person. It
-                only affects this device; your phone is unaffected.
-              </small>
-            </SettingsSection>
-          )}
-
-          {/* ── Household ───────────────────────────────────────────────── */}
-          {activeSection === SECTIONS.HOUSEHOLD && (
-            <SettingsSection icon={Users} title="Household">
-              {active ? (
-                <p className="mb-0 text-muted">
-                  You’re planning with {active.household}. Its household settings are theirs to
-                  change.
-                </p>
-              ) : (
-                <HouseholdSettings />
-              )}
-            </SettingsSection>
-          )}
-
-          {/* ── Connected apps ──────────────────────────────────────────── */}
-          {activeSection === SECTIONS.APPS && (
-            <SettingsSection
-              icon={Plug}
-              title="Connected apps"
-              description="Let another of your apps, like Fridge Board, read this one."
-            >
-              <ConnectedApps />
-            </SettingsSection>
-          )}
-        </Col>
-      </Row>
+            )}
+          </section>
+        ))}
+      </div>
     </div>
   );
 };

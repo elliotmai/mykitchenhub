@@ -8,8 +8,7 @@ import { Form } from 'react-bootstrap';
 import { useKitchen } from '../components/Auth/HouseholdGate';
 
 const keyOf = (s) => (s ? `${s.household_id}|${s.kind}|${s.event_id || ''}` : 'own');
-const labelOf = (s) =>
-  s.kind === 'partner' ? `${s.household} (events and recipes)` : `${s.household}: one event`;
+const labelOf = (s) => (s.kind === 'partner' ? s.household : `${s.household}, one event`);
 
 const KitchenSwitcher = ({ className = '' }) => {
   const { own, shares = [], active, switchTo } = useKitchen();

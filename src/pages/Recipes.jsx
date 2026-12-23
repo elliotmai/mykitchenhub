@@ -7,8 +7,8 @@
 // linkable and the browser's Back button working. Opening something adds to
 // the history; turning a page only changes where you are.
 //
-// `servings` opens a recipe at that size, and `from=week` makes the way out
-// lead back to the week it was planned on.
+// `servings` opens a recipe at that size, and `from=week` or `from=board` makes
+// the way out lead back to the week, or the fridge display, it was opened on.
 
 import React, { useCallback, useLayoutEffect, useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -41,6 +41,12 @@ const RECIPE_PARAM = 'recipe';
 const DISH_PARAM = 'dish';
 const BOOK_PARAM = 'book';
 
+/** Pages a recipe is opened from that its way out goes back to. */
+const CAME_FROM = {
+  week: { path: '/meal-plan', label: 'Back to the week' },
+  board: { path: '/kiosk', label: 'Back to the display' },
+};
+
 // The Android share sheet (manifest.json `share_target`) lands here with the
 // shared text in these params, which open the importer's paste tab.
 export const SHARE_PARAMS = ['share-text', 'share-title', 'share-url', 'share-image'];
@@ -69,7 +75,7 @@ const Recipes = () => {
   const selectedId = searchParams.get(RECIPE_PARAM);
   const selectedDishId = searchParams.get(DISH_PARAM);
   const selectedBookId = searchParams.get(BOOK_PARAM);
-  const fromWeek = searchParams.get('from') === 'week';
+  const cameFrom = CAME_FROM[searchParams.get('from')];
   const servings = Number(searchParams.get('servings')) || null;
   const dishActions = useDishes(recipes);
   const shelf = useMemo(() => shelveRecipes(recipes), [recipes]);
@@ -208,8 +214,8 @@ const Recipes = () => {
   );
 
   const leaveBook = (shut) => {
-    if (fromWeek) {
-      navigate('/meal-plan');
+    if (cameFrom) {
+      navigate(cameFrom.path);
       return;
     }
     if (cameFromDish) {
@@ -247,8 +253,8 @@ const Recipes = () => {
     spine.style.visibility = 'hidden';
   }, [inLibrary]);
 
-  const backLabel = fromWeek
-    ? 'Back to the week'
+  const backLabel = cameFrom
+    ? cameFrom.label
     : cameFromDish
       ? dishActions.dishes.find((d) => d.id === cameFromDish)?.name || 'Back to the dish'
       : library.view === 'dishes'

@@ -4,6 +4,7 @@ import React from 'react';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import CookingTimeline, { serveDate } from '../CookingTimeline';
+import { makeRecipe } from '../../../test-utils/factories';
 
 const chicken = makeRecipe({
   id: 'chicken',

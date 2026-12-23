@@ -5,7 +5,6 @@
 import React, { useState } from 'react';
 import { Button } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
-import { Package, Refrigerator, Snowflake } from 'lucide-react';
 
 import Sheet from '../components/Common/Sheet';
 import { canSplitQuantity } from '../hooks/useWasteAlerts';
@@ -13,14 +12,13 @@ import { amountText } from '../utils/amounts';
 import { lookupShelfLife } from '../hooks/useIngredientMetadata';
 import { locationName } from '../utils/putAway';
 import { inSentence } from './foodWords';
-
-export const PLACE_ICONS = { fridge: Refrigerator, freezer: Snowflake, pantry: Package };
+import { placeIcon } from './placeIcons';
 
 export const MoveSheet = ({ item, locations, onMove, onHide }) => (
   <Sheet show onHide={onHide} title={`Move the ${inSentence(item.name)}`}>
     <div className="rows">
       {locations.map((location) => {
-        const Icon = PLACE_ICONS[location.type] || Package;
+        const Icon = placeIcon(location);
         const here = location.id === item.locationId;
         return (
           <button

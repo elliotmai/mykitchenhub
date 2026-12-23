@@ -105,8 +105,7 @@ const EditDeliveryModal = ({ show, onHide, onSave, delivery }) => {
           </Form.Group>
 
           <p className="text-muted mb-0" style={{ fontSize: 'var(--mkh-font-size-tiny)' }}>
-            The meals and the item count come from the import itself and are not editable — they are
-            what actually went into your kitchen.
+            The meals and the item count can’t be changed: they are what went into your kitchen.
           </p>
         </Modal.Body>
 

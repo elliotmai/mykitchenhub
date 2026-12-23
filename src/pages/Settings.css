@@ -1,94 +1,264 @@
-/* Settings: grouped navigation (a sidebar on wide screens, a scrolling row of
-   pills on phones) and one card per section. */
+/* Settings: the list of everything, and one page for each. */
 
-.settings-page__intro {
+.settings {
+  width: 100%;
+  padding-bottom: 32px;
+}
+
+.settings--page > * {
+  max-width: 640px;
+}
+
+.settings--page h1 {
+  margin: 4px 0 12px;
+  font-size: 1.75rem;
+}
+
+.settings__lead {
+  max-width: 60ch;
   color: var(--mkh-text-secondary);
-  margin: -0.75rem 0 var(--mkh-spacing-lg);
 }
 
-.settings-nav {
-  position: sticky;
-  top: var(--mkh-spacing-md);
+.settings--page h3 {
+  margin: 22px 0 4px;
+  font-family: var(--mkh-font-family);
+  font-size: 1rem;
+  font-weight: 600;
 }
 
-.settings-nav__group + .settings-nav__group {
-  margin-top: var(--mkh-spacing-md);
+.settings--page .form-control,
+.settings--page .form-select,
+.settings--page .btn {
+  min-height: 46px;
 }
 
-.settings-nav__heading {
-  font-size: var(--mkh-font-size-tiny);
-  font-weight: var(--mkh-font-weight-semibold);
-  color: var(--mkh-text-muted);
-  padding: 0 var(--mkh-spacing-sm);
-  margin-bottom: var(--mkh-spacing-xs);
+.settings--page .form-switch .form-check-input {
+  width: 3.25rem;
+  height: 1.875rem;
+  margin-top: 0;
 }
 
-.settings-nav__item {
+.settings--page .btn:not(.btn-link) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.settings__groups {
+  display: grid;
+  margin-top: 10px;
+  gap: 28px;
+}
+
+.settings__groups h2 {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+}
+
+@media (min-width: 860px) {
+  .settings__groups {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 28px 48px;
+    align-items: start;
+  }
+}
+
+/* A partner has one short group: no point stretching it across a desktop. */
+.settings__groups > section:only-child {
+  max-width: 480px;
+}
+
+.settings-list,
+.settings-places ul,
+.settings-tips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.settings-list li > * {
   display: flex;
   align-items: center;
-  gap: var(--mkh-spacing-sm);
+  gap: 14px;
   width: 100%;
-  min-height: 2.75rem;
-  padding: var(--mkh-spacing-sm) var(--mkh-spacing-sm);
+  min-height: 60px;
+  padding: 8px 0;
   border: 0;
-  border-radius: var(--mkh-radius-md);
-  background: transparent;
+  border-bottom: 1px solid var(--mkh-border-light);
+  background: none;
   color: var(--mkh-text-primary);
+  font-weight: 500;
   text-align: left;
-  font-size: var(--mkh-font-size-small);
+  text-decoration: none;
 }
 
-.settings-nav__item:hover {
+.settings-list li > *:hover {
   background: var(--mkh-bg-hover);
 }
 
-.settings-nav__item:focus-visible {
-  outline: 2px solid var(--mkh-primary-active);
-  outline-offset: 1px;
+.settings-list span {
+  flex: 1;
+  min-width: 0;
 }
 
-.settings-nav__item[aria-current='true'] {
-  background: var(--mkh-primary);
-  font-weight: var(--mkh-font-weight-semibold);
-  color: #fff;
-}
-
-.settings-nav__badge {
-  margin-left: auto;
-  font-size: var(--mkh-font-size-tiny);
-  color: var(--mkh-text-secondary);
-  font-variant-numeric: tabular-nums;
-}
-
-.settings-card {
-  border-color: var(--mkh-border-light);
-  border-radius: var(--mkh-radius-lg);
-}
-
-.settings-card__header {
-  background: var(--mkh-bg-card);
-  border-bottom: 1px solid var(--mkh-border-light);
-  padding: var(--mkh-spacing-lg) var(--mkh-spacing-lg) var(--mkh-spacing-md);
-}
-
-.settings-card__title {
-  display: flex;
-  align-items: center;
-  gap: var(--mkh-spacing-sm);
-  font-size: var(--mkh-font-size-lg);
-  font-weight: var(--mkh-font-weight-semibold);
-  margin: 0;
-}
-
-.settings-card__description {
-  margin: var(--mkh-spacing-xs) 0 0;
+.settings-list small {
+  display: block;
   color: var(--mkh-text-secondary);
   font-size: var(--mkh-font-size-small);
+  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
-.settings-card__body {
-  padding: var(--mkh-spacing-md) var(--mkh-spacing-lg) var(--mkh-spacing-lg);
+.settings-list svg {
+  flex: none;
+  color: var(--mkh-primary);
 }
+
+.settings-list .settings-list__go {
+  color: var(--mkh-text-muted);
+}
+
+.settings__kitchen {
+  margin-top: 28px;
+}
+
+.settings__kitchen .form-select {
+  min-height: 46px;
+  max-width: 100% !important;
+  font-size: 1rem;
+}
+
+/* ---------- places food is kept ---------- */
+
+.settings-places li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  border-bottom: 1px solid var(--mkh-border-light);
+}
+
+.settings-places li > svg {
+  flex: none;
+}
+
+.settings-places li > span {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.settings-places small {
+  display: block;
+  color: var(--mkh-text-secondary);
+  font-weight: 400;
+}
+
+.settings-places button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--mkh-text-secondary);
+}
+
+.settings-places button:hover {
+  background: var(--mkh-bg-hover);
+}
+
+.settings--page .settings-places__add {
+  margin-top: 20px;
+}
+
+.place-form .form-control {
+  min-height: 46px;
+}
+
+.place-form .seg button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+.place-form__picks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 52px);
+  gap: 10px;
+}
+
+.place-form__picks button {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 1.5px solid var(--mkh-border);
+  border-radius: 14px;
+  background: none;
+}
+
+.place-form__picks button[aria-pressed='true'] {
+  border: 3px solid var(--mkh-primary);
+  background: var(--mkh-bg-hover);
+}
+
+.place-form__picks i {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+}
+
+/* ---------- on your phone, what's new, the household code ---------- */
+
+.settings-tips li {
+  display: flex;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--mkh-border-light);
+}
+
+.settings-tips svg {
+  flex: none;
+  color: var(--mkh-primary);
+}
+
+.settings-tips h3 {
+  margin: 0 0 2px;
+}
+
+.settings-tips p {
+  margin: 0;
+  color: var(--mkh-text-secondary);
+}
+
+.settings-news ul {
+  padding-left: 1.1em;
+}
+
+.settings-news li {
+  margin-bottom: 8px;
+}
+
+.settings-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.settings-code b {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums slashed-zero;
+  letter-spacing: 0.06em;
+}
+
+/* ---------- one setting: what it is, and its control ---------- */
 
 .settings-row {
   display: grid;
@@ -111,6 +281,7 @@
 }
 
 .settings-row__hint {
+  text-wrap: pretty;
   color: var(--mkh-text-secondary);
   font-size: var(--mkh-font-size-small);
   max-width: 38rem;
@@ -133,60 +304,4 @@
 .settings-time {
   width: 9.5rem;
   min-height: 44px;
-}
-
-/* Phones: the groups become one scrolling row of pills above the card. */
-@media (max-width: 767.98px) {
-  .settings-nav {
-    position: sticky;
-    top: 0;
-    z-index: 5;
-    display: flex;
-    gap: var(--mkh-spacing-xs);
-    overflow-x: auto;
-    margin: 0 calc(-1 * var(--mkh-spacing-md));
-    padding: var(--mkh-spacing-sm) var(--mkh-spacing-md);
-    background: var(--mkh-bg-primary);
-    scrollbar-width: none;
-  }
-
-  .settings-nav::-webkit-scrollbar {
-    display: none;
-  }
-
-  .settings-nav__group {
-    display: contents;
-  }
-
-  .settings-nav__heading {
-    display: none;
-  }
-
-  .settings-nav__item {
-    flex: 0 0 auto;
-    width: auto;
-    border: 1px solid var(--mkh-border);
-    border-radius: var(--mkh-radius-full);
-    padding: var(--mkh-spacing-xs) var(--mkh-spacing-md);
-    background: var(--mkh-bg-card);
-    white-space: nowrap;
-  }
-
-  .settings-nav__badge {
-    margin-left: var(--mkh-spacing-xs);
-  }
-
-  .settings-card__header,
-  .settings-card__body {
-    padding-left: var(--mkh-spacing-md);
-    padding-right: var(--mkh-spacing-md);
-  }
-
-  .settings-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .settings-row__control {
-    justify-self: start;
-  }
 }

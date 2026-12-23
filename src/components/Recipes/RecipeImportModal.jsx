@@ -242,9 +242,8 @@ const RecipeImportModal = ({
             <ListGroup.Item key={r.fileName} className="px-0 py-1 small">
               <span className="fw-semibold">{r.name}</span>
               <span className="text-muted">
-                {' '}
-                · {plural(r.document.ingredients.length, 'ingredient')}
-                {!r.missingSteps && <> · {plural(r.document.instructions.length, 'step')}</>}
+                , {plural(r.document.ingredients.length, 'ingredient')}
+                {!r.missingSteps && <>, {plural(r.document.instructions.length, 'step')}</>}
               </span>
             </ListGroup.Item>
           ))}

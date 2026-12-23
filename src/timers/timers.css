@@ -73,7 +73,8 @@
 }
 
 /* Where the top bar has the clock, the tray does not need one too. */
-body:has(.app-navbar):not(:has(.cook-mode)) .kitchen-timer-add {
+body:has(.app-navbar):not(:has(.cook-mode)) .kitchen-timer-add,
+body:has(.kiosk) .kitchen-timer-add {
   display: none;
 }
 
