@@ -58,4 +58,36 @@ test.describe('authentication', () => {
 
     await expect(page).toHaveURL(/\/meal-plan/);
   });
+
+  // Such a session once left the app on "Loading..." for good, with no request
+  // made and nothing to tap.
+  test('asks to sign in when the saved session has run out and cannot renew', async ({ page }) => {
+    await login(page);
+    const jar = await page.context().cookies();
+    const parts = jar.filter((c) => /^hive-auth(\.\d+)?$/.test(c.name));
+    const value = parts
+      .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }))
+      .map((c) => decodeURIComponent(c.value))
+      .join('');
+    const session = JSON.parse(
+      Buffer.from(value.replace('base64-', ''), 'base64url').toString('utf8')
+    );
+    const stale = Buffer.from(
+      JSON.stringify({ ...session, refresh_token: '', expires_at: 1_700_000_000 })
+    ).toString('base64url');
+    await page.context().clearCookies();
+    const { origin } = new URL(page.url());
+    await page
+      .context()
+      .addCookies(
+        `base64-${stale}`
+          .match(/.{1,3000}/g)
+          .map((chunk, n) => ({ name: `hive-auth.${n}`, value: chunk, url: origin }))
+      );
+
+    await page.goto('/meal-plan', { waitUntil: 'domcontentloaded' });
+
+    await expect(page).toHaveURL(/\/login/);
+    await expect(page.getByRole('button', { name: 'Sign In' })).toBeVisible();
+  });
 });

@@ -2,9 +2,14 @@
 // accessibility surface rather than the visual one.
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 
-import LoadingSpinner, { PageLoader, ButtonLoader, CardLoader } from '../LoadingSpinner';
+import LoadingSpinner, {
+  PageLoader,
+  ButtonLoader,
+  CardLoader,
+  SLOW_PAGE_MS,
+} from '../LoadingSpinner';
 
 describe('LoadingSpinner', () => {
   it('exposes a polite live region so screen readers announce loading', () => {
@@ -51,6 +56,19 @@ describe('loader variants', () => {
   it('PageLoader shows a default message', () => {
     render(<PageLoader />);
     expect(screen.getByText('Loading...')).toBeInTheDocument();
+  });
+
+  it('PageLoader offers a way out when loading never ends', () => {
+    jest.useFakeTimers();
+    try {
+      render(<PageLoader />);
+      act(() => jest.advanceTimersByTime(SLOW_PAGE_MS - 1));
+      expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+      act(() => jest.advanceTimersByTime(1));
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('ButtonLoader is decorative and hidden from assistive tech', () => {

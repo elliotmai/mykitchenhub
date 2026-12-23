@@ -94,8 +94,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-direction: column;
+  gap: var(--mkh-spacing-lg);
   min-height: 60vh;
   padding: var(--mkh-spacing-xl);
+}
+
+.page-loader__slow {
+  max-width: 22rem;
+  text-align: center;
+}
+
+.page-loader__slow .btn {
+  min-height: 44px;
 }
 
 /* --------------------------------------------------------------------------
