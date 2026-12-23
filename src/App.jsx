@@ -9,6 +9,7 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import './styles/index.css';
 import './styles/page.css';
+import './styles/shared';
 
 // Providers
 import { AuthProvider } from './hooks/useAuth';
