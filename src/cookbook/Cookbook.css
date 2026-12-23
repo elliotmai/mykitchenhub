@@ -1255,15 +1255,6 @@
   font: 600 14px/1 var(--mkh-font-family);
 }
 
-.cb-none {
-  max-width: 46ch;
-  padding: 34px 0;
-}
-
-.cb-none h2 {
-  font-size: 1.4rem;
-}
-
 .cb-foot {
   padding: 10px 0 20px;
   text-align: center;

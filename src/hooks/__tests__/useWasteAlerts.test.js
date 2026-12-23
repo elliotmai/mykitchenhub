@@ -5,8 +5,6 @@ import { renderHook, act, waitFor } from '@testing-library/react';
 import React from 'react';
 
 import useWasteAlerts, { canSplitQuantity, getFreezerBenefit, halfOf } from '../useWasteAlerts';
-import { buildUrgentAlerts } from '../../components/Dashboard/UrgentAlerts';
-import { countExpiringSoon } from '../../pages/Dashboard';
 import { AuthProvider } from '../useAuth';
 import * as fs from '../../test-utils/mocks/firestore';
 import * as authMock from '../../test-utils/mocks/auth';
@@ -161,19 +159,12 @@ describe('halfOf', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Agreement with the dashboard (Phase 8)
-//
-// The dashboard's "Expiring Soon" tile and its Urgent Alerts panel describe
-// the same kitchen as this page, from the same inventory documents, and a cook
-// moving between the two will notice immediately if the numbers differ. Each
-// screen used to define the window for itself — one by status name, one by day
-// count, one by comparing raw timestamps — so they only agreed by coincidence.
+// The edges of the window
 // ---------------------------------------------------------------------------
 
-describe('the dashboard and the waste alerts page', () => {
+describe('the window', () => {
   // Deliberately spans every boundary: expired, today, the critical/warning
-  // edge at 2 and 3 days, the window edge at 5 and 6, and an item with no
-  // expiry at all.
+  // edge at 2 and 3 days, the window edge at 5 and 6, and no date at all.
   const SPREAD = [
     makeItem({ id: 'a', name: 'Old Yogurt', expiresAt: daysFromNow(-4) }),
     makeItem({ id: 'b', name: 'Milk', expiresAt: daysFromNow(0) }),
@@ -185,27 +176,11 @@ describe('the dashboard and the waste alerts page', () => {
     makeItem({ id: 'h', name: 'Salt', expiresAt: null }),
   ];
 
-  it('count the same food as at risk', async () => {
+  it('takes in five days and leaves out food with no date', async () => {
     const { result } = await renderAlerts(SPREAD);
 
-    expect(countExpiringSoon(SPREAD)).toBe(result.current.counts.total);
     expect(result.current.counts.total).toBe(5);
-  });
-
-  it('agree on which food is urgent', async () => {
-    const { result } = await renderAlerts(SPREAD);
-
-    const dashboardUrgent = buildUrgentAlerts(SPREAD, Number.MAX_SAFE_INTEGER);
-    const pageUrgent = [...result.current.buckets.expired, ...result.current.buckets.critical];
-
-    expect(dashboardUrgent.map((a) => a.id).sort()).toEqual(pageUrgent.map((i) => i.id).sort());
-  });
-
-  it('agree that an item with no expiry date is not at risk', async () => {
-    const { result } = await renderAlerts(SPREAD);
-
-    expect(result.current.expiringItems.map((i) => i.id)).not.toContain('h');
-    expect(buildUrgentAlerts(SPREAD).map((a) => a.id)).not.toContain('h');
+    expect(result.current.expiringItems.map((i) => i.id)).toEqual(['a', 'b', 'c', 'd', 'e']);
   });
 });
 

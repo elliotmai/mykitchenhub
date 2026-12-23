@@ -8,14 +8,16 @@
    -------------------------------------------------------------------------- */
 /* The top bar's height, shared by the bar and everything that clears it.
    Below the bottom-tabs breakpoint it's 52px, which is all a phone needs for
-   one row of icons. */
+   one row of icons. The tab bar along the bottom exists only down there. */
 :root {
   --mkh-navbar-h: 60px;
+  --mkh-tabbar-h: 0px;
 }
 
 @media (max-width: 991.98px) {
   :root {
     --mkh-navbar-h: 52px;
+    --mkh-tabbar-h: calc(58px + var(--safe-bottom, 0px));
   }
 }
 

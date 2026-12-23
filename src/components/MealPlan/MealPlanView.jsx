@@ -745,6 +745,7 @@ const MealPlanView = () => {
             }
             inventory={inventoryItems || []}
             shopping={toBuy}
+            shoppingTo={isThisWeek ? '/shopping-list' : `/shopping-list?week=${weekStart}`}
             events={comingUp}
             tips={batchTips}
           />

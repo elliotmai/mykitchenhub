@@ -1,42 +1,42 @@
 // src/components/Analytics/SpendTrendChart.jsx
-// Grocery spend, month by month.
-//
-// A line, because the job is "which way is this going" rather than "compare
-// these six things". Only the last point is labeled — a number on every dot
-// stops being read.
+// Groceries, month by month, as a column each. Only the newest month and the
+// dearest one carry a number: one on every column stops being read.
 
 import React from 'react';
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import ChartFrame from './ChartFrame';
 import {
   AXIS_TICK,
   CHART_AXIS,
   CHART_GRID,
-  CHART_SURFACE,
-  SERIES_MONEY,
+  COLUMN_RADIUS,
+  MAX_BAR_SIZE,
+  SERIES,
   TEXT_SECONDARY,
   TOOLTIP_STYLE,
   formatCurrency,
   formatCurrencyShort,
 } from './chartTheme';
 
-/**
- * Label only the final point, so the reader gets the current number without the
- * plot turning into a wall of digits.
- */
-export const LastPointLabel = ({ x, y, value, index, lastIndex }) => {
-  if (index !== lastIndex) return null;
+/** Which months get a number on them: the last, and the one that cost most. */
+export const labeledMonths = (months) => {
+  if (months.length === 0) return [];
+  const spends = months.map((month) => month.spend);
+  return [...new Set([months.length - 1, spends.indexOf(Math.max(...spends))])];
+};
+
+export const MonthLabel = ({ x, y, width = 0, value, index, labeled = [] }) => {
+  if (!labeled.includes(index) || !value) return null;
   return (
-    <text x={x} y={y - 12} textAnchor="end" fill={TEXT_SECONDARY} fontSize={12}>
-      {formatCurrency(value)}
+    <text
+      x={x + width / 2}
+      y={y - 8}
+      textAnchor="middle"
+      fill={TEXT_SECONDARY}
+      fontSize={13}
+      fontWeight={600}
+    >
+      {formatCurrencyShort(value)}
     </text>
   );
 };
@@ -47,15 +47,15 @@ export const LastPointLabel = ({ x, y, value, index, lastIndex }) => {
  * @param {Array} months - rows from useShoppingAnalytics().monthlySpend
  */
 const SpendTrendChart = ({ months = [] }) => {
-  const lastIndex = months.length - 1;
+  const latest = months[months.length - 1];
 
   return (
     <ChartFrame
-      title="Grocery spend by month"
-      subtitle="From the prices recorded on your purchases"
+      title="Groceries by month"
+      subtitle={latest ? `${formatCurrency(latest.spend)} so far in ${latest.label}.` : ''}
       isEmpty={months.length === 0}
-      emptyMessage="Record a price when you add an item and your spending trend appears here."
-      tableColumns={['Month', 'Spend', 'Purchases']}
+      emptyMessage="Write a price when you add food and your months appear here."
+      tableColumns={['Month', 'Spent', 'Purchases']}
       tableRows={months.map((month) => [
         month.label,
         formatCurrency(month.spend),
@@ -63,37 +63,30 @@ const SpendTrendChart = ({ months = [] }) => {
       ])}
     >
       <ResponsiveContainer width="100%" height={240}>
-        <LineChart data={months} margin={{ top: 24, right: 24, bottom: 4, left: 4 }}>
+        <BarChart data={months} margin={{ top: 28, right: 8, bottom: 4, left: 0 }}>
           <CartesianGrid vertical={false} stroke={CHART_GRID} strokeWidth={1} />
           <XAxis dataKey="label" tick={AXIS_TICK} stroke={CHART_AXIS} tickLine={false} />
           <YAxis
             tick={AXIS_TICK}
-            stroke={CHART_AXIS}
             tickLine={false}
             axisLine={false}
             tickFormatter={formatCurrencyShort}
-            width={56}
+            width={52}
           />
           <Tooltip
-            cursor={{ stroke: CHART_AXIS, strokeWidth: 1 }}
+            cursor={{ fill: CHART_GRID }}
             contentStyle={TOOLTIP_STYLE}
             formatter={(value) => [formatCurrency(value), 'Spent']}
           />
-          <Line
-            type="monotone"
+          <Bar
             dataKey="spend"
-            stroke={SERIES_MONEY}
-            strokeWidth={2}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            // 8px marker with a 2px surface ring, so points stay legible where
-            // the line crosses a gridline or doubles back on itself.
-            dot={{ r: 4, fill: SERIES_MONEY, stroke: CHART_SURFACE, strokeWidth: 2 }}
-            activeDot={{ r: 6, fill: SERIES_MONEY, stroke: CHART_SURFACE, strokeWidth: 2 }}
-            label={<LastPointLabel lastIndex={lastIndex} />}
+            fill={SERIES}
+            maxBarSize={MAX_BAR_SIZE}
+            radius={COLUMN_RADIUS}
+            label={<MonthLabel labeled={labeledMonths(months)} />}
             isAnimationActive={false}
           />
-        </LineChart>
+        </BarChart>
       </ResponsiveContainer>
     </ChartFrame>
   );

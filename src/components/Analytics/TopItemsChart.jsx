@@ -22,7 +22,7 @@ import {
   CHART_GRID,
   CHART_AXIS,
   MAX_BAR_SIZE,
-  SERIES_COUNT,
+  SERIES,
   TEXT_SECONDARY,
   TOOLTIP_STYLE,
   formatCurrency,
@@ -67,9 +67,9 @@ const TopItemsChart = ({ items = [] }) => {
   return (
     <ChartFrame
       title="Bought most often"
-      subtitle="Times each ingredient has been purchased"
+      subtitle="How many times you have bought each one."
       isEmpty={data.length === 0}
-      emptyMessage="Add a few items to your inventory and your regulars will show up here."
+      emptyMessage="Add some food at home and your regulars show up here."
       tableColumns={['Item', 'Purchases', 'Average price']}
       tableRows={items.map((item) => [
         item.name,
@@ -104,7 +104,7 @@ const TopItemsChart = ({ items = [] }) => {
           />
           <Bar
             dataKey="purchases"
-            fill={SERIES_COUNT}
+            fill={SERIES}
             maxBarSize={MAX_BAR_SIZE}
             radius={BAR_RADIUS}
             isAnimationActive={false}

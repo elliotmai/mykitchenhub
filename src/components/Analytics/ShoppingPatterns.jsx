@@ -1,19 +1,20 @@
 // src/components/Analytics/ShoppingPatterns.jsx
-// The Analytics page's one component: headline numbers, three charts and the
-// regulars table, all derived from inventory purchase history.
+// The Spending page's one component: a line of totals, three charts and the
+// regulars, all from what was written down when food was bought.
 //
-// Nothing here assumes there *is* any history. With an empty kitchen it renders
-// a single explanatory panel; with items but no prices it still shows what gets
-// bought most and says plainly why the money charts are blank.
+// Nothing here assumes there *is* any history. With an empty kitchen it says
+// how to start; with food but no prices it still shows what gets bought most
+// and says plainly why the money charts are blank.
 
 import React from 'react';
-import { Row, Col, Card, Alert } from 'react-bootstrap';
-import { ShoppingBasket, Receipt, Store } from 'lucide-react';
+import { Alert, Spinner } from 'react-bootstrap';
 import TopItemsChart from './TopItemsChart';
 import SpendTrendChart from './SpendTrendChart';
 import StoreChart from './StoreChart';
 import FrequentItemsTable from './FrequentItemsTable';
 import { formatCurrency } from './chartTheme';
+
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * ShoppingPatterns
@@ -34,11 +35,9 @@ const ShoppingPatterns = ({ analytics }) => {
 
   if (loading) {
     return (
-      <Card>
-        <Card.Body className="text-center py-5 text-muted">
-          Working out your shopping patterns…
-        </Card.Body>
-      </Card>
+      <div className="spend-wait" role="status">
+        <Spinner animation="border" size="sm" aria-hidden="true" /> Adding it up
+      </div>
     );
   }
 
@@ -46,89 +45,55 @@ const ShoppingPatterns = ({ analytics }) => {
     return (
       <>
         {error ? <Alert variant="warning">{error}.</Alert> : null}
-        <Card className="shopping-patterns__intro">
-          <Card.Body className="text-center py-5">
-            <ShoppingBasket size={48} className="text-muted mb-3 opacity-50" aria-hidden="true" />
-            <h2 className="h5">No shopping history yet</h2>
-            <p className="text-muted mb-0">
-              Every item you add to your inventory is recorded as a purchase. Add a price and a
-              store and this page will show what you buy most, what it costs, and where it is
-              cheapest.
-            </p>
-          </Card.Body>
-        </Card>
+        <div className="cb-none">
+          <h2>Nothing bought yet</h2>
+          <p>
+            Put a price and a store on food as you add it. This page then shows what you buy most,
+            what it costs, and where it costs the least.
+          </p>
+        </div>
       </>
     );
   }
 
   return (
-    <div className="shopping-patterns">
-      {error ? <Alert variant="warning">{error}. Figures may be incomplete.</Alert> : null}
+    <div className="spend">
+      {error ? <Alert variant="warning">{error}. Some numbers may be missing.</Alert> : null}
 
-      {/* Hero figure — the one number the page leads with. */}
-      <Card className="mb-4 shopping-patterns__hero">
-        <Card.Body>
-          <p className="shopping-patterns__hero-label">Recorded grocery spend</p>
-          <p className="shopping-patterns__hero-value">{formatCurrency(totals.spend)}</p>
-          <p className="shopping-patterns__hero-hint">
-            across {totals.pricedPurchases} priced{' '}
-            {totals.pricedPurchases === 1 ? 'purchase' : 'purchases'}
-          </p>
-        </Card.Body>
-      </Card>
-
-      <Row className="g-3 mb-4">
-        <Col xs={6} lg={4}>
-          <Card className="h-100 shopping-stat">
-            <Card.Body>
-              <ShoppingBasket size={20} aria-hidden="true" className="shopping-stat__icon" />
-              <span className="shopping-stat__value">{totals.purchases}</span>
-              <span className="shopping-stat__label">Purchases logged</span>
-            </Card.Body>
-          </Card>
-        </Col>
-        <Col xs={6} lg={4}>
-          <Card className="h-100 shopping-stat">
-            <Card.Body>
-              <Receipt size={20} aria-hidden="true" className="shopping-stat__icon" />
-              <span className="shopping-stat__value">{formatCurrency(totals.averagePrice)}</span>
-              <span className="shopping-stat__label">Average item price</span>
-            </Card.Body>
-          </Card>
-        </Col>
-        <Col xs={12} lg={4}>
-          <Card className="h-100 shopping-stat">
-            <Card.Body>
-              <Store size={20} aria-hidden="true" className="shopping-stat__icon" />
-              <span className="shopping-stat__value">{totals.storesUsed}</span>
-              <span className="shopping-stat__label">
-                {totals.storesUsed === 1 ? 'Store shopped' : 'Stores shopped'}
-              </span>
-            </Card.Body>
-          </Card>
-        </Col>
-      </Row>
+      <dl className="spend-totals">
+        <div className="is-main">
+          <dt>Spent on groceries</dt>
+          <dd>{formatCurrency(totals.spend)}</dd>
+          <dd className="spend-totals__note">
+            from {count(totals.pricedPurchases, 'purchase', 'purchases')} with a price
+          </dd>
+        </div>
+        <div>
+          <dt>Purchases</dt>
+          <dd>{totals.purchases}</dd>
+        </div>
+        <div>
+          <dt>Average price</dt>
+          <dd>{formatCurrency(totals.averagePrice)}</dd>
+        </div>
+        <div>
+          <dt>{totals.storesUsed === 1 ? 'Store' : 'Stores'}</dt>
+          <dd>{totals.storesUsed}</dd>
+        </div>
+      </dl>
 
       {!hasPriceData ? (
-        <Alert variant="info" className="shopping-patterns__price-hint">
-          Add a price when you add an item and the spending charts below start filling in.
-        </Alert>
+        <p className="spend-hint">
+          None of it has a price yet. Write one when you add food and the money charts fill in.
+        </p>
       ) : null}
 
-      <Row className="g-4">
-        <Col lg={6}>
-          <TopItemsChart items={frequentItems} />
-        </Col>
-        <Col lg={6}>
-          <SpendTrendChart months={hasPriceData ? monthlySpend : []} />
-        </Col>
-        <Col lg={6}>
-          <StoreChart stores={stores} />
-        </Col>
-        <Col lg={6}>
-          <FrequentItemsTable items={frequentItems} />
-        </Col>
-      </Row>
+      <div className="spend-charts">
+        <SpendTrendChart months={hasPriceData ? monthlySpend : []} />
+        <StoreChart stores={stores} />
+        <TopItemsChart items={frequentItems} />
+        <FrequentItemsTable items={frequentItems} />
+      </div>
     </div>
   );
 };

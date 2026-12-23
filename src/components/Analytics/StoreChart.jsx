@@ -22,7 +22,7 @@ import {
   CHART_AXIS,
   CHART_GRID,
   MAX_BAR_SIZE,
-  SERIES_COUNT,
+  SERIES,
   TEXT_SECONDARY,
   TOOLTIP_STYLE,
   formatCurrency,
@@ -50,10 +50,10 @@ const StoreChart = ({ stores = [] }) => {
 
   return (
     <ChartFrame
-      title="Spend by store"
-      subtitle="Total recorded across every purchase"
+      title="By store"
+      subtitle="Everything you have written a price for."
       isEmpty={data.length === 0}
-      emptyMessage="Note the store when you add an item to compare where your money goes."
+      emptyMessage="Say which store when you put food away, and this shows where the money goes."
       tableColumns={['Store', 'Spend', 'Purchases', 'Average price']}
       tableRows={stores.map((store) => [
         store.store,
@@ -89,7 +89,7 @@ const StoreChart = ({ stores = [] }) => {
           />
           <Bar
             dataKey="spend"
-            fill={SERIES_COUNT}
+            fill={SERIES}
             maxBarSize={MAX_BAR_SIZE}
             radius={BAR_RADIUS}
             isAnimationActive={false}

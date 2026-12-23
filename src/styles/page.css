@@ -225,3 +225,13 @@
 .page-back:hover {
   text-decoration: underline;
 }
+
+/* Nothing to show: say so, and what to do about it. */
+.cb-none {
+  max-width: 46ch;
+  padding: 34px 0;
+}
+
+.cb-none h2 {
+  font-size: 1.4rem;
+}

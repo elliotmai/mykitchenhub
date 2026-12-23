@@ -9,6 +9,7 @@ import { ArrowRight, PartyPopper } from 'lucide-react';
 import { getExpirationLabel, getExpirationStatus } from '../../hooks/useInventory';
 import { amountLeft, amountText } from '../../utils/amounts';
 import BatchCookingTips from './BatchCookingTips';
+import './Week.css';
 
 const SNOOZE_KEY = 'mkh.amountCheck.snoozedOn';
 const dayStamp = () => new Date().toDateString();
@@ -135,6 +136,7 @@ const WeekAside = ({
   onConfirmAmount,
   inventory = [],
   shopping = [],
+  shoppingTo = '/shopping-list',
   events = [],
   tips = [],
 }) => {
@@ -174,7 +176,7 @@ const WeekAside = ({
                 </li>
               ))}
             </ul>
-            <Link className="week-aside__link" to="/shopping-list">
+            <Link className="week-aside__link" to={shoppingTo}>
               {shopping.length > 4 ? `See all ${shopping.length}` : 'Open the list'}
               <ArrowRight size={17} aria-hidden="true" />
             </Link>
