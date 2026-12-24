@@ -106,7 +106,7 @@ const AddDishSheet = ({ day, dishes, onAdd, onHide }) => {
               <span>
                 {dish ? dish.name : option.label}
                 {dish && <small>Any of your {dish.recipes.length} recipes</small>}
-                {option.dishName && <small>{option.dishName}</small>}
+                {on ? <small>Already on the menu</small> : option.dishName && <small>{option.dishName}</small>}
               </span>
               {on ? (
                 <Check size={20} role="img" aria-label="On the menu" />
