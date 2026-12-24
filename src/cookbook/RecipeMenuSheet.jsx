@@ -1,12 +1,23 @@
 // src/cookbook/RecipeMenuSheet.jsx
 // Everything else you can do with a recipe, behind the three dots.
 
-import React from 'react';
-import { ChefHat, ExternalLink, Image, Layers, Pencil, Soup, Sparkles, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  ChefHat,
+  ExternalLink,
+  Image,
+  Layers,
+  Pencil,
+  Share2,
+  Soup,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 
 import Sheet from '../components/Common/Sheet';
 import MoveToDish from '../dishes/MoveToDish';
 import { hostOf } from './RecipePages';
+import { shareRecipe } from './shareRecipe';
 
 const RecipeMenuSheet = ({
   recipe,
@@ -27,6 +38,22 @@ const RecipeMenuSheet = ({
 }) => {
   const host = hostOf(recipe.sourceUrl);
   const cooked = Number(recipe.timesCooked) || 0;
+  const [shareNote, setShareNote] = useState('');
+  const share = async () => {
+    setShareNote('Making the PDF…');
+    try {
+      const result = await shareRecipe(recipe);
+      setShareNote(
+        result === 'saved'
+          ? 'PDF saved. The link is copied too.'
+          : result === 'shared'
+            ? 'Shared.'
+            : ''
+      );
+    } catch {
+      setShareNote('Could not make the PDF. Try again.');
+    }
+  };
   const then = (work) => () => {
     onHide();
     work();
@@ -45,6 +72,13 @@ const RecipeMenuSheet = ({
             </span>
           </button>
         )}
+        <button type="button" onClick={share} data-testid="share-recipe">
+          <Share2 size={20} aria-hidden="true" />
+          <span>
+            Share
+            <small>{shareNote || 'A PDF and a link to it in KitchenHub'}</small>
+          </span>
+        </button>
         {mayEdit && onEdit && (
           <button type="button" onClick={then(() => onEdit(recipe))}>
             <Pencil size={20} aria-hidden="true" />
