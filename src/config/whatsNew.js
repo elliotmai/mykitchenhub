@@ -14,6 +14,13 @@
 
 export const WHATS_NEW = [
   {
+    version: '2026.12.24',
+    date: 'December 2026',
+    items: [
+      '🔔 Planners get a phone ping when someone adds an event or changes its menu. Turn on phone notifications right in Settings, no need to open Hive.',
+    ],
+  },
+  {
     version: '2026.12.23',
     date: 'December 2026',
     items: [

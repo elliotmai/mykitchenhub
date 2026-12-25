@@ -10,6 +10,17 @@ import {
   waitFor,
 } from '../../../test-utils';
 
+// The phone row asks Hive for the person's ntfy address; Hive isn't there in tests.
+jest.mock('../../../backend/phoneNotifications', () => ({
+  mySubscription: () =>
+    Promise.resolve({ web: 'https://ntfy.sh/hive-x', app: 'ntfy://ntfy.sh/hive-x' }),
+  myPrefs: () => Promise.resolve({ prefs: { apps_off: [] } }),
+  savePrefs: () => Promise.resolve({ prefs: { apps_off: [] } }),
+  sendTest: () => Promise.resolve({ sent: 1 }),
+  kitchenOn: (prefs) => !(prefs?.apps_off || []).includes('kitchenhub'),
+  withKitchen: (prefs) => prefs,
+}));
+
 describe('PrepReminderSettings', () => {
   it('saves the time dinner is eaten, and only when it changed', async () => {
     renderWithProviders(<PrepReminderSettings />);
@@ -22,6 +33,15 @@ describe('PrepReminderSettings', () => {
       enabled: true,
       dinnerTime: '19:15',
     });
+  });
+
+  it('lets a planner subscribe in ntfy and switch KitchenHub pings from here', async () => {
+    renderWithProviders(<PrepReminderSettings />);
+    expect(await screen.findByRole('button', { name: 'Open in ntfy' })).toHaveAttribute(
+      'href',
+      'ntfy://ntfy.sh/hive-x'
+    );
+    expect(screen.getByLabelText('Send me KitchenHub notifications')).toBeChecked();
   });
 
   it('turns them off, and says when that did not save', async () => {

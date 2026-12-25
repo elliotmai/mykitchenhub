@@ -9,11 +9,10 @@
 
 import { useEffect, useState } from 'react';
 import { Alert, Button, Form, Spinner } from 'react-bootstrap';
-import { ExternalLink } from 'lucide-react';
 
 import { useAuth } from '../../hooks/useAuth';
-import { HIVE_ORIGIN } from '../../backend/supabase';
 import { PREP_REMINDER_DEFAULTS, readPrepReminderPrefs } from '../../utils/prepReminders';
+import PhoneNotificationsRow from './PhoneNotificationsRow';
 import SettingsRow from './SettingsRow';
 
 const PrepReminderSettings = () => {
@@ -86,23 +85,7 @@ const PrepReminderSettings = () => {
         }
       />
 
-      <SettingsRow
-        title="Get them on your phone"
-        hint="They come through Hive's phone notifications. Set those up once in Hive: Settings, then Phone notifications."
-        control={
-          <Button
-            as="a"
-            href={`${HIVE_ORIGIN}/`}
-            target="_blank"
-            rel="noreferrer"
-            variant="outline-secondary"
-            size="sm"
-          >
-            Open Hive
-            <ExternalLink size={14} className="ms-1" aria-hidden="true" />
-          </Button>
-        }
-      />
+      <PhoneNotificationsRow />
 
       {status && (
         <Alert variant={status.variant} className="py-2 mt-3 mb-0" role="status">
