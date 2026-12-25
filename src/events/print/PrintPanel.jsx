@@ -129,6 +129,16 @@ const CardFields = ({ card, fun, onChange, onRemove }) => {
 };
 
 /** @param {array} otherMenus - [{ day, menu }] for the event's other days */
+const needsOwnTab = () => {
+  try {
+    if (window.self !== window.top) return true;
+  } catch (e) {
+    return true;
+  }
+  const ua = navigator.userAgent || '';
+  return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+};
+
 const PrintPanel = ({ onHide, event, day, menu, otherMenus = [], canEdit, onSave }) => {
   const saved = event.printables?.[day.id];
   const [state, setState] = useState(() => openPrintables(saved, menu));
@@ -202,9 +212,41 @@ const PrintPanel = ({ onHide, event, day, menu, otherMenus = [], canEdit, onSave
   };
 
   const print = async () => {
+    const pageRule = `@page { size: letter ${view === 'menu' ? 'portrait' : 'landscape'}; margin: 0; }`;
+    // Inside Hive's frame or on an iPhone, window.print() quietly does nothing.
+    // Open the cards in their own tab instead, which can print (or Share > Print).
+    if (needsOwnTab()) {
+      const tab = window.open('', '_blank');
+      await fontsReady(theme);
+      const sheet = document.querySelector('body > .ep-print');
+      if (tab && sheet) {
+        const head = [...document.querySelectorAll('style, link[rel="stylesheet"]')]
+          .map((n) => n.outerHTML)
+          .join('');
+        tab.document.open();
+        tab.document.write(
+          `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=0.4"><title>${String(title || 'Cards').replace(/[<>&]/g, '')}</title>${head}<style>${pageRule}
+body{margin:0;background:#fff}.ep-print{position:static!important;visibility:visible!important;left:auto!important}
+.ep-print .ep-paper{margin:0 auto 16px}@media print{.ep-print .ep-paper{margin:0}}</style></head>
+<body>${sheet.outerHTML}</body></html>`
+        );
+        tab.document.close();
+        setTimeout(() => {
+          try {
+            tab.focus();
+            tab.print();
+          } catch (e) {
+            /* the tab stays open to print from its Share menu */
+          }
+        }, 1200);
+        save();
+        return;
+      }
+      tab?.close();
+    }
     await fontsReady(theme);
     const page = document.createElement('style');
-    page.textContent = `@page { size: letter ${view === 'menu' ? 'portrait' : 'landscape'}; margin: 0; }`;
+    page.textContent = pageRule;
     document.head.appendChild(page);
     document.body.classList.add('ep-printing');
     window.addEventListener(
